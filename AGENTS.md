@@ -1,6 +1,6 @@
 # Fall 2026 INTEX project context
 
-This is the starting point for agents working on BYU’s Fall 2026 INTEX project for Solomon Rise & Care Association (SRCA). Read the scope file for your area, review the relevant code and work item, and check issue #1 before coordinating a change across teams.
+This is the starting point for agents working on BYU’s Fall 2026 INTEX project for Solomon Rise & Care Association (SR&C). Read the scope file for your area, review the relevant code and work item, and check issue #1 before coordinating a change across teams.
 
 ## Build scope and coordination
 
@@ -16,13 +16,19 @@ This is the starting point for agents working on BYU’s Fall 2026 INTEX project
 
 Use the [staff admin scope file](STAFF_ADMIN_FEATURES.md) for the priorities and acceptance details referenced in issue #1.
 
+## UI mockups and design handoff
+
+For each SR&C concept, deliver three labeled screens: the desktop admin portal overview, the desktop public homepage, and the portrait staff mobile home. Use fictional data. Show what staff need to act on in the admin portal, how the public can understand SR&C’s impact and get involved, and how field staff record work and see offline or sync status. Use the sketch only for the task assigned to follow it. Independent concepts should use their own layout and visual direction.
+
+Save finished mockups in the INTEX project files (Library folder `/INTEX`). Use filenames that identify the concept or model **and** the screen. If you also produce an editable prototype, save it beside the previews. Verify that all three files open, then link them in the task’s final reply. Keep mockups available for comparison and record the selected concept and any implementation changes in FigJam or GitHub issue #1. Treat mockups as design references and follow the scope files for implementation. Mockup tasks are UI-only.
+
 ## Technology stack
 
 Use **PERN**. Write the React frontend and the Node.js and Express backend in JavaScript. Use PostgreSQL for application data and SQL for schema, migrations, and database queries. For the graded deployment, use PostgreSQL-compatible AWS RDS or Aurora.
 
 ## Client and integration context
 
-- SRCA works in education, basic human needs, and job creation in the Solomon Islands. The public site helps people understand its work and get in touch.
+- SR&C works in education, basic human needs, and job creation in the Solomon Islands. The public site helps people understand its work and get in touch.
 - The first field workflows cover school-fee support and wash stations. Design for inexpensive Android phones and intermittent or costly mobile data.
 - Coordinate Nolan’s inquiry save with Cameron’s routing and notification work. Coordinate Lex’s field sync with Nolan’s review queue and approved-only public feed. Keep receipts and private evidence in staff workflows.
 - This repository is public. Keep credentials and private client or beneficiary data out of commits, issues, and PRs.
