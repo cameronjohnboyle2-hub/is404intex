@@ -4,9 +4,11 @@
   "private": true,
   "description": "Local preview of the Solomon Rise & Care staff sign-in page",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "start:https": "sh scripts/localhost-https.sh"
   },
   "dependencies": {
+    "dotenv": "^16.4.7",
     "google-auth-library": "^10.0.0"
   }
 }
