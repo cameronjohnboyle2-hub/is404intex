@@ -1,0 +1,13 @@
+{
+  "name": "SR&C Field Desk",
+  "short_name": "SR&C Field",
+  "description": "Field records for Solomon Rise & Care Association",
+  "start_url": "/staff/field/",
+  "scope": "/staff/field/",
+  "display": "standalone",
+  "background_color": "#f5f7f3",
+  "theme_color": "#173c35",
+  "icons": [
+    { "src": "/staff/field/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

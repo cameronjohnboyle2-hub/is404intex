@@ -1,0 +1,6 @@
+.conflict-compare{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.conflict-compare>div{background:#f6f8f5;border:1px solid #e7ece6;border-radius:8px;padding:8px;min-width:0}
+.conflict-compare small{font-size:8px;color:#799082;font-weight:700}
+.conflict-compare p{font-size:9px;line-height:1.4;color:#435c4c;margin:5px 0 0;overflow-wrap:anywhere}
+.conflict-actions{display:flex;gap:7px;margin-top:8px}
+.conflict-actions button{flex:1;background:#fff;border:1px solid #dce7de;color:#36734f;border-radius:7px;padding:7px 5px;font-size:8px;font-weight:700}
