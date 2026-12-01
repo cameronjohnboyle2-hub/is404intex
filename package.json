@@ -5,11 +5,13 @@
   "description": "Solomon Rise & Care Association PERN web application and staff portal",
   "scripts": {
     "start": "node server.js",
+    "start:https": "sh scripts/localhost-https.sh",
     "build:public": "npm --prefix frontend/public-site run build",
     "build:staff": "npm --prefix frontend/staff run build",
     "build": "npm run build:public && npm run build:staff"
   },
   "dependencies": {
+    "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "google-auth-library": "^10.0.0"
   }

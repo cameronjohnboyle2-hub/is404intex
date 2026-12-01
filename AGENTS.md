@@ -26,6 +26,14 @@ Save finished mockups in the INTEX project files (Library folder `/INTEX`). Use 
 
 Use **PERN**. Write the React frontend and the Node.js and Express backend in JavaScript. Use PostgreSQL for application data and SQL for schema, migrations, and database queries. For the graded deployment, use PostgreSQL-compatible AWS RDS or Aurora.
 
+## Shared Supabase test database
+
+- Use the Supabase project `https://lverszixphezoppnqipl.supabase.co` for shared application testing. Its application tables are in the PostgreSQL schema `srca_demo`, not `public`. In SQL, qualify table names (for example, `SELECT * FROM srca_demo.project;`). In the Supabase Table Editor, select `srca_demo` from the schema dropdown.
+- This is the shared **test** environment, even though the Supabase project’s default branch may be labeled `main / PRODUCTION`. Use fictional data only. The graded deployment still requires the AWS PostgreSQL-compatible RDS or Aurora described below; do not assume this project is the final production database.
+- The existing setup contains 22 tables and Jacob/Sarah example records. The schema has row-level security enabled and does not currently grant access to the `anon` or `authenticated` API roles. It has no app-facing policies; direct frontend access will not work until the team designs and tests least-privilege grants and policies and, if using the Data API, configures the custom schema as exposed. Do not disable RLS or expose private records to make integration work.
+- Get individual Supabase project access from the project owner. Store project-specific connection values and credentials only in ignored local environment files or an approved secrets manager. Never commit database passwords, access tokens, or secret/service-role keys; never put service-role credentials in browser or mobile code. A project URL alone does not grant access.
+- Do not drop, reset, reseed, or change the shared schema or data without coordinating with the team; use migrations and isolated tests. The previous reset script is destructive. The example records and file paths are fictional; auth accounts, stored files, email, and sync are not established by the schema.
+
 ## Client and integration context
 
 - SR&C works in education, basic human needs, and job creation in the Solomon Islands. The public site helps people understand its work and get in touch.
