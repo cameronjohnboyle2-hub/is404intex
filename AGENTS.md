@@ -133,26 +133,34 @@ The 95 items below are the original client wishlist. Use the original feature ID
 
 ### Mobile field app
 
+#### Must Have
+
 - **#49** Mobile-first design for low-cost Android phones that scales to desktop
 - **#50** First-load size under 1 MB for screens used in the Solomon Islands
 - **#51** Automatic photo compression and resizing on upload
-- **#52** Main content readable within five seconds on throttled slow 3G
 - **#53** Use in-country features without video or large downloads
 - **#54** Installable mobile field app
-- **#55** Record project visits
-- **#56** Record people served
-- **#57** Record business metrics for employee count, hours, and monthly revenue
 - **#58** Capture field photos with consent for each person shown
 - **#59** Record field stories and their consent details
-- **#60** Automatically capture GPS location for field entries
-- **#61** Capture a short note on field entries
-- **#62** Capture the project or business, pillar, entry type, and date
-- **#63** Automatically record which staff member submitted a field entry
 - **#64** Save field entries locally when offline
 - **#65** Automatically sync offline entries when a connection returns
 - **#66** Background photo uploads that resume after interruption
 - **#67** Show both versions of conflicting offline edits and let staff choose
 - **#68** Prevent lost or duplicate field entries during sync
+
+#### Should Have
+
+- **#52** Main content readable within five seconds on throttled slow 3G
+- **#55** Record project visits
+- **#56** Record people served
+- **#57** Record business metrics for employee count, hours, and monthly revenue
+- **#60** Automatically capture GPS location for field entries
+- **#61** Capture a short note on field entries
+- **#62** Capture the project or business, pillar, entry type, and date
+
+#### Could Have
+
+- **#63** Automatically record which staff member submitted a field entry
 
 ## Course deliverables
 
