@@ -1,5 +1,19 @@
 # SRCA INTEX Project
 
+## Shared test database
+
+The team uses the Supabase project `https://lverszixphezoppnqipl.supabase.co` for testing. The 22 application tables are in **`srca_demo`**, not `public`. Select `srca_demo` in the Supabase Table Editor, or qualify names in SQL:
+
+```sql
+SELECT * FROM srca_demo.project;
+```
+
+The project contains fictional Jacob and Sarah example records. It is for testing; the graded deployment still requires PostgreSQL-compatible AWS RDS or Aurora. The Supabase project's default branch can be labeled `main / PRODUCTION` even though this project is used for testing.
+
+Ask the project owner for individual access. Keep passwords, tokens, and secret/service-role keys in ignored local environment files or an approved secrets manager, never in GitHub or frontend/mobile code. The URL does not grant database access.
+
+Row-level security is enabled. Browser and authenticated app access are currently blocked; the team must configure and test narrowly scoped grants and policies, and expose the custom schema if using the Data API, before connecting clients. Do not disable security controls to bypass this work. Coordinate before changing or resetting the shared schema or data; the old reset script deletes it. See [AGENTS.md](AGENTS.md#shared-supabase-test-database) for integration notes.
+
 ## Database ERD
 
 This is a simplified, executive-friendly view of the proposed SRCA database, based on the revised database tables. The diagram summarizes key relationships; link tables and some technical tables are omitted. Required and optional relationships should be confirmed before implementation.
