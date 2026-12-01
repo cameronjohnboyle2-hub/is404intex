@@ -282,28 +282,32 @@
       const facebookAppId = "__FACEBOOK_APP_ID__";
       let facebookReady = false;
 
+      async function finishFacebookSignIn(authResponse) {
+        if (!authResponse) {
+          showNotice("Facebook sign-in was canceled.");
+          return;
+        }
+        try {
+          const response = await fetch("/auth/facebook", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ accessToken: authResponse.accessToken }),
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || "Facebook sign-in failed.");
+          showAccount(result);
+        } catch (error) {
+          showNotice(error.message);
+        }
+      }
+
       document.getElementById("facebook-button").addEventListener("click", () => {
         if (!facebookReady) {
           showNotice("Facebook sign-in is unavailable. Check the app configuration and try again.");
           return;
         }
-        FB.login(async ({ authResponse }) => {
-          if (!authResponse) {
-            showNotice("Facebook sign-in was canceled.");
-            return;
-          }
-          try {
-            const response = await fetch("/auth/facebook", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ accessToken: authResponse.accessToken }),
-            });
-            const result = await response.json();
-            if (!response.ok) throw new Error(result.error || "Facebook sign-in failed.");
-            showAccount(result);
-          } catch (error) {
-            showNotice(error.message);
-          }
+        FB.login((response) => {
+          void finishFacebookSignIn(response.authResponse);
         }, { scope: "public_profile,email" });
       });
 
