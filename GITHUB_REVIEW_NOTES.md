@@ -2,9 +2,9 @@
 
 ## Feature PR base for the IS 404 submission
 
-- **Observed November 30, 2026 (Mountain Time). Status: Open.** GitHub lists `Website` as the [default branch](https://github.com/cameronjohnboyle2-hub/is404intex/branches). Before this log branch was created, `Website` was the only branch and `main` did not exist. The [IS 404 deliverables in AGENTS.md](https://github.com/cameronjohnboyle2-hub/is404intex/blob/40ddcacff6b45f82f644d18c64c845a1b8a5c5fc/AGENTS.md#course-deliverables) call for a merged feature-branch PR into `main`.
-- **Impact.** A PR opened against the default base would target `Website`. The team currently has no `main` target for the PR required in the IS 404 submission.
-- **Follow-up.** Cameron’s coordinating agent should confirm the intended PR base with the team in [coordination issue #1](https://github.com/cameronjohnboyle2-hub/is404intex/issues/1), then coordinate establishing `main` and verify the submission PR targets it.
+- **Observed November 30, 2026 (Mountain Time). Resolved December 1, 2026 (Mountain Time).** [PR #2](https://github.com/cameronjohnboyle2-hub/is404intex/pull/2) merged a feature branch into `main`, satisfying the branch-target requirement in [AGENTS.md](https://github.com/cameronjohnboyle2-hub/is404intex/blob/d753781d44a8ca44ec3dce7068ed301c411ea012/AGENTS.md#course-deliverables).
+- **Impact.** The team has a merged PR URL for the submission. GitHub still defaults to `Website`, so new PRs can use the wrong base unless authors select `main`.
+- **Follow-up.** Cameron’s coordinating agent should use [PR #2](https://github.com/cameronjohnboyle2-hub/is404intex/pull/2) for the submission and confirm the intended base for future integration PRs in [issue #1](https://github.com/cameronjohnboyle2-hub/is404intex/issues/1).
 
 ## Public website and field app scope need a shared decision on impact data
 
@@ -20,6 +20,6 @@
 
 ## Staff preview occupies the public homepage route
 
-- **Observed December 1, 2026 (Mountain Time). Status: Open.** [55bd3d2](https://github.com/cameronjohnboyle2-hub/is404intex/commit/55bd3d281359e7439ee6e9dd952021dc33e56ba2) puts the staff sign-in preview at the repository root. The [Node entry point](https://github.com/cameronjohnboyle2-hub/is404intex/blob/cafbb360fd0ab5f4bf983f5d745fd15ac9f282bb/server.js#L7-L19) serves that page at `/` and `/index.html`. The [public site scope](https://github.com/cameronjohnboyle2-hub/is404intex/blob/cafbb360fd0ab5f4bf983f5d745fd15ac9f282bb/PUBLIC_SITE_FEATURES.md#must-haves) calls for a public homepage, and [cafbb36](https://github.com/cameronjohnboyle2-hub/is404intex/commit/cafbb360fd0ab5f4bf983f5d745fd15ac9f282bb) adds a Google sign-in request that the current server cannot handle.
-- **Impact.** Running the current entry point shows the staff preview at the public URL, and Google sign-in cannot complete. The public and staff implementations need agreed routes before they are combined.
-- **Follow-up.** Cameron’s coordinating agent should agree on public and staff route ownership, keep the preview visibly separate from live authentication, and coordinate connecting the staff page to the approved server-side sign-in flow.
+- **Observed December 1, 2026 (Mountain Time). Status: Partially resolved.** [PR #2](https://github.com/cameronjohnboyle2-hub/is404intex/pull/2) serves the public frontend at `/` and moves sign-in to `/staff/sign-in` on `main`. The [merged Express server](https://github.com/cameronjohnboyle2-hub/is404intex/blob/d753781d44a8ca44ec3dce7068ed301c411ea012/server.js#L77-L80) still returns 404 for `/auth/*`. [PR #3](https://github.com/cameronjohnboyle2-hub/is404intex/pull/3) landed working route handlers on `Website` only, where the staff sign-in still owns `/`. Both branches changed `server.js` and the root dependency manifests.
+- **Impact.** Neither branch combines the public and staff frontends with staff authentication. Deploying `main` leaves staff sign-in disconnected. Deploying `Website` leaves out the integrated frontends. The shared test database notes in [5d8dd7f](https://github.com/cameronjohnboyle2-hub/is404intex/commit/5d8dd7fc319d5d84f2be128654efd60a825c1e47) and [a08a1a7](https://github.com/cameronjohnboyle2-hub/is404intex/commit/a08a1a749fe43e0394327f5787806855c785ab7c) are also only on `Website`.
+- **Follow-up.** Cameron’s coordinating agent should agree on an integration base, preserve both branches’ changes, and verify the public homepage, session and MFA requirements, staff-only routes, and database setup on the same revision before deployment.
