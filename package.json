@@ -1,0 +1,9 @@
+{
+  "name": "sr-care-staff-sign-in",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local preview of the Solomon Rise & Care staff sign-in page",
+  "scripts": {
+    "start": "node server.js"
+  }
+}
