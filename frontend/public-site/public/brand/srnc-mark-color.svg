@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144" role="img" aria-labelledby="title desc">
+ <title id="title">SR&amp;C compact mark</title><desc id="desc">A rising sun above three horizon lines.</desc>
+ <circle cx="72" cy="72" r="64" fill="none" stroke="#235e4a" stroke-width="4"/>
+ <g transform="translate(0 7)"><g fill="none" stroke="#235e4a" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke-width="12" d="M20 120h104"/>
+  <path stroke-width="12" d="M34 120V91"/>
+  <path stroke-width="12" d="M72 120V64"/>
+  <path stroke-width="12" d="M110 120V91"/>
+ </g><circle cx="72" cy="40" r="14" fill="#f4e846"/></g></svg>

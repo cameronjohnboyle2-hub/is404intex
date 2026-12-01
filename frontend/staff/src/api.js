@@ -4,52 +4,187 @@ import {
   updateFieldEntry, updateInquiry,
 } from "./store.js";
 
-/**
- * Opt-in local demo flag (`VITE_DEMO_MODE=true`).
- * Production builds keep this false so missing backend services surface cleanly.
- */
 export const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === "true";
 
 export class ServiceUnavailableError extends Error {
-  constructor() {
-    super("The Express session and staff API contracts are not present in this checkout.");
+  constructor(message = "The requested staff service is not configured.") {
+    super(message);
     this.name = "ServiceUnavailableError";
   }
 }
 
-/**
- * Backend integration boundary for Lex (auth/session/field sync) and Nolan (DB/review/inquiries/content).
- * Keep each method unimplemented here until the Express + PostgreSQL route contracts are finalized.
+export class ApiError extends Error {
+  constructor(message, status = 0, details = null) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.details = details;
+  }
+}
+
+/*
+ * Backend integration boundary for Lex (authentication/session/media) and Nolan
+ * (database/review/inquiries/content). Endpoint values are supplied at build
+ * time. No route is assumed, and an unset endpoint fails visibly.
  *
- * Expected integration surface:
- * - readSession(): GET staff session & capabilities (paired with /staff/sign-in and /auth/google)
- * - listFieldEntries() / saveReviewDecision(): admin field review queue & approval/rejection
- * - listInquiries() / updateInquiry(): inquiry list, assignment, status, and CSV export
- * - readContent() / saveDraft() / publishContent() / withdrawContent(): public results & editorial content
- * - pushFieldEntry() / uploadEvidence(): offline field sync with stable clientId + private media upload
+ * Config keys: VITE_STAFF_SESSION_ENDPOINT, VITE_STAFF_FIELD_ENTRIES_ENDPOINT,
+ * VITE_STAFF_FIELD_SYNC_ENDPOINT, VITE_STAFF_INQUIRIES_ENDPOINT,
+ * VITE_STAFF_CONTENT_ENDPOINT and VITE_STAFF_PUBLIC_RESULTS_ENDPOINT. A collection
+ * endpoint serves GET and accepts POST for a new record. Existing records use
+ * PATCH at `${collectionEndpoint}/${encodeURIComponent(id)}`. The server must
+ * authenticate the cookie session, authorize every operation, validate data,
+ * audit decisions, and return JSON. Session JSON is {user:{id,name,email},
+ * capabilities:{"field.read":true,...}}. Collections return arrays or
+ * {items:[...]}. These are an adapter contract for implementers, not deployed
+ * backend routes. VITE_STAFF_API_BASE_URL can set a shared same-origin path.
  */
-const productionPort = Object.freeze({
-  readSession: async () => { throw new ServiceUnavailableError(); },
-  listFieldEntries: async () => { throw new ServiceUnavailableError(); },
-  saveReviewDecision: async () => { throw new ServiceUnavailableError(); },
-  listInquiries: async () => { throw new ServiceUnavailableError(); },
-  updateInquiry: async () => { throw new ServiceUnavailableError(); },
-  readContent: async () => { throw new ServiceUnavailableError(); },
-  saveDraft: async () => { throw new ServiceUnavailableError(); },
-  publishContent: async () => { throw new ServiceUnavailableError(); },
-  withdrawContent: async () => { throw new ServiceUnavailableError(); },
-  pushFieldEntry: async () => { throw new ServiceUnavailableError(); },
-  uploadEvidence: async () => { throw new ServiceUnavailableError(); },
+const apiBase = (import.meta.env.VITE_STAFF_API_BASE_URL || "").replace(/\/$/, "");
+const endpoint = (name) => import.meta.env[name] || "";
+const endpoints = {
+  session: endpoint("VITE_STAFF_SESSION_ENDPOINT") || "/auth/me",
+  fieldEntries: endpoint("VITE_STAFF_FIELD_ENTRIES_ENDPOINT"),
+  fieldSync: endpoint("VITE_STAFF_FIELD_SYNC_ENDPOINT"),
+  inquiries: endpoint("VITE_STAFF_INQUIRIES_ENDPOINT"),
+  content: endpoint("VITE_STAFF_CONTENT_ENDPOINT"),
+  publicResults: endpoint("VITE_STAFF_PUBLIC_RESULTS_ENDPOINT"),
+};
+
+function endpointUrl(value, includeApiBase = true) {
+  if (!value) return "";
+  const path = includeApiBase && apiBase && value.startsWith("/") ? apiBase + value : value;
+  if (!path.startsWith("/") || path.startsWith("//") || /[\\\u0000-\u0020\u007f?#]/.test(path)) {
+    throw new ServiceUnavailableError("Staff API endpoints must be same-origin paths beginning with a single slash.");
+  }
+  return path;
+}
+
+async function request(url, { method = "GET", body, signal } = {}) {
+  if (!url) throw new ServiceUnavailableError();
+  let response;
+  try {
+    response = await fetch(url, {
+      method,
+      credentials: "same-origin",
+      headers: body === undefined ? { Accept: "application/json" } : { Accept: "application/json", "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
+      redirect: "error",
+    });
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
+    throw new ApiError("Could not reach the staff service. Check your connection and try again.");
+  }
+
+  let payload = null;
+  if (response.status !== 204) {
+    try {
+      payload = await response.json();
+    } catch {
+      if (response.ok) throw new ApiError("Staff service returned an unreadable response. Your change was not confirmed.", response.status);
+    }
+  }
+  if (response.status === 401) throw new ApiError("Your staff session has expired. Sign in again to continue.", 401, payload);
+  if (response.status === 403) throw new ApiError("Your staff account does not have permission for this action.", 403, payload);
+  if (!response.ok) throw new ApiError(payload?.error || payload?.message || `Staff service returned ${response.status}.`, response.status, payload);
+  return payload;
+}
+
+const collection = (name) => endpointUrl(endpoints[name]);
+const recordUrl = (name, id) => {
+  const base = collection(name);
+  if (!base) return "";
+  return `${base.replace(/\/$/, "")}/${encodeURIComponent(id)}`;
+};
+function readItems(result) {
+  if (Array.isArray(result)) return result;
+  if (Array.isArray(result?.items)) return result.items;
+  throw new ApiError("Staff service did not return a collection.");
+}
+const patchRecord = (name, id, changes) => request(recordUrl(name, id), { method: "PATCH", body: changes });
+
+export const productionPort = Object.freeze({
+  async readSession(options) {
+    const session = await request(endpointUrl(endpoints.session, false), options);
+    const user = session?.user || (session?.email ? { name: session.name || session.email, email: session.email } : null);
+    if (!user) throw new ApiError("The session response is missing its authenticated user.");
+    return { user, capabilities: session.capabilities || {} };
+  },
+  signOut() { return request("/auth/logout", { method: "POST" }); },
+  async snapshot({ capabilities = {}, ...options } = {}) {
+    const canRead = (capability) => capabilities[capability] === true;
+    const readFields = DEMO_MODE || canRead("field.read");
+    const readInquiries = DEMO_MODE || canRead("inquiry.read");
+    const readContent = DEMO_MODE || canRead("content.read");
+    const readPublicResults = DEMO_MODE || canRead("results.read");
+    const loadCollection = async (name, canRead) => {
+      if (!canRead || !endpoints[name]) return { value: null, available: false, error: null };
+      try {
+        return { value: readItems(await request(collection(name), options)), available: true, error: null };
+      } catch (error) {
+        if (error.status === 401) throw error;
+        return { value: null, available: false, error: error.message };
+      }
+    };
+    const [fieldEntries, inquiries, content, publicResults] = await Promise.all([
+      loadCollection("fieldEntries", readFields),
+      loadCollection("inquiries", readInquiries),
+      loadCollection("content", readContent),
+      loadCollection("publicResults", readPublicResults),
+    ]);
+    return {
+      fieldEntries: fieldEntries.value ?? [], inquiries: inquiries.value ?? [], content: content.value ?? [],
+      publicResults: publicResults.value ?? [],
+      available: {
+        fieldEntries: fieldEntries.available,
+        fieldSync: (DEMO_MODE || canRead("field.sync")) && Boolean(endpoints.fieldSync),
+        inquiries: inquiries.available,
+        content: content.available,
+        publicResults: publicResults.available,
+      },
+      errors: { fieldEntries: fieldEntries.error, inquiries: inquiries.error, content: content.error, publicResults: publicResults.error },
+      offlineOverride: false, failNextSync: false,
+    };
+  },
+  async saveFieldEntry(entry) {
+    if (entry.privateEvidence?.some((file) => file.blob)) {
+      throw new ServiceUnavailableError("Private evidence is attached, but the secure upload contract is not configured. The entry remains in this form and has not been sent. Ask Lex to connect private media upload.");
+    }
+    const result = await request(collection("fieldEntries"), { method: "POST", body: entry });
+    const saved = result?.item ?? result;
+    if (!saved?.id) throw new ApiError("The field service did not confirm a saved record.");
+    return saved;
+  },
+  updateFieldEntry(id, changes) { return patchRecord("fieldEntries", id, changes); },
+  updateInquiry(id, changes) { return patchRecord("inquiries", id, changes); },
+  async saveContentItem(item) {
+    const result = await request(collection("content"), { method: "POST", body: item });
+    const saved = result?.item ?? result;
+    if (!saved?.id) throw new ApiError("The content service did not confirm a saved draft.");
+    return saved;
+  },
+  updateContentItem(id, changes) { return patchRecord("content", id, changes); },
+  async sync(entry) {
+    if (!endpoints.fieldSync) throw new ServiceUnavailableError("Field sync is not configured yet. Saved local work has not been sent.");
+    return request(endpointUrl(endpoints.fieldSync), { method: "POST", body: entry });
+  },
 });
 
 export const demoPort = Object.freeze({
   initialize: initializeDemoStore,
-  snapshot: readDemoSnapshot,
+  async snapshot() {
+    const snapshot = await readDemoSnapshot();
+    return {
+      ...snapshot,
+      publicResults: snapshot.fieldEntries.filter((entry) => entry.status === "approved" && entry.approvedPublicly),
+      available: { fieldEntries: true, fieldSync: true, inquiries: true, content: true, publicResults: true },
+    };
+  },
   saveFieldEntry,
   updateFieldEntry,
   updateInquiry,
   saveContentItem,
   updateContentItem,
+  signOut: async () => ({ signedOut: true }),
   setOffline: setDemoOffline,
   failNextSync: setNextSyncFailure,
   sync: simulateSync,
