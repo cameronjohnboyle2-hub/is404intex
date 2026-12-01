@@ -12,7 +12,8 @@ At kickoff, SRCA emphasized tracking school-fee support and wash stations as imm
 
 - The brief proposes a public site, staff admin portal, and installable, offline-first field app. The core data flow is field capture, sync, staff review, and publication of approved results to the public site and impact map. Compute headline metrics from approved records and include an as-of date.
 - The client wishlist is a starting point. Identify the need behind each requested feature, choose what fits, and explain scope changes in the problem/solution matrix and presentation.
-- The team is just starting. Demo scope and feature commitments are open. Supabase was mentioned as an example and has no assigned role. IS 404 requires PostgreSQL-compatible AWS RDS or Aurora for the graded deployment.
+- The [Public Website Features](PUBLIC_SITE_FEATURES.md) file defines the 14 must-have features to build for the public-facing site. Use it to scope work on the public site.
+- Demo scope and the remaining feature commitments are open. Supabase was mentioned as an example and has no assigned role. IS 404 requires PostgreSQL-compatible AWS RDS or Aurora for the graded deployment.
 - The kickoff calls for JavaScript with Node.js and Express. Specific service choices, the AWS region, and the client's monthly budget are open. The repo's configured default branch was `Website` at setup, while IS 404 explicitly asks for a feature-branch PR merged into `main`.
 
 ## Client wishlist and acceptance criteria
