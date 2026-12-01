@@ -48,7 +48,7 @@ At kickoff, SRCA emphasized tracking school-fee support and wash stations as imm
 
 ## Total Features List
 
-The 95 items below are the original client wishlist. Use the original feature IDs to cross-reference the team’s problem/solution matrix and MoSCoW decisions. The current team plan determines which features are in scope for a release. Items marked *all three parts* apply across the product.
+These features use the IDs from the original 95-item client wishlist. The mobile field app section lists only the team’s Must Haves. Use the original feature IDs to cross-reference the team’s problem/solution matrix and MoSCoW decisions. The current team plan determines which features are in scope for a release. Items marked *all three parts* apply across the product.
 
 ### Public website
 
@@ -147,20 +147,6 @@ The 95 items below are the original client wishlist. Use the original feature ID
 - **#66** Background photo uploads that resume after interruption
 - **#67** Show both versions of conflicting offline edits and let staff choose
 - **#68** Prevent lost or duplicate field entries during sync
-
-#### Should Have
-
-- **#52** Main content readable within five seconds on throttled slow 3G
-- **#55** Record project visits
-- **#56** Record people served
-- **#57** Record business metrics for employee count, hours, and monthly revenue
-- **#60** Automatically capture GPS location for field entries
-- **#61** Capture a short note on field entries
-- **#62** Capture the project or business, pillar, entry type, and date
-
-#### Could Have
-
-- **#63** Automatically record which staff member submitted a field entry
 
 ## Course deliverables
 
