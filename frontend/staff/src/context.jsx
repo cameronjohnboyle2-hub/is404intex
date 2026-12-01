@@ -1,8 +1,8 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { appPort, DEMO_MODE } from "./api.js";
 
 export const AppContext = createContext(null);
-export const emptySnapshot = { fieldEntries: [], inquiries: [], content: [], offlineOverride: false, failNextSync: false };
+export const emptySnapshot = { fieldEntries: [], inquiries: [], content: [], publicResults: [], available: { fieldEntries: false, inquiries: false, content: false, publicResults: false }, offlineOverride: false, failNextSync: false };
 export const makeId = (prefix) => prefix + "-" + (crypto.randomUUID?.() || (Date.now() + "-" + Math.random().toString(36).slice(2, 8)));
 export const today = () => new Date().toISOString().slice(0, 10);
 export const useApp = () => useContext(AppContext);
@@ -36,36 +36,61 @@ export function AppProvider({ children }) {
   const [path, navigate] = usePath();
   const [snapshot, setSnapshot] = useState(emptySnapshot);
   const [loadError, setLoadError] = useState("");
-  const [loading, setLoading] = useState(DEMO_MODE);
+  const [session, setSession] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [role, setRole] = useState("Admin");
   const [search, setSearch] = useState("");
   const [toast, setToast] = useState("");
   const [online, setOnline] = useState(navigator.onLine);
+  const bootStarted = useRef(false);
 
   const refresh = useCallback(async () => {
-    if (!DEMO_MODE) return;
-    setSnapshot(await appPort.snapshot());
-  }, []);
+    try {
+      setSnapshot(await appPort.snapshot({ capabilities: session?.capabilities || {} }));
+    } catch (error) {
+      if (error.status === 401) {
+        setSnapshot(emptySnapshot);
+        setSession(null);
+        setLoadError(error.message);
+      }
+      throw error;
+    }
+  }, [session]);
 
   const notify = useCallback((message) => {
     setToast(message);
     window.clearTimeout(notify.timeout);
     notify.timeout = window.setTimeout(() => setToast(""), 4200);
   }, []);
+  const signOut = useCallback(async () => {
+    try {
+      await appPort.signOut();
+      window.location.assign("/staff/sign-in");
+    } catch (error) {
+      notify(error.message || "Could not sign out. Try again.");
+    }
+  }, [notify]);
 
   useEffect(() => {
-    if (!DEMO_MODE) return;
+    if (bootStarted.current) return;
+    bootStarted.current = true;
     (async () => {
       try {
-        await appPort.initialize();
-        await refresh();
+        if (DEMO_MODE) {
+          await appPort.initialize();
+          setSnapshot(await appPort.snapshot());
+        } else {
+          const authenticatedSession = await appPort.readSession();
+          setSession(authenticatedSession);
+          setSnapshot(await appPort.snapshot({ capabilities: authenticatedSession.capabilities }));
+        }
       } catch (error) {
         setLoadError(error.message || "Could not open local device storage.");
       } finally {
         setLoading(false);
       }
     })();
-  }, [refresh]);
+  }, []);
 
   useEffect(() => {
     const updateConnection = () => setOnline(navigator.onLine);
@@ -102,11 +127,13 @@ export function AppProvider({ children }) {
   }, [online, refresh, snapshot.fieldEntries, snapshot.offlineOverride]);
 
   const value = useMemo(() => ({
-    path, navigate, snapshot, refresh, role, setRole, search, setSearch, toast, notify, online,
+    path, navigate, snapshot, refresh, signOut, role: DEMO_MODE ? role : (session?.user?.role || "Staff"),
+    setRole, capabilities: session?.capabilities || {}, session, isDemo: DEMO_MODE,
+    can: (capability) => DEMO_MODE ? role !== "Viewer" : session?.capabilities?.[capability] === true,
+    search, setSearch, toast, notify, online,
     isOnline: online && !snapshot.offlineOverride,
-  }), [path, navigate, snapshot, refresh, role, search, toast, notify, online]);
+  }), [path, navigate, snapshot, refresh, signOut, role, session, search, toast, notify, online]);
 
-  if (!DEMO_MODE) return <ServiceUnavailable />;
   if (loading) return <div className="loading-screen"><span className="brand-mark">S</span><p>Opening this device’s field workspace…</p></div>;
   if (loadError) return <ServiceUnavailable detail={loadError} />;
   return <AppContext.Provider value={value}>{children}{toast && <div className="toast" role="status" aria-live="polite">{toast}</div>}</AppContext.Provider>;
@@ -119,7 +146,8 @@ export function ServiceUnavailable({ detail }) {
     <h1>Staff services aren’t connected yet.</h1>
     <p>This production build will not create a sign-in session or substitute fictional records. Connect the Express session and staff API contracts to open this workspace.</p>
     <p className="contract-note">Required services include session capabilities, field submissions and review, inquiry follow-up, content publication, and field sync.</p>
-    {detail && <p className="error-note">Local device storage could not start: {detail}</p>}
+    {detail && <p className="error-note">{detail}</p>}
+    {detail && <p><a href="/staff/sign-in">Return to staff sign-in</a></p>}
     <p className="muted">For the local workflow demonstration, start the explicitly labeled demo mode.</p>
   </div></main>;
 }
