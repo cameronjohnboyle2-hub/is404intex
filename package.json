@@ -5,5 +5,8 @@
   "description": "Local preview of the Solomon Rise & Care staff sign-in page",
   "scripts": {
     "start": "node server.js"
+  },
+  "dependencies": {
+    "google-auth-library": "^10.0.0"
   }
 }
