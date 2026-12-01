@@ -1,0 +1,18 @@
+{
+  "name": "srnc-staff-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:demo": "vite --mode demo --host 127.0.0.1 --port 4174",
+    "build": "vite build",
+    "preview:demo": "vite preview --mode demo --host 127.0.0.1 --port 4175"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "vite": "^7.2.2"
+  }
+}

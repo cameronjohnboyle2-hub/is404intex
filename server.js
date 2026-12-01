@@ -8,9 +8,14 @@ const { createHmac, randomBytes, scrypt, timingSafeEqual } = require("node:crypt
 const { promisify } = require("node:util");
 const { readFile } = require("node:fs/promises");
 const path = require("node:path");
+const express = require("express");
 const { OAuth2Client } = require("google-auth-library");
 
 const pagePath = path.join(__dirname, "index.html");
+const publicDistDir = path.join(__dirname, "frontend", "public-site", "dist");
+const publicIndexPath = path.join(publicDistDir, "index.html");
+const staffDistDir = path.join(__dirname, "frontend", "staff", "dist");
+const staffIndexPath = path.join(staffDistDir, "index.html");
 const localHttps = process.env.NODE_ENV !== "production" || process.argv.includes("--https");
 const port = Number.parseInt((localHttps ? process.env.HTTPS_PORT : process.env.PORT) || "3000", 10);
 const localTlsDirectory = path.join(__dirname, ".localhost-tls");
@@ -327,16 +332,92 @@ async function handleRequest(request, response) {
   }
 }
 
+const app = express();
+app.disable("x-powered-by");
+
+function sendHtmlFile(response, filePath, missingMessage, cacheControl = "no-cache") {
+  if (!existsSync(filePath)) {
+    response.status(503).type("text/plain; charset=utf-8").send(missingMessage);
+    return;
+  }
+  response.setHeader("Cache-Control", cacheControl);
+  response.setHeader("X-Content-Type-Options", "nosniff");
+  response.sendFile(filePath);
+}
+
+// Keep the existing authentication handler on raw request streams so its body-size
+// limits, origin checks, session cookies, and provider verification stay intact.
+app.use((request, response, next) => {
+  const pathname = new URL(request.url, `http://${request.headers.host || "localhost"}`).pathname;
+  if (pathname === "/auth" || pathname.startsWith("/auth/") || pathname === "/staff/sign-in") {
+    handleRequest(request, response).catch((error) => {
+      console.error("Sign-in request failed:", error);
+      if (!response.headersSent) sendJson(response, 500, { error: "Sign-in could not be completed." });
+      else response.destroy(error);
+    });
+    return;
+  }
+  next();
+});
+
+app.get(["/staff", "/staff/"], (_request, response) => {
+  response.redirect(302, "/staff/sign-in");
+});
+
+// Unified staff bundle static assets (/staff/assets/*, /staff/field/sw.js, manifest, icon).
+app.use(
+  "/staff",
+  express.static(staffDistDir, {
+    index: false,
+    setHeaders: (response, filePath) => {
+      if (path.basename(filePath) === "sw.js") response.setHeader("Cache-Control", "no-cache");
+    },
+  })
+);
+
+app.use("/staff/assets", (_request, response) => {
+  response.status(404).type("text/plain; charset=utf-8").send("Not found");
+});
+
+app.use("/staff/admin", (request, response, next) => {
+  if (request.method !== "GET") return next();
+  sendHtmlFile(response, staffIndexPath, "Staff admin build not found. Run `npm --prefix frontend/staff run build`.");
+});
+
+app.use("/staff/field", (request, response, next) => {
+  if (request.method !== "GET") return next();
+  sendHtmlFile(response, staffIndexPath, "Staff field build not found. Run `npm --prefix frontend/staff run build`.");
+});
+
+app.use(["/api", "/auth", "/staff"], (_request, response) => {
+  response.status(404).type("text/plain; charset=utf-8").send("Not found");
+});
+
+app.use("/", express.static(publicDistDir, { index: false }));
+app.use("/assets", (_request, response) => {
+  response.status(404).type("text/plain; charset=utf-8").send("Not found");
+});
+
+app.use((request, response, next) => {
+  if (request.method !== "GET") return next();
+  sendHtmlFile(response, publicIndexPath, "Public homepage build not found. Run `npm --prefix frontend/public-site run build`.");
+});
+
+app.use((_request, response) => {
+  response.status(404).type("text/plain; charset=utf-8").send("Not found");
+});
+
 if (localHttps) ensureLocalTlsCertificate();
 
 const server = localHttps
   ? https.createServer({
       key: readFileSync(localTlsKey),
       cert: readFileSync(localTlsCertificate),
-    }, handleRequest)
-  : http.createServer(handleRequest);
+    }, app)
+  : http.createServer(app);
 
-server.listen(port, "127.0.0.1", () => {
-  console.log(`Staff sign-in page running at ${localHttps ? "https" : "http"}://localhost:${port}`);
-  console.log("Press Ctrl+C to stop the server.");
+const host = process.env.HOST || (process.env.NODE_ENV === "production" ? "0.0.0.0" : "127.0.0.1");
+server.listen(port, host, () => {
+  console.log(`SR&C server listening at ${localHttps ? "https" : "http"}://${host}:${port}`);
+  console.log("Routes: / (public), /staff/sign-in, /staff/admin, /staff/field/");
 });

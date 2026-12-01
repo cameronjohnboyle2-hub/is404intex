@@ -1,0 +1,300 @@
+import React, { useEffect, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { contentForMode, normalizePublicContent, publicContentEndpoint } from './content.js';
+import InquiryPage from './InquiryPage.jsx';
+import ImpactMap from './ImpactMap.jsx';
+import './styles.css';
+
+const sampleMode = import.meta.env.VITE_PUBLIC_SAMPLE_MODE === 'true';
+const content = contentForMode(sampleMode);
+const serverOwnedRoutes = new Set([content.links.staff]);
+
+function pathForHref(href) {
+  if (href.startsWith('#')) return `${window.location.pathname}${href}`;
+  return href;
+}
+
+function navigate(href) {
+  if (href.startsWith('mailto:')) return;
+  const next = pathForHref(href);
+  window.history.pushState({}, '', next);
+  window.dispatchEvent(new PopStateEvent('popstate'));
+  window.scrollTo(0, 0);
+  requestAnimationFrame(() => document.getElementById('main')?.focus());
+}
+
+function AppLink({ href, children, className, onClick, ...props }) {
+  const internal = href.startsWith('/') && !serverOwnedRoutes.has(href);
+  return <a
+    href={href}
+    className={className}
+    onClick={(event) => {
+      onClick?.(event);
+      if (event.defaultPrevented || !internal || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      navigate(href);
+    }}
+    {...props}
+  >{children}</a>;
+}
+
+function Header({ pathname }) {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  const active = (route) => pathname === route || (route !== '/' && pathname.startsWith(route));
+  const inquiryHref = '/inquire';
+  return <>
+    <a className="skip-link" href="#main">Skip to content</a>
+    {sampleMode && <div className="sample-banner" role="status">LOCAL REVIEW SAMPLE — fictional illustration and figures; not approved public content</div>}
+    <div className="topline"><span>{content.eyebrow}</span><span>Solomon Rise &amp; Care Association</span></div>
+    <header className="site-header">
+      <AppLink className="wordmark" href="/" aria-label="SR&C home"><img src="/brand/srnc-wordmark-color.svg" alt="Solomon Rise & Care Association" /></AppLink>
+      <button className="menu-toggle" type="button" aria-expanded={open} aria-controls="primary-nav" onClick={() => setOpen(!open)}>{open ? 'Close' : 'Menu'}<span aria-hidden="true">{open ? '−' : '+'}</span></button>
+      <nav id="primary-nav" className={open ? 'primary-nav is-open' : 'primary-nav'} aria-label="Main navigation">
+        <AppLink href="/about" aria-current={active('/about') ? 'page' : undefined} onClick={close}>About</AppLink>
+        <AppLink href="/work" aria-current={active('/work') ? 'page' : undefined} onClick={close}>Our work</AppLink>
+        <AppLink href="/impact" aria-current={active('/impact') ? 'page' : undefined} onClick={close}>Impact</AppLink>
+        <AppLink href="/contact" aria-current={active('/contact') ? 'page' : undefined} onClick={close}>Contact</AppLink>
+        <AppLink className="nav-cta" href={inquiryHref} onClick={close}>Offer support <span aria-hidden="true">↗</span></AppLink>
+        <AppLink className="staff-link" href={content.links.staff} onClick={close}>Staff sign in</AppLink>
+      </nav>
+    </header>
+  </>;
+}
+
+function PageIntro({ eyebrow, title, children }) {
+  return <header className="page-intro">
+    <p className="eyebrow">{eyebrow}</p>
+    <h1>{title}</h1>
+    {children && <div className="page-intro-copy">{children}</div>}
+  </header>;
+}
+
+function Footer() {
+  return <footer className="site-footer">
+    <AppLink className="wordmark" href="/" aria-label="SR&C home"><img src="/brand/srnc-wordmark-color.svg" alt="Solomon Rise & Care Association" /></AppLink>
+    <span>{content.organization}</span>
+    <nav aria-label="Footer">
+      <AppLink href="/contact">Contact</AppLink>
+      <AppLink href="/privacy">Privacy</AppLink>
+      <AppLink href={content.links.staff}>Staff sign in</AppLink>
+    </nav>
+    <p className="footer-note">Public stories, photographs, and results are shared only after review and permission.</p>
+  </footer>;
+}
+
+function Results({ results = content.results }) {
+  return <section className="results" id="results" aria-labelledby="results-heading">
+    <div className="results-heading">
+      <p className="eyebrow">Accountability</p>
+      <h2 id="results-heading">What we can account for.</h2>
+      <p className="micro">APPROVED RESULTS</p>
+    </div>
+    {results.length ? <div className="result-list">{results.map((result) => <article className="result" key={result.id}><strong>{result.value}</strong><div><h3>{result.label}</h3>{result.summary && <p>{result.summary}</p>}{result.period && <p>{result.period}</p>}</div></article>)}<p className="result-note">Public results are drawn from reviewed records. Receipts and personal details remain private.</p></div> :
+      <div className="empty-results"><p>No approved results are available for publication yet.</p><span>Updates will appear here after review.</span></div>}
+  </section>;
+}
+
+function HomePage({ publicContent }) {
+  const [leadIllustration, setLeadIllustration] = useState(null);
+  useEffect(() => {
+    if (!sampleMode) return undefined;
+    let active = true;
+    import('../assets/dispatch-lead.png').then((image) => {
+      if (active) setLeadIllustration(image.default);
+    });
+    return () => { active = false; };
+  }, []);
+  return <>
+    <section className="hero" aria-labelledby="hero-title">
+      <div className="hero-meta"><span>Solomon Islands / community rooted</span><span>Education · basic needs · livelihoods</span></div>
+      <h1 id="hero-title">{content.headline.split('\n').map((line, i) => <React.Fragment key={line}>{i > 0 && <br />}{line}</React.Fragment>)}</h1>
+      <p className="mission">{content.mission}</p>
+      {sampleMode && leadIllustration ? <figure className="lead-figure"><img src={leadIllustration} alt="Concept illustration of a community member at a shared wash station." /><figcaption><span>Practical community support, shaped by local needs.</span><span>AI-generated concept illustration · not a field photograph</span></figcaption></figure> :
+        <figure className="lead-placeholder"><div aria-hidden="true">SR&amp;C</div><figcaption>Lead photograph pending client approval and documented permission.</figcaption></figure>}
+    </section>
+    <div className="editorial-grid">
+      <section className="dispatch" aria-labelledby="story-title">
+        <p className="eyebrow">Our vision</p><h2 id="story-title">{content.vision}</h2>
+        <p>{content.purpose}</p>
+        <AppLink className="text-link" href="/about">Meet SR&amp;C <span aria-hidden="true">↗</span></AppLink>
+        <div className="pillars" id="work">
+          <p className="eyebrow">Our areas of work</p>
+          {content.pillars.map((pillar) => <article key={pillar.slug}>
+            <div><h3><AppLink href={`/work/${pillar.slug}`}>{pillar.shortTitle}</AppLink></h3><p>{pillar.detail}</p></div>
+          </article>)}
+          <AppLink className="text-link" href="/work">Explore our work <span aria-hidden="true">↗</span></AppLink>
+        </div>
+      </section>
+      <Results results={publicContent.results} />
+    </div>
+    <section className="home-map-promo" aria-labelledby="map-title">
+      <div><p className="eyebrow">Where we work</p><h2 id="map-title">Community-led work across the Solomon Islands.</h2>
+      <p>Project locations and profiles will appear when details are approved for public sharing.</p></div>
+      <AppLink className="nav-cta" href="/impact">Explore the impact map <span aria-hidden="true">↗</span></AppLink>
+    </section>
+    <section className="support" id="support" aria-labelledby="support-title">
+      <div><p className="eyebrow">Come alongside the work</p><h2 id="support-title">What could we<br />make possible together?</h2></div>
+      <div className="support-paths">
+        {[
+          ['Give or fund a project', 'donor'],
+          ['Partner as a university', 'university'],
+          ['Bring business skills or mentorship', 'business'],
+        ].map(([label, key]) => <AppLink key={key} href={`/inquire?type=${key}`} className="support-path"><strong>{label}</strong><span aria-hidden="true">↗</span></AppLink>)}
+        <p className="support-note">Tell us what you have in mind. Our team will follow up about a next step.</p>
+      </div>
+    </section>
+  </>;
+}
+
+function AboutPage() {
+  return <div className="content-page">
+    <PageIntro eyebrow="About SR&C" title="Rising together, caring forever.">
+      <p>{content.purpose}</p>
+    </PageIntro>
+    <section className="content-section split-section">
+      <div><p className="eyebrow">Our vision</p><h2>{content.vision}</h2></div>
+      <div><p className="eyebrow">Our mission</p><p className="large-copy">{content.mission}</p></div>
+    </section>
+    <section className="content-section">
+      <p className="eyebrow">The values that guide us</p>
+      <div className="value-grid">{content.values.map((value) => <article className="value-card" key={value.name}><h2>{value.name}</h2><p>{value.description}</p></article>)}</div>
+    </section>
+    <section className="content-section split-section">
+      <div><p className="eyebrow">Community and accountability</p><h2>Local needs. Careful stewardship.</h2></div>
+      <div><p>SR&C describes working with local Church leaders and community members to understand needs. A committee makes decisions in consultation with donors and partners. The association reports monthly to donors and relevant authorities and reviews expenditures.</p><p>SR&C’s company profile identifies the association under the Charitable Trust Act as CT 134 of 2026.</p></div>
+    </section>
+    <section className="content-section pending-details">
+      <p className="eyebrow">Leadership and history</p><h2>More about the people and journey behind SR&amp;C</h2>
+      <p>Leadership names, board details, and founding history are being confirmed with SR&amp;C before publication.</p>
+    </section>
+  </div>;
+}
+
+function WorkPage({ pathname, publicContent }) {
+  const activePillar = content.pillars.find((item) => pathname === `/work/${item.slug}`);
+  if (pathname.startsWith('/work/') && !activePillar) return <UnavailablePage />;
+  if (activePillar) return <div className="content-page">
+    <PageIntro eyebrow="Our work / program area" title={activePillar.title}><p>{activePillar.description}</p></PageIntro>
+    <section className="content-section split-section"><div><p className="eyebrow">What this includes</p><h2>Support shaped around real needs.</h2></div>
+      <ul className="detail-list">{activePillar.activities.map((activity) => <li key={activity}>{activity}</li>)}</ul>
+    </section>
+    <PillarUpdates pillar={activePillar} items={publicContent.pillars[activePillar.slug]} />
+    <div className="page-actions"><AppLink className="text-link" href="/work">← All areas of work</AppLink><AppLink className="nav-cta" href={`/inquire?type=other&program=${activePillar.slug}`}>Ask about this work ↗</AppLink></div>
+  </div>;
+
+  return <div className="content-page">
+    <PageIntro eyebrow="Our work" title="Practical care. Lasting opportunity.">
+      <p>SR&amp;C supports families and communities through education, basic needs, and work toward self-reliance. Each page will grow with approved project updates.</p>
+    </PageIntro>
+    <section className="work-card-grid">{content.pillars.map((pillar) => <article className="work-card" key={pillar.slug}>
+      <h2><AppLink href={`/work/${pillar.slug}`}>{pillar.title} <span aria-hidden="true">↗</span></AppLink></h2>
+      <p>{pillar.detail}</p><AppLink className="text-link" href={`/work/${pillar.slug}`}>Explore this area ↗</AppLink>
+    </article>)}</section>
+    <section className="content-section approved-content"><p className="eyebrow">Projects, stories, and results</p><h2>Updates will appear when they are ready to share.</h2><p>All public stories, photographs, and figures need a review and permission appropriate to the people and project involved.</p></section>
+  </div>;
+}
+
+function PillarUpdates({ pillar, items }) {
+  const updates = items ?? { projects: [], stories: [], photos: [], results: [] };
+  const hasPublicUpdates = Object.values(updates).some((collection) => collection.length);
+  return <section className="content-section approved-content" aria-labelledby="pillar-updates-title">
+    <p className="eyebrow">{pillar.shortTitle} / public updates</p>
+    <h2 id="pillar-updates-title">{hasPublicUpdates ? 'Approved updates from the work.' : 'Public updates are being prepared.'}</h2>
+    {hasPublicUpdates ? <div className="pillar-updates">
+      {updates.projects.map((item) => <article key={item.id}><p className="eyebrow">Project</p><h3>{item.title}</h3>{item.summary && <p>{item.summary}</p>}</article>)}
+      {updates.stories.map((item) => <article key={item.id}><p className="eyebrow">Story</p><h3>{item.title}</h3>{item.summary && <p>{item.summary}</p>}</article>)}
+      {updates.photos.map((item) => <figure key={item.id}><img src={item.url} alt={item.alt} /><figcaption>{item.title}</figcaption></figure>)}
+      {updates.results.map((item) => <article key={item.id}><p className="eyebrow">Result {item.period && `· ${item.period}`}</p><h3>{item.value} — {item.label}</h3>{item.summary && <p>{item.summary}</p>}</article>)}
+    </div> : <p>Project details, photographs, stories, and results will appear here only after staff review and the required permissions are confirmed.</p>}
+  </section>;
+}
+
+function ContactPage() {
+  return <div className="content-page">
+    <PageIntro eyebrow="Get in touch" title="Start a conversation.">
+      <p>Ask about SR&amp;C’s work, offer support, or explore a partnership. Share only the information needed to help us respond.</p>
+    </PageIntro>
+    <section className="content-section contact-grid">
+      <div><p className="eyebrow">Inquiries</p><h2>How would you like to connect?</h2><p>Choose a path and send a message to the SR&amp;C team.</p></div>
+      <div className="contact-path-list">
+        {[
+          ['Donors and funders', 'donor'],
+          ['Universities and research partners', 'university'],
+          ['Businesses and mentors', 'business'],
+          ['General questions and volunteering', 'other'],
+        ].map(([label, kind]) => <AppLink className="support-path" key={kind} href={`/inquire?type=${kind}`}><strong>{label}</strong><span aria-hidden="true">↗</span></AppLink>)}
+      </div>
+    </section>
+    <section className="content-section contact-direct">
+      <p className="eyebrow">Email SR&amp;C</p><h2>Prefer email?</h2>
+      <p>Reach the association at <a href={`mailto:${content.organizationEmail}`}>{content.organizationEmail}</a>.</p>
+    </section>
+  </div>;
+}
+
+function PrivacyPage() {
+  return <div className="content-page">
+    <PageIntro eyebrow="Privacy" title="Your information deserves care.">
+      <p>This draft explains the intended approach for this website. SR&amp;C should review and approve it before publication.</p>
+    </PageIntro>
+    <section className="content-section privacy-draft">
+      <p className="review-label">DRAFT · SR&amp;C REVIEW REQUIRED</p>
+      <h2>Information you choose to share</h2>
+      <p>When the inquiry form is connected, information you submit will be used so SR&amp;C can understand your message and respond. The final policy needs to name the service providers and retention practices used by the live site.</p>
+      <h2>Stories and photographs</h2>
+      <p>Personal stories and photographs should be shared publicly only after the appropriate permission is recorded. Private field notes and evidence should stay within staff workflows.</p>
+      <h2>Questions and requests</h2>
+      <p>Before this page is published, SR&amp;C should add an approved contact for privacy questions and explain how someone can ask about, correct, or withdraw information about them.</p>
+    </section>
+  </div>;
+}
+
+function UnavailablePage() {
+  return <div className="content-page"><PageIntro eyebrow="Page unavailable" title="We couldn’t find that page."><p>Try a page in the main navigation or return to the SR&amp;C homepage.</p></PageIntro><AppLink className="nav-cta" href="/">Return home ↗</AppLink></div>;
+}
+
+function PageContent({ pathname, search, publicContent }) {
+  if (pathname === '/about') return <AboutPage />;
+  if (pathname === '/work' || pathname.startsWith('/work/')) return <WorkPage pathname={pathname} publicContent={publicContent} />;
+  if (pathname === '/contact') return <ContactPage />;
+  if (pathname === '/impact') return <div className="content-page"><ImpactMap /></div>;
+  if (pathname === '/privacy') return <PrivacyPage />;
+  if (pathname === '/inquire') return <InquiryPage key={search} />;
+  if (pathname === '/') return <HomePage publicContent={publicContent} />;
+  return <UnavailablePage />;
+}
+
+function App() {
+  const [location, setLocation] = useState(() => ({ pathname: window.location.pathname, search: window.location.search }));
+  const [publicContent, setPublicContent] = useState({ results: content.results, pillars: {} });
+  const pathname = location.pathname;
+  useEffect(() => {
+    const updatePath = () => setLocation({ pathname: window.location.pathname, search: window.location.search });
+    window.addEventListener('popstate', updatePath);
+    return () => window.removeEventListener('popstate', updatePath);
+  }, []);
+  useEffect(() => {
+    const endpoint = publicContentEndpoint();
+    if (!endpoint) return undefined;
+    const controller = new AbortController();
+    fetch(endpoint, { headers: { Accept: 'application/json' }, signal: controller.signal, redirect: 'error' })
+      .then((response) => {
+        if (!response.ok) throw new Error('Public content feed unavailable.');
+        return response.json();
+      })
+      .then((payload) => setPublicContent(normalizePublicContent(payload)))
+      .catch((error) => { if (error.name !== 'AbortError') setPublicContent({ results: [], pillars: {} }); });
+    return () => controller.abort();
+  }, []);
+  useEffect(() => {
+    const pageName = pathname === '/' ? 'Home' : pathname.replaceAll('/', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+    document.title = `${pageName} | Solomon Rise & Care Association`;
+  }, [pathname]);
+  return <div id="top" className="page-shell"><Header pathname={pathname} />
+    <main id="main" tabIndex="-1"><PageContent pathname={pathname} search={location.search} publicContent={publicContent} /></main>
+    <Footer />
+  </div>;
+}
+
+createRoot(document.getElementById('root')).render(<App />);
