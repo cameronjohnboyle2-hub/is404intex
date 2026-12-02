@@ -1,5 +1,7 @@
 # Database readiness and integration handoff
 
+**Current local runtime:** The user subsequently authorized using Supabase from the loopback development server. See `LOCAL_SUPABASE_TESTING.md` for the active configuration and verified workflows. The earlier statements below about local-only runtime rejection describe the previous state; the new explicit development opt-in permits only this approved project, non-production mode and HOST=127.0.0.1. Production/public hosting remains blocked by this prototype path.
+
 ## Applied update — December 2, 2026
 
 The user explicitly authorized updating the shared Supabase test schema. Migration `database/migrations/20261202_add_workflow_support.sql` added the three missing support tables in one verified transaction. Supabase now has 25 application tables. Existing columns, constraints, indexes, sequences, views, functions and triggers match the local schema (ignoring PostgreSQL 18's separate NOT NULL catalog entries). RLS remains enabled on all 25 hosted tables. Existing tables, policies and grants were preserved; no existing application rows were modified or local rows imported.

@@ -51,7 +51,7 @@ const googleClient = googleClientId ? new OAuth2Client(googleClientId) : null;
 const localStaffAuth = process.env.ENABLE_LOCAL_STAFF_AUTH === 'true';
 let localStaffPool;
 if (localStaffAuth) {
-  localStaffPool = require('./database/connection').createPool({ localOnly: true });
+  localStaffPool = require('./database/connection').createApplicationPool();
 }
 async function findLocalStaff(email) {
   const result = await localStaffPool.query(

@@ -1,5 +1,5 @@
 // Local-only proof of the inquiry-to-PostgreSQL workflow.
-const { createPool, connectionOptions } = require('./database/connection');
+const { createApplicationPool, applicationConnectionOptions } = require('./database/connection');
 const { randomUUID } = require('node:crypto');
 
 const interests = new Set(['donation', 'university', 'business', 'volunteer', 'mentor', 'other']);
@@ -10,8 +10,8 @@ const ranges = {
 };
 
 function localInquiryRouter(express, { pool: injectedPool } = {}) {
-  connectionOptions({ localOnly: true });
-  const pool = injectedPool || createPool({ localOnly: true });
+  applicationConnectionOptions();
+  const pool = injectedPool || createApplicationPool();
   const router = express.Router();
   const submissionWindows = new Map();
   function protectSubmission(req, res, next) {

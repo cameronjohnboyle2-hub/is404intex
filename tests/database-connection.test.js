@@ -97,3 +97,26 @@ test('schema comparison detects grants, sequence definitions, functions and trig
   }
   assert.equal(Object.values(schemaQueries).some(sql => /last_value|SELECT\s+\*\s+FROM\s+srca_demo/i.test(sql)), false);
 });
+
+test('Supabase application mode requires explicit loopback development opt-in', () => {
+  const { applicationConnectionOptions } = require('../database/connection');
+  const savedHost = process.env.HOST;
+  const savedFlag = process.env.ENABLE_SUPABASE_LOCAL_TESTING;
+  try {
+    withEnvironment({ DATABASE_TARGET: 'supabase', SUPABASE_DATABASE_URL: directUrl }, () => {
+      delete process.env.ENABLE_SUPABASE_LOCAL_TESTING;
+      assert.throws(() => applicationConnectionOptions(), /Local-only/);
+      process.env.ENABLE_SUPABASE_LOCAL_TESTING = 'true';
+      process.env.HOST = '0.0.0.0';
+      assert.throws(() => applicationConnectionOptions(), /HOST=127/);
+      process.env.HOST = '127.0.0.1';
+      assert.equal(applicationConnectionOptions().ssl.rejectUnauthorized, true);
+      process.env.NODE_ENV = 'production';
+      assert.throws(() => applicationConnectionOptions(), /non-production/);
+    });
+  } finally {
+    if (savedHost === undefined) delete process.env.HOST; else process.env.HOST = savedHost;
+    if (savedFlag === undefined) delete process.env.ENABLE_SUPABASE_LOCAL_TESTING;
+    else process.env.ENABLE_SUPABASE_LOCAL_TESTING = savedFlag;
+  }
+});

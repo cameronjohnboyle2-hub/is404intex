@@ -31,7 +31,7 @@ function validEntry(entry) {
 function staffEntry(row) {
   return {
     id: String(row.field_entry_id), clientId: row.client_id, type: row.entry_type, title: row.title,
-    project: 'Fictional Community Learning Project', community: row.community, site: row.site,
+    project: row.project_name || 'Fictional Community Learning Project', community: row.community, site: row.site,
     visitDate: row.activity_on, participantReference: row.participant_reference || 'Not recorded',
     amount: row.amount, notes: row.notes || '', status: row.field_review_status,
     approvedAt: row.field_reviewed_at,
@@ -58,9 +58,10 @@ module.exports = (express, pool, requireStaff, sameOrigin, permissions = {}) => 
   router.get('/staff/field-entries', canRead, async (_req, res) => {
     try {
       const { rows } = await pool.query(`
-        SELECT e.*, d.*, s.staff_first_name, s.staff_last_name
+        SELECT e.*, d.*, p.project_name, s.staff_first_name, s.staff_last_name
         FROM srca_demo.field_entry e
         JOIN srca_demo.local_field_test_detail d USING (field_entry_id)
+        JOIN srca_demo.project p ON p.project_id = e.project_id
         LEFT JOIN srca_demo.staff s ON s.staff_id = e.field_reviewed_by_staff_id
         ORDER BY e.field_received_at DESC`);
       res.set('Cache-Control', 'no-store').json({ items: rows.map(staffEntry) });
@@ -95,8 +96,9 @@ module.exports = (express, pool, requireStaff, sameOrigin, permissions = {}) => 
         INSERT INTO srca_demo.field_entry
           (offline_entry_uuid, project_id, entered_by_staff_id, entry_type, activity_on,
            captured_at, last_edited_at, server_version, field_received_at, field_review_status)
-        VALUES ($1, 'LOCAL-MAP-DEMO-001', $2, $3, $4, now(), now(), 1, now(), 'pending')
-        RETURNING field_entry_id`, [randomUUID(), req.localStaff.staff_id, entry.type, entry.visitDate]);
+        VALUES ($1, $2, $3, $4, $5, now(), now(), 1, now(), 'pending')
+        RETURNING field_entry_id`, [randomUUID(), process.env.FIELD_PROJECT_ID || 'LOCAL-MAP-DEMO-001',
+          req.localStaff.staff_id, entry.type, entry.visitDate]);
       const id = saved.rows[0].field_entry_id;
       // Keep fictional test details separate from existing non-test field records.
       await client.query(`

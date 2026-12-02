@@ -71,4 +71,21 @@ function createPool(options) {
   return new Pool(connectionOptions(options));
 }
 
-module.exports = { connectionOptions, createPool };
+// Prototype authentication may use Supabase only from a loopback development server.
+// Production and public network binding still require the finalized hosted backend.
+function applicationConnectionOptions() {
+  const target = process.env.DATABASE_TARGET || 'local';
+  if (target === 'supabase' && process.env.ENABLE_SUPABASE_LOCAL_TESTING === 'true') {
+    if (process.env.NODE_ENV === 'production' || process.env.HOST !== '127.0.0.1') {
+      throw new Error('Supabase development testing requires non-production mode and HOST=127.0.0.1.');
+    }
+    return connectionOptions({ target });
+  }
+  return connectionOptions({ localOnly: true });
+}
+
+function createApplicationPool() {
+  return new Pool(applicationConnectionOptions());
+}
+
+module.exports = { connectionOptions, createPool, applicationConnectionOptions, createApplicationPool };
