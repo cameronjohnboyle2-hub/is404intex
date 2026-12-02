@@ -5,6 +5,8 @@
 - Checkout: `C:\Users\camer\Documents\INTEX\overnight-work\staff-guide`
 - Branch: `docs/overnight-staff-guide`
 - Base: refreshed `main` at `5377db805a47ac341f8d5ba6b606b840c3e8d483`
+- Draft PR: [#13](https://github.com/cameronjohnboyle2-hub/is404intex/pull/13), targets `main`; links [coordination issue #1](https://github.com/cameronjohnboyle2-hub/is404intex/issues/1) and [manager handoff PR #9](https://github.com/cameronjohnboyle2-hub/is404intex/pull/9).
+- Initial published guide commit: `162a9b0a1249105fdfc1e7a611727ae29497d8ae`. The current PR head SHA is shown in PR #13 metadata; the following handoff-only commit adds this PR reference.
 - Owned paths: `docs/staff-guide/**` only.
 - Documents: [Quick start](START_HERE.md), [Workflow guide](WORKFLOWS.md), [Manual validation](VALIDATION.md), and [Operations handover checklist](OPERATIONS_HANDOFF.md).
 - No React, server, authentication, API, schema, package, deployment, shared database, or other worker checkout files were changed.
