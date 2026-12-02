@@ -1,0 +1,188 @@
+import { mkdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { test, expect } from '@playwright/test';
+
+const screenshots = resolve('../../docs/public-accessibility/screenshots');
+
+test.beforeAll(async () => mkdir(screenshots, { recursive: true }));
+
+async function recordExternalRequests(page, origin) {
+  const external = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).origin !== origin) external.push(request.url());
+  });
+  return external;
+}
+
+async function resetMock(page, outcome) {
+  const response = await page.request.get(`http://127.0.0.1:4176/__fixture/reset?outcome=${outcome}`);
+  expect(response.ok()).toBeTruthy();
+}
+
+async function fillValidInquiry(page, email) {
+  await page.getByLabel('Your name').fill('Fictional Browser Visitor');
+  await page.getByLabel('Email address').fill(email);
+  await page.getByLabel('What would you like us to know?').fill('This is a local fictional browser acceptance check.');
+  await page.getByLabel(/may contact me about this inquiry/).check();
+}
+
+test('desktop: skip link, keyboard order and visible focus; no external requests or overflow', async ({ page }) => {
+  const external = await recordExternalRequests(page, 'http://127.0.0.1:4175');
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/');
+  await expect(page).toHaveTitle(/Solomon Rise & Care Association/);
+  await expect(page.getByText(/LOCAL REVIEW SAMPLE/)).toHaveCount(0);
+
+  await page.keyboard.press('Tab');
+  expect(await page.evaluate(() => document.activeElement.className)).toBe('skip-link');
+  expect(await page.evaluate(() => getComputedStyle(document.activeElement).top)).toBe('12px');
+  expect(await page.evaluate(() => document.activeElement.matches(':focus-visible'))).toBeTruthy();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#main')).toBeFocused();
+
+  await page.reload();
+  const expectedOrder = ['Skip to content', 'SR&C home', 'About', 'Our work', 'Impact', 'Contact', 'Offer support', 'Staff sign in'];
+  await page.locator('.skip-link').focus();
+  const actualOrder = ['Skip to content'];
+  for (let index = 1; index < expectedOrder.length; index += 1) {
+    await page.keyboard.press('Tab');
+    actualOrder.push(await page.evaluate(() => {
+      const element = document.activeElement;
+      return element.getAttribute('aria-label') || element.innerText.trim().replaceAll('↗', '').replace(/\s+/g, ' ').trim();
+    }));
+  }
+  expect(actualOrder).toEqual(expectedOrder);
+  expect(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle)).not.toBe('none');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+  await page.screenshot({ path: resolve(screenshots, 'desktop-home-1440.png'), fullPage: true });
+  expect(external).toEqual([]);
+});
+
+test('mobile: menu announces state, closes with stable focus and selected link reaches main', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const menu = page.locator('.menu-toggle');
+  const nav = page.locator('#primary-nav');
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  await expect(nav.getByRole('link', { name: 'About' })).toBeHidden();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(menu).toBeFocused();
+  await menu.press('Space');
+  await expect(menu).toHaveAttribute('aria-expanded', 'true');
+  await expect(nav.getByRole('link', { name: 'About' })).toBeVisible();
+  await page.screenshot({ path: resolve(screenshots, 'mobile-menu-open-390.png'), fullPage: false });
+
+  await nav.getByRole('link', { name: 'Our work' }).press('Enter');
+  await expect(page).toHaveURL(/\/work$/);
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#main')).toBeFocused();
+  await expect(nav.getByRole('link', { name: 'About' })).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+
+  await menu.focus();
+  await menu.press('Space');
+  await expect(menu).toHaveAttribute('aria-expanded', 'true');
+  await menu.press('Space');
+  await expect(menu).toBeFocused();
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('Tab');
+  expect(await page.locator('#primary-nav a:focus').count()).toBe(0);
+});
+
+test('support links open the three correctly prefilled inquiry paths', async ({ page }) => {
+  await page.goto('/');
+  for (const [kind, interest] of [['donor', 'donation'], ['university', 'university'], ['business', 'business']]) {
+    const link = page.locator(`a[href="/inquire?type=${kind}"]`).first();
+    await expect(link).toBeVisible();
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`/inquire\\?type=${kind}$`));
+    await expect(page.locator(`#interest-${interest}`)).toBeChecked();
+    await page.goto('/');
+  }
+});
+
+test('staff link reaches the unified sign-in route without login attempt', async ({ page }) => {
+  await page.goto('http://127.0.0.1:3087/');
+  const signIn = page.locator('.site-header').getByRole('link', { name: 'Staff sign in' });
+  await expect(signIn).toHaveAttribute('href', '/staff/sign-in');
+  await signIn.click();
+  await expect(page).toHaveURL('http://127.0.0.1:3087/staff/sign-in');
+  await expect(page.locator('form')).toBeVisible();
+});
+
+test('mobile inquiry layout has no horizontal overflow and unset endpoint never posts', async ({ page }) => {
+  const external = await recordExternalRequests(page, 'http://127.0.0.1:4175');
+  const postRequests = [];
+  page.on('request', (request) => { if (request.method() === 'POST') postRequests.push(request.url()); });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/inquire?type=donor');
+  await expect(page.getByRole('status')).toContainText('will not send or save your information');
+  await expect(page.locator('#interest-donation')).toBeChecked();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+  await fillValidInquiry(page, 'visitor@example.invalid');
+  await page.getByRole('button', { name: 'Submission unavailable' }).click();
+  await expect(page.getByRole('alert')).toContainText('has not been sent');
+  await expect(page.locator('#inquiry-name')).toHaveValue('Fictional Browser Visitor');
+  await expect(page.locator('#inquiry-email')).toHaveValue('visitor@example.invalid');
+  await expect(page.getByRole('heading', { name: 'Thank you for reaching out.' })).toHaveCount(0);
+  expect(postRequests).toEqual([]);
+  expect(external).toEqual([]);
+  await page.screenshot({ path: resolve(screenshots, 'mobile-inquiry-unconfigured-390.png'), fullPage: true });
+});
+
+test('required inquiry errors are connected to their controls', async ({ page }) => {
+  await resetMock(page, 'success');
+  await page.goto('http://127.0.0.1:4176/inquire');
+  await page.getByRole('button', { name: 'Send inquiry' }).click();
+  const associations = [
+    ['#inquiry-name', 'error-name'],
+    ['#inquiry-email', 'error-email'],
+    ['#interest-donation', 'error-supportInterests'],
+    ['#inquiry-message', 'error-message'],
+    ['#consentToContact', 'error-consentToContact'],
+  ];
+  for (const [selector, errorId] of associations) {
+    const control = page.locator(selector);
+    await expect(control).toHaveAttribute('aria-invalid', 'true');
+    await expect(control).toHaveAttribute('aria-describedby', errorId);
+    await expect(page.locator(`#${errorId}`)).toBeVisible();
+  }
+  await expect(page.locator('#inquiry-name')).toHaveAttribute('required', '');
+  await expect(page.locator('#inquiry-email')).toHaveAttribute('required', '');
+  await expect(page.locator('#inquiry-message')).toHaveAttribute('required', '');
+  await expect(page.locator('#supportInterests-field')).toHaveAttribute('aria-required', 'true');
+  await expect(page.locator('#consentToContact')).toHaveAttribute('required', '');
+  await expect(page.getByRole('status')).toContainText('Please check the fields marked above');
+});
+
+test('local fixture failure preserves values and never shows saved success', async ({ page }) => {
+  await resetMock(page, 'failure');
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('http://127.0.0.1:4176/inquire?type=business');
+  await fillValidInquiry(page, 'failure@example.invalid');
+  await page.getByRole('button', { name: 'Send inquiry' }).click();
+  await expect(page.getByRole('alert')).toContainText('We could not send your inquiry');
+  await expect(page.locator('#inquiry-name')).toHaveValue('Fictional Browser Visitor');
+  await expect(page.locator('#inquiry-email')).toHaveValue('failure@example.invalid');
+  await expect(page.locator('#interest-business')).toBeChecked();
+  await expect(page.getByRole('heading', { name: 'Thank you for reaching out.' })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+  const fixtureState = await (await page.request.get('http://127.0.0.1:4176/__fixture/status')).json();
+  expect(fixtureState).toEqual({ outcome: 'failure', postCount: 1 });
+  await page.screenshot({ path: resolve(screenshots, 'desktop-inquiry-failure-1440.png'), fullPage: true });
+});
+
+test('local fixture success is isolated and only illustrates the frontend response state', async ({ page }) => {
+  await resetMock(page, 'success');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('http://127.0.0.1:4176/inquire?type=university');
+  await fillValidInquiry(page, 'success@example.invalid');
+  await page.getByRole('button', { name: 'Send inquiry' }).click();
+  await expect(page.getByRole('heading', { name: 'Thank you for reaching out.' })).toBeVisible();
+  const fixtureState = await (await page.request.get('http://127.0.0.1:4176/__fixture/status')).json();
+  expect(fixtureState).toEqual({ outcome: 'success', postCount: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+  await page.screenshot({ path: resolve(screenshots, 'mobile-inquiry-local-success-390.png'), fullPage: true });
+});

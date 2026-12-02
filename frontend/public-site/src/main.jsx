@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import leadIllustration from '@sample-lead-illustration';
 import { contentForMode, normalizePublicContent, publicContentEndpoint } from './content.js';
 import InquiryPage from './InquiryPage.jsx';
 import ImpactMap from './ImpactMap.jsx';
@@ -96,15 +97,6 @@ function Results({ results = content.results }) {
 }
 
 function HomePage({ publicContent }) {
-  const [leadIllustration, setLeadIllustration] = useState(null);
-  useEffect(() => {
-    if (!sampleMode) return undefined;
-    let active = true;
-    import('../assets/dispatch-lead.png').then((image) => {
-      if (active) setLeadIllustration(image.default);
-    });
-    return () => { active = false; };
-  }, []);
   return <>
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero-meta"><span>Solomon Islands / community rooted</span><span>Education · basic needs · livelihoods</span></div>

@@ -129,10 +129,10 @@ export default function InquiryPage() {
         </div>
       </div>
 
-      <fieldset className="inquiry-choice-group" id="supportInterests-field" aria-describedby={errors.supportInterests ? 'error-supportInterests' : undefined}>
+      <fieldset className="inquiry-choice-group" id="supportInterests-field" aria-required="true" aria-invalid={Boolean(errors.supportInterests)} aria-describedby={errors.supportInterests ? 'error-supportInterests' : undefined}>
         <legend>How would you like to support SR&amp;C? <span aria-hidden="true">*</span><small>Select all that apply.</small></legend>
         <div className="inquiry-options">{interestOptions.map(([value, label]) => <label className="inquiry-option" key={value} htmlFor={`interest-${value}`}>
-          <input id={`interest-${value}`} type="checkbox" name="supportInterests" value={value} checked={values.supportInterests.includes(value)} onChange={() => toggleInterest(value)} />
+          <input id={`interest-${value}`} type="checkbox" name="supportInterests" value={value} checked={values.supportInterests.includes(value)} aria-invalid={Boolean(errors.supportInterests)} aria-describedby={errors.supportInterests ? 'error-supportInterests' : undefined} onChange={() => toggleInterest(value)} />
           <span>{label}</span>
         </label>)}</div>
         {errors.supportInterests && <span className="inquiry-error" id="error-supportInterests">{errors.supportInterests}</span>}
@@ -161,7 +161,7 @@ export default function InquiryPage() {
       </div>
 
       <fieldset className="inquiry-consent" id="consentToContact-field" aria-describedby={errors.consentToContact ? 'error-consentToContact' : undefined}>
-        <label htmlFor="consentToContact"><input id="consentToContact" type="checkbox" name="consentToContact" checked={values.consentToContact} onChange={(event) => update('consentToContact', event.target.checked)} aria-invalid={Boolean(errors.consentToContact)} />
+        <label htmlFor="consentToContact"><input id="consentToContact" type="checkbox" name="consentToContact" required checked={values.consentToContact} onChange={(event) => update('consentToContact', event.target.checked)} aria-invalid={Boolean(errors.consentToContact)} aria-describedby={errors.consentToContact ? 'error-consentToContact' : undefined} />
           <span>I agree that Solomon Rise &amp; Care Association may contact me about this inquiry. <span aria-hidden="true">*</span></span></label>
         {errors.consentToContact && <span className="inquiry-error" id="error-consentToContact">{errors.consentToContact}</span>}
       </fieldset>
