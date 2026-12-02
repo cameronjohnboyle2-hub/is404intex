@@ -1,8 +1,8 @@
 # INTEX overnight handoff
 
-Last updated: **Tuesday December 1, 2026, 7:18 p.m. Mountain Time (MST, UTC−07:00)**.
+Last updated: **Tuesday December 1, 2026, 7:20 p.m. Mountain Time (MST, UTC−07:00)**.
 Sprint ends **Wednesday December 2, 2026, 7:00 a.m. Mountain Time**.
-Manager: Sol Builder. Implementation: existing Luna chats. Context: [coordination issue #1](https://github.com/cameronjohnboyle2-hub/is404intex/issues/1).
+Manager: Sol Builder. Implementation: existing Luna chats. Context: [coordination issue #1](https://github.com/cameronjohnboyle2-hub/is404intex/issues/1). Shared review: [draft PR #9](https://github.com/cameronjohnboyle2-hub/is404intex/pull/9).
 
 This is the single manager-maintained overnight handoff. Keep updates in this file on branch `docs/intex-overnight-handoff-2026-12-01`; do not create parallel manager handoffs. The document's draft PR is for review, not automatic merging or deployment. Hourly manager check-ins are supplied externally; this dispatch did not create another automation. Each check-in should finish and allow the chat to idle. Stop new overnight dispatch at 7 a.m. and leave a morning summary.
 
@@ -22,9 +22,9 @@ This is the single manager-maintained overnight handoff. Keep updates in this fi
 **Intent:** reduce Wednesday demo integration risk and verify the staff metric/queue and failure paths without taking over Nolan or Lex's backend.
 
 - Worker: **Luna Sketch builder**, chat `01a232f1-4377-7440-a7a6-863e0a8c1783`, host local.
-- Dispatch: accepted; chat resumed and is active, acknowledging a fresh checkout. Prior usage-limit/system error is cleared for this turn.
+- Dispatch: accepted; chat resumed and is active, confirming the assigned fresh checkout and branch at the baseline SHA. Prior usage-limit/system error is cleared for this turn.
 - Assigned checkout: `C:/Users/camer/Documents/INTEX/overnight-work/staff-verification`.
-- Assigned branch: `feat/overnight-staff-verification`; actual branch/commit/PR pending worker confirmation.
+- Verified local branch: `feat/overnight-staff-verification` at the baseline SHA. No feature commit/PR yet.
 - Primary owned paths: `frontend/staff/test/**` or `tests/**`, isolated staff test tooling/package files if needed, small demonstrated fixes in `frontend/staff/src/**`, and `frontend/staff/OVERNIGHT_VERIFICATION.md`.
 - Entry points: `src/api.js` productionPort, `context.jsx` AppProvider/can, `admin.jsx` pending metric/review, `field.jsx`, `store.js`.
 - Build order: inspect current main → reproducible production adapter/browser fixtures → capability/read denial and session expiry checks → metric/queue consistency and approved/rejected decisions → only demonstrated frontend fixes → focused tests + production staff build + 1440px admin / 390px field visual review → draft PR into main.
@@ -39,9 +39,9 @@ This is the single manager-maintained overnight handoff. Keep updates in this fi
 **Intent:** give Nolan and Lex repeatable checks and an honest evidence checklist for the deployed vertical slice and explicit course requirements.
 
 - Worker: **Sol's Lackey Luna**, chat `01a2332a-edde-7802-84e8-d363dbb10c6a`, host local.
-- Dispatch: sent successfully; chat active/in-progress. Actual checkout/branch acknowledgment pending.
+- Dispatch: accepted; chat active/in-progress, confirming its checkout at the baseline SHA and created feature branch. Manager verified local branch.
 - Assigned checkout: `C:/Users/camer/Documents/INTEX/overnight-work/demo-readiness`.
-- Assigned branch: `feat/overnight-demo-readiness`; actual branch/commit/PR pending worker confirmation.
+- Verified local branch: `feat/overnight-demo-readiness` at the baseline SHA. No feature commit/PR yet.
 - Owned paths: `scripts/demo-readiness.mjs` (or namespaced subfolder), `test/demo-readiness*.test.mjs`, `docs/demo-readiness/**`. No frontend or root server/package changes.
 - Entry points: current `server.js` route contract; `frontend/README.md`; `frontend/public-site/INQUIRY_API.md`; staff README adapter contracts.
 - Build order: inspect actual routes → implement explicit-origin read-only CLI and safe report → fixture-server tests for failures/status/HTML fallbacks/redaction → test isolated local production build → owner acceptance/evidence checklist → draft PR into main.
