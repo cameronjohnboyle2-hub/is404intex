@@ -94,6 +94,9 @@
       .logout:hover { background: #f5f6f1; }
       .mobile-brand { display: none; }
       .login-card h2 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: 34px; font-weight: 400; letter-spacing: -0.03em; }
+      .public-return { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; margin: -8px 0 20px; color: var(--green); font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
+      .public-return:hover { color: var(--green-dark); }
+      .public-return:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; border-radius: 2px; }
       .intro { margin: 9px 0 28px; color: var(--muted); font-size: 14px; line-height: 1.6; }
 
       .field { margin: 0 0 18px; }
@@ -156,6 +159,8 @@
             <div class="brand-caption">Staff portal</div>
           </div>
         </div>
+
+        <a class="public-return" href="/"><span aria-hidden="true">←</span> Back to public website</a>
 
         <h2 id="login-title">Welcome back</h2>
         <p class="intro">Sign in with your staff account to continue.</p>
