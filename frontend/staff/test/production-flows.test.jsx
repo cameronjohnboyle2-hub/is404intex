@@ -485,3 +485,58 @@ it('shows Viewers inquiry counts without rendering contact details', async () =>
   expect(screen.getByText('Awaiting response: 7')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Download.*CSV/ })).not.toBeInTheDocument();
 });
+
+describe('Staff save validation and recovery', () => {
+  async function fillStaff(user) {
+    await user.type(screen.getByLabelText('First name *'), 'Fictional');
+    await user.type(screen.getByLabelText('Email *'), 'validation@example.invalid');
+    await user.selectOptions(screen.getByLabelText('Role *'), 'Editor');
+    await user.type(screen.getByLabelText('Password *'), 'Fictional-password-2026');
+  }
+  function staffPage(handler) {
+    mock.reset({ session: staffSession({ 'staff.manage': true }) });
+    vi.stubGlobal('fetch', async (url, options = {}) => url === '/api/staff/users' ? handler(options) : mock.fetch(url, options));
+    setPage('/staff/admin/staff'); mount();
+  }
+  it('preserves entered values and associates a server email error with its field', async () => {
+    staffPage(options => options.method === 'POST'
+      ? { ok: false, status: 409, json: async () => ({ error: 'That email address is already in use.', fields: { email: 'Use a different email address.' } }) }
+      : { ok: true, status: 200, json: async () => ({ items: [] }) });
+    const user = userEvent.setup(); await screen.findByRole('heading', { name: 'Staff management' });
+    await fillStaff(user); await user.click(screen.getByRole('button', { name: 'Create staff member' }));
+    expect(await screen.findByText('Use a different email address.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Email *')).toHaveAttribute('aria-invalid','true');
+    expect(screen.getByLabelText('Email *')).toHaveAttribute('aria-describedby','staff-email-error');
+    expect(screen.getByLabelText('First name *')).toHaveValue('Fictional');
+    expect(screen.getByLabelText('Password *')).toHaveValue('Fictional-password-2026');
+    expect(screen.queryByText(/Staff member created/)).not.toBeInTheDocument();
+  });
+  it('distinguishes a confirmed save from a failed list refresh and supports refresh without resubmitting', async () => {
+    let reads = 0; let writes = 0;
+    staffPage(options => {
+      if (options.method === 'POST') { writes++; return { ok: true, status: 201, json: async () => ({ id:'ST200' }) }; }
+      reads++;
+      return reads === 2 ? { ok:false,status:503,json:async()=>({error:'List temporarily unavailable.'}) }
+        : {ok:true,status:200,json:async()=>({items:[]})};
+    });
+    const user=userEvent.setup(); await screen.findByRole('heading',{name:'Staff management'});
+    await fillStaff(user); await user.click(screen.getByRole('button',{name:'Create staff member'}));
+    expect(await screen.findByText(/record was saved, but the list could not refresh/)).toBeInTheDocument();
+    expect(screen.getByText('Staff member created. ID: ST200')).toBeInTheDocument();
+    expect(screen.getByLabelText('First name *')).toHaveValue('');
+    await user.click(screen.getByRole('button',{name:'Refresh staff list'}));
+    await waitFor(()=>expect(screen.queryByText(/record was saved, but the list could not refresh/)).not.toBeInTheDocument());
+    expect(writes).toBe(1);
+  });
+  it('does not claim a save when a successful HTTP response contains unreadable JSON', async () => {
+    staffPage(options => options.method === 'POST'
+      ? {ok:true,status:200,json:async()=>{throw new Error('PRIVATE INTERNAL RESPONSE');}}
+      : {ok:true,status:200,json:async()=>({items:[]})});
+    const user=userEvent.setup();await screen.findByRole('heading',{name:'Staff management'});
+    await fillStaff(user);await user.click(screen.getByRole('button',{name:'Create staff member'}));
+    expect(await screen.findByText(/Your change was not confirmed/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Email *')).toHaveValue('validation@example.invalid');
+    expect(screen.queryByText(/PRIVATE INTERNAL/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Staff member created/)).not.toBeInTheDocument();
+  });
+});

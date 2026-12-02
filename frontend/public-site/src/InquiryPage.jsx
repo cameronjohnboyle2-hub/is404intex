@@ -27,6 +27,7 @@ export default function InquiryPage() {
   const [submitError, setSubmitError] = useState('');
   const [endpointAvailable, setEndpointAvailable] = useState(false);
   const nameRef = useRef(null);
+  const requestId = useRef(null);
   const alertRef = useRef(null);
   const successRef = useRef(null);
   const errorRefs = useMemo(() => ({}), []);
@@ -77,9 +78,14 @@ export default function InquiryPage() {
     setStatus('submitting');
     setSubmitError('');
     try {
-      await submitInquiry(buildInquiryPayload(values));
+      if (!requestId.current) {
+        if (!globalThis.crypto?.randomUUID) throw new Error('Please use a current browser over HTTPS or localhost to submit this form safely.');
+        requestId.current = globalThis.crypto.randomUUID();
+      }
+      await submitInquiry({ ...buildInquiryPayload(values), requestId: requestId.current });
       setStatus('success');
     } catch (error) {
+      if (error.fields) setErrors(error.fields);
       setSubmitError(error.message || 'We could not send your inquiry. Your entries are still here. Please try again.');
       setStatus('error');
       requestAnimationFrame(() => alertRef.current?.focus());

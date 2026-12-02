@@ -4,7 +4,7 @@ const http = require('node:http');
 const https = require('node:https');
 const net = require('node:net');
 const { spawn } = require('node:child_process');
-const { randomBytes, scryptSync } = require('node:crypto');
+const { randomBytes, randomUUID, scryptSync } = require('node:crypto');
 const path = require('node:path');
 const { once } = require('node:events');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true });
@@ -65,10 +65,11 @@ test('explicit local HTTP uses loopback and non-Secure session cookies; default 
   const url = new URL(process.env.LOCAL_DATABASE_URL);
   assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname));
   const pool = new Pool({ connectionString: url.toString() });
+  const id = 'http-mode-qa-' + randomUUID();
+  const email = id + '@example.invalid';
   try {
-    const { rows } = await pool.query(`SELECT lower(trim(staff_email)) AS email FROM srca_demo.staff
-      WHERE staff_access_active AND lower(trim(staff_role))='admin' AND staff_email IS NOT NULL ORDER BY staff_id LIMIT 1`);
-    assert.ok(rows[0], 'Existing active fictional Admin required');
+    await pool.query("INSERT INTO srca_demo.staff(staff_id,staff_first_name,staff_email,staff_role,staff_access_active) VALUES ($1,'Fictional HTTP QA',$2,'Admin',true)", [id,email]);
+    const rows = [{ email }];
     const password = randomBytes(24).toString('hex'); const salt = randomBytes(16);
     const hashes = JSON.stringify({ [rows[0].email]: { salt: salt.toString('hex'), hash: scryptSync(password, salt, 64).toString('hex') } });
     for (const protocol of ['http', 'https']) await t.test(protocol, async () => {
@@ -87,5 +88,5 @@ test('explicit local HTTP uses loopback and non-Secure session cookies; default 
         assert.equal(/; Secure(?:;|$)/.test(cookie), protocol === 'https');
       } finally { await stop(server.child); }
     });
-  } finally { await pool.end(); }
+  } finally { await pool.query('DELETE FROM srca_demo.staff WHERE staff_id=$1 AND staff_email=$2', [id,email]); await pool.end(); }
 });

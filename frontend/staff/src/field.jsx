@@ -11,6 +11,7 @@ export function FieldApp() {
   const [form, setForm] = useState(initialForm);
   const [evidence, setEvidence] = useState([]);
   const [saving, setSaving] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
   const [note, setNote] = useState("");
   const localFieldTest = import.meta.env.VITE_LOCAL_FIELD_TEST === "true";
   const submissionInFlight = useRef(false);
@@ -26,12 +27,12 @@ export function FieldApp() {
   function startVisit() {
     visitDraft.current = null;
     setForm(initialForm());
-    setEvidence([]);
+    setEvidence([]); setFieldErrors({});
     setTab("record");
   }
   async function submitFieldEntry(entry, onSaved, message) {
     submissionInFlight.current = true;
-    setSaving(true);
+    setSaving(true); setFieldErrors({});
     try {
       await appPort.saveFieldEntry(entry);
       onSaved();
@@ -43,6 +44,7 @@ export function FieldApp() {
         notify(message + " The record list could not be refreshed.");
       }
     } catch (error) {
+      setFieldErrors(error.details?.fields || {});
       notify(error.message || "Could not save this entry.");
     } finally {
       submissionInFlight.current = false;
@@ -113,6 +115,7 @@ export function FieldApp() {
         </section>
       </>}
       {tab === "record" && <form className="field-form" onSubmit={saveRecord}>
+        {Object.keys(fieldErrors).length > 0 && <div className="inline-alert error-note" role="alert"><strong>Check these fields:</strong><ul>{Object.entries(fieldErrors).map(([key,message]) => <li key={key}>{message}</li>)}</ul></div>}
         {localFieldTest && <div className="inline-alert">Fictional local test only. Entries use the Fictional Community Learning Project. Photo upload and offline sync are not connected.</div>}
         <label className="field-label">Type of visit<select value={form.type} onChange={(event) => update("type", event.target.value)}><option value="school_fee">School-fee support</option><option value="wash_station">Water &amp; wash station</option></select></label>
         <label className="field-label">Short record title<input value={form.title} onChange={(event) => update("title", event.target.value)} placeholder="e.g. Term 2 fee support" required /></label>

@@ -1,17 +1,20 @@
+const { sendError, databaseError, recordId } = require('./api-errors');
 // Admin-only staff records. Existing references prevent destructive account deletion.
 const { randomUUID } = require('node:crypto');
 const { hashPassword } = require('./staff-passwords');
 const { normalizeRole } = require('./local-permissions');
+const validation = require('./validation');
 
 function validate(body, creating) {
-  if (!body || typeof body !== 'object') return 'Enter staff details.';
-  if (typeof body.firstName !== 'string' || !body.firstName.trim() || body.firstName.length > 100) return 'First name is required (maximum 100 characters).';
-  if (typeof body.lastName !== 'string' || body.lastName.length > 100) return 'Last name must be at most 100 characters.';
-  if (typeof body.email !== 'string' || body.email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim())) return 'Enter a valid email address.';
-  if (!['Admin', 'Editor', 'Viewer'].includes(body.role)) return 'Choose Admin, Editor, or Viewer.';
-  if (typeof body.active !== 'boolean') return 'Choose whether staff access is active.';
-  if (typeof body.password !== 'string' || ((creating || body.password !== '') && (body.password.length < 12 || body.password.length > 128))) return 'Use a password between 12 and 128 characters.';
-  return null;
+  const fields = {};
+  const values = body || {};
+  if (!validation.text(values.firstName, 100, true)) fields.firstName = 'Enter a first name (maximum 100 characters).';
+  if (!validation.text(values.lastName, 100)) fields.lastName = 'Use at most 100 characters.';
+  if (!validation.email(values.email)) fields.email = 'Enter a valid email address.';
+  if (!['Admin', 'Editor', 'Viewer'].includes(values.role)) fields.role = 'Choose Admin, Editor, or Viewer.';
+  if (typeof values.active !== 'boolean') fields.active = 'Choose whether staff access is active.';
+  if (typeof values.password !== 'string' || ((creating || values.password !== '') && (values.password.length < 12 || values.password.length > 128))) fields.password = 'Use a password between 12 and 128 characters.';
+  return fields;
 }
 
 module.exports = function staffManagement(express, pool, requireAdmin, sameOrigin, invalidateSessions) {
@@ -29,9 +32,10 @@ module.exports = function staffManagement(express, pool, requireAdmin, sameOrigi
     }
   }
   router.use('/staff/users', requireAdmin);
+  router.use('/staff/users/:id', recordId());
   router.use('/staff/users', (req, res, next) => {
     if (req.method !== 'GET' && !sameOrigin(req, req.headers.origin)) {
-      return res.status(403).json({ error: 'Request origin could not be verified.' });
+      return sendError(res, 403, 'Request origin could not be verified.');
     }
     next();
   });
@@ -47,13 +51,13 @@ module.exports = function staffManagement(express, pool, requireAdmin, sameOrigi
       res.set('Cache-Control', 'no-store').json({ items: result.rows.map(row => ({
         ...row, lastName: row.lastName || '', email: row.email || '', role: normalizeRole(row.role) || '',
       })) });
-    } catch { res.status(503).json({ error: 'Staff records are unavailable.' }); }
+    } catch { sendError(res, 503, 'Staff records are unavailable.'); }
   });
 
   async function save(req, res) {
     const creating = req.method === 'POST';
-    const error = validate(req.body, creating);
-    if (error) return res.status(400).json({ error });
+    const fields = validate(req.body, creating);
+    if (Object.keys(fields).length) return sendError(res, 400, 'Please correct the highlighted staff details.', fields);
     const body = req.body;
     const email = body.email.trim().toLowerCase();
     let client;
@@ -65,17 +69,17 @@ module.exports = function staffManagement(express, pool, requireAdmin, sameOrigi
       let id = req.params.id;
       if (!creating) {
         const current = (await client.query('SELECT * FROM srca_demo.staff WHERE staff_id=$1 FOR UPDATE', [id])).rows[0];
-        if (!current) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Staff record not found.' }); }
+        if (!current) { await client.query('ROLLBACK'); return sendError(res, 404, 'Staff record not found.'); }
         if (id === req.localStaff.staff_id && (body.role !== 'Admin' || !body.active)) {
-          await client.query('ROLLBACK'); return res.status(409).json({ error: 'You cannot remove your own Admin access.' });
+          await client.query('ROLLBACK'); return sendError(res, 409, 'You cannot remove your own Admin access.');
         }
         if (normalizeRole(current.staff_role) === 'Admin' && current.staff_access_active && (body.role !== 'Admin' || !body.active)) {
           const admins = await client.query("SELECT count(*)::int AS total FROM srca_demo.staff WHERE lower(trim(staff_role))='admin' AND staff_access_active=true");
-          if (admins.rows[0].total <= 1) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'Keep at least one active Admin.' }); }
+          if (admins.rows[0].total <= 1) { await client.query('ROLLBACK'); return sendError(res, 409, 'Keep at least one active Admin.'); }
         }
         if (email !== (current.staff_email || '').trim().toLowerCase() && !password) {
           const login = await client.query('SELECT staff_id FROM srca_demo.staff_login_credentials WHERE staff_id=$1', [id]);
-          if (!login.rowCount) { await client.query('ROLLBACK'); return res.status(400).json({ error: 'Set a password when changing the email of a legacy login.' }); }
+          if (!login.rowCount) { await client.query('ROLLBACK'); return sendError(res, 400, 'Set a password when changing the email of a legacy login.', { password: 'Enter a new password for this login.' }); }
         }
         await client.query(`
           UPDATE srca_demo.staff SET staff_first_name=$2, staff_last_name=$3,
@@ -102,26 +106,24 @@ module.exports = function staffManagement(express, pool, requireAdmin, sameOrigi
       res.status(creating ? 201 : 200).json({ id, sessionChanged: !creating && id === req.localStaff.staff_id });
     } catch (error) {
       if (client) await client.query('ROLLBACK').catch(() => {});
-      const status = error.statusCode || (error.code === '23505' ? 409 : 503);
-      const message = error.statusCode ? error.message : error.code === '23505'
-        ? 'A staff record already uses that email address.' : 'Staff changes could not be saved.';
-      res.status(status).json({ error: message });
+      if (error.statusCode) return sendError(res, error.statusCode, error.message);
+      return databaseError(res, error, 'Staff changes could not be saved. Please try again.');
     } finally { if (client) client.release(); }
   }
   router.post('/staff/users', save);
   router.patch('/staff/users/:id', save);
 
   router.delete('/staff/users/:id', async (req, res) => {
-    if (req.params.id === req.localStaff.staff_id) return res.status(409).json({ error: 'You cannot delete your own account.' });
+    if (req.params.id === req.localStaff.staff_id) return sendError(res, 409, 'You cannot delete your own account.');
     let client;
     try {
       client = await pool.connect(); await client.query('BEGIN');
       await lockStaffChanges(client, req);
       const current = (await client.query('SELECT staff_role,staff_access_active FROM srca_demo.staff WHERE staff_id=$1 FOR UPDATE', [req.params.id])).rows[0];
-      if (!current) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Staff record not found.' }); }
+      if (!current) { await client.query('ROLLBACK'); return sendError(res, 404, 'Staff record not found.'); }
       if (normalizeRole(current.staff_role) === 'Admin' && current.staff_access_active) {
         const count = await client.query("SELECT count(*)::int AS total FROM srca_demo.staff WHERE lower(trim(staff_role))='admin' AND staff_access_active=true");
-        if (count.rows[0].total <= 1) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'Keep at least one active Admin.' }); }
+        if (count.rows[0].total <= 1) { await client.query('ROLLBACK'); return sendError(res, 409, 'Keep at least one active Admin.'); }
       }
       await client.query('DELETE FROM srca_demo.staff WHERE staff_id=$1', [req.params.id]);
       await client.query(`INSERT INTO srca_demo.audit_log (audit_id,actor_staff_id,action,entity_type,entity_id,occurred_at)
@@ -130,11 +132,9 @@ module.exports = function staffManagement(express, pool, requireAdmin, sameOrigi
       res.status(204).end();
     } catch (error) {
       if (client) await client.query('ROLLBACK').catch(() => {});
-      const status = error.statusCode || (error.code === '23503' ? 409 : 503);
-      const message = error.statusCode ? error.message : error.code === '23503'
-        ? 'This staff member is referenced by existing records. Deactivate their access instead.'
-        : 'Staff record could not be deleted.';
-      res.status(status).json({ error: message });
+      if (error.statusCode) return sendError(res, error.statusCode, error.message);
+      if (error.code === '23503') return sendError(res, 409, 'This staff member is referenced by existing records. Deactivate their access instead.');
+      return databaseError(res, error, 'Staff record could not be deleted. Please try again.');
     } finally { if (client) client.release(); }
   });
   return router;

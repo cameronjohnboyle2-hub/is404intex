@@ -13,6 +13,7 @@ const { OAuth2Client } = require("google-auth-library");
 const loginPagePath = path.join(__dirname, "login.html");
 const { normalizeRole, permissionsForRole } = require("./local-permissions");
 const staffPasswords = require('./staff-passwords');
+const { errorBody, sendError, errorHandler } = require('./api-errors');
 const publicDistDir = path.join(__dirname, "frontend", "public-site", "dist");
 const publicIndexPath = path.join(publicDistDir, "index.html");
 const staffDistDir = path.join(__dirname, "frontend", "staff", "dist");
@@ -80,6 +81,7 @@ function ensureLocalTlsCertificate() {
 }
 
 function sendJson(response, status, body, headers = {}) {
+  if (body?.error) body = { ...errorBody(status, body.error), ...body };
   response.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store",
@@ -198,7 +200,7 @@ async function signInWithPassword(request, response) {
     passwordFailures.delete(attemptKey);
     await startStaffSession(response, "Email and password", email, email);
   } catch (error) {
-    sendJson(response, error.statusCode || 400, { error: error.statusCode ? error.message : "Sign-in could not be completed." });
+    sendJson(response, error.statusCode || (error.code ? 503 : 400), { error: error.statusCode ? error.message : error.code ? "Sign-in is temporarily unavailable. Please try again." : "Sign-in could not be completed." });
   }
 }
 
@@ -402,21 +404,21 @@ if (localStaffAuth) {
     const sessionId = cookieValue(req, sessionCookieName);
     const session = sessionId && sessions.get(sessionId);
     if (!session?.staffId || session.expiresAt <= Date.now()) {
-      return res.status(401).json({ error: 'Sign in required.' });
+      return sendError(res, 401, 'Sign in required.');
     }
 
     try {
       const staff = await findLocalStaff(session.email);
       if (!staff || staff.staff_id !== session.staffId) {
-        return res.status(401).json({ error: 'Staff access is no longer active.' });
+        return sendError(res, 401, 'Staff access is no longer active.');
       }
       if (!normalizeRole(staff.staff_role)) {
-        return res.status(403).json({ error: 'Staff access required.' });
+        return sendError(res, 403, 'Staff access required.');
       }
       req.localStaff = staff;
       next();
     } catch {
-      res.status(503).json({ error: 'Staff verification is unavailable.' });
+      sendError(res, 503, 'Staff verification is unavailable.');
     }
   }
 
@@ -426,7 +428,7 @@ if (localStaffAuth) {
       requireLocalStaff(req, res, function staffVerified() {
         const capabilities = permissionsForRole(req.localStaff.staff_role);
         if (capabilities[permission] !== true) {
-          return res.status(403).json({ error: 'Your role cannot perform this action.' });
+          return sendError(res, 403, 'Your role cannot perform this action.');
         }
         next();
       });
@@ -438,7 +440,7 @@ if (localStaffAuth) {
       requireLocalStaff(req, res, () => {
         const capabilities = permissionsForRole(req.localStaff.staff_role);
         if (capabilities[globalPermission] || capabilities[ownedPermission]) return next();
-        res.status(403).json({ error: 'Your role cannot perform this action.' });
+        sendError(res, 403, 'Your role cannot perform this action.');
       });
     };
   }
@@ -550,7 +552,7 @@ app.use("/staff/field", (request, response, next) => {
 });
 
 app.use(["/api", "/auth", "/staff"], (_request, response) => {
-  response.status(404).type("text/plain; charset=utf-8").send("Not found");
+  sendError(response, 404, 'The requested staff service or page was not found.');
 });
 
 app.use("/", express.static(publicDistDir, { index: false }));
@@ -566,6 +568,9 @@ app.use((request, response, next) => {
 app.use((_request, response) => {
   response.status(404).type("text/plain; charset=utf-8").send("Not found");
 });
+
+// Handle malformed/oversized JSON without Express exposing request bodies or stack traces.
+app.use(errorHandler);
 
 if (localHttps) ensureLocalTlsCertificate();
 

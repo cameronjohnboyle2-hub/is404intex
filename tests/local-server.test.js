@@ -16,6 +16,7 @@ test('local HTTPS server: authentication, inquiry follow-up, permissions and dat
   const marker = `local-server-qa-${randomUUID()}`;
   const email = `${marker}@example.invalid`;
   let child;
+  const fixtureStaffIds = [`${marker}-admin`, `${marker}-editor`];
   let output = '';
   let inquiryId;
   const port = Number(process.env.LOCAL_SERVER_TEST_PORT || 3447);
@@ -34,12 +35,13 @@ test('local HTTPS server: authentication, inquiry follow-up, permissions and dat
     });
   }
   try {
-    const { rows } = await pool.query(`SELECT staff_id, lower(trim(staff_email)) AS email, lower(trim(staff_role)) AS role
-      FROM srca_demo.staff WHERE staff_access_active AND lower(trim(staff_role)) IN ('admin','staff')
-      AND staff_email IS NOT NULL ORDER BY staff_id`);
-    const admin = rows.find(r => r.role === 'admin');
-    const staff = rows.find(r => r.role === 'staff');
-    assert.ok(admin && staff, 'Existing active fictional Admin and Staff are required');
+    const admin = { staff_id: fixtureStaffIds[0], email: `${marker}-admin@example.invalid` };
+    const staff = { staff_id: fixtureStaffIds[1], email: `${marker}-editor@example.invalid` };
+    for (const [person, role] of [[admin, 'Admin'], [staff, 'Editor']]) {
+      await pool.query(`INSERT INTO srca_demo.staff
+        (staff_id,staff_first_name,staff_email,staff_role,staff_access_active)
+        VALUES ($1,'Fictional server QA',$2,$3,true)`, [person.staff_id,person.email,role]);
+    }
     const password = randomBytes(24).toString('hex');
     const hashes = {};
     for (const user of [admin, staff]) { const salt = randomBytes(16); hashes[user.email] = {
@@ -135,7 +137,10 @@ test('local HTTPS server: authentication, inquiry follow-up, permissions and dat
       await client.query('DELETE FROM srca_demo.local_notification_outbox WHERE inquiry_id=$1', [id]);
       await client.query('DELETE FROM srca_demo.inquiry_support_interest WHERE inquiry_id=$1', [id]);
       await client.query('DELETE FROM srca_demo.inquiry WHERE inquiry_id=$1 AND inquiry_email=$2', [id, email]);
-    } await client.query('COMMIT'); } catch (error) { await client.query('ROLLBACK'); throw error; }
+    }
+    await client.query('DELETE FROM srca_demo.audit_log WHERE actor_staff_id=ANY($1::text[])', [fixtureStaffIds]);
+    await client.query('DELETE FROM srca_demo.staff WHERE staff_id=ANY($1::text[])', [fixtureStaffIds]);
+    await client.query('COMMIT'); } catch (error) { await client.query('ROLLBACK'); throw error; }
     finally { client.release(); await pool.end(); }
   }
 });

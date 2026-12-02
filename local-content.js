@@ -1,3 +1,4 @@
+const { sendError, databaseError, recordId } = require('./api-errors');
 // Editorial text stays private until publication. Media has a separate consent workflow.
 const { randomUUID } = require('node:crypto');
 
@@ -72,7 +73,7 @@ module.exports = function localContentRouter(express, pool, requireStaff, isSame
       }
       res.set('Cache-Control', 'no-store').json({ slots, sections });
     } catch {
-      res.status(503).json({ error: 'Content unavailable.' });
+      sendError(res, 503, 'Content unavailable.');
     }
   });
 
@@ -84,7 +85,7 @@ module.exports = function localContentRouter(express, pool, requireStaff, isSame
       `);
       res.set('Cache-Control', 'no-store').json({ items: rows.map(staffItem) });
     } catch {
-      res.status(503).json({ error: 'Content unavailable.' });
+      sendError(res, 503, 'Content unavailable.');
     }
   });
 
@@ -124,30 +125,30 @@ module.exports = function localContentRouter(express, pool, requireStaff, isSame
     }
   }
 
-  router.patch('/staff/content/:id', requireStaff, express.json({ limit: '16kb' }), async (req, res) => {
+  router.patch('/staff/content/:id', requireStaff, recordId(), express.json({ limit: '16kb' }), async (req, res) => {
     if (!isSameOrigin(req, req.headers.origin)) {
-      return res.status(403).json({ error: 'Request origin could not be verified.' });
+      return sendError(res, 403, 'Request origin could not be verified.');
     }
     const input = req.body;
     if (!input || Array.isArray(input) || typeof input !== 'object') {
-      return res.status(400).json({ error: 'Invalid content update.' });
+      return sendError(res, 400, 'Invalid content update.');
     }
     if (input.action !== undefined && !['save', 'publish', 'withdraw'].includes(input.action)) {
-      return res.status(400).json({ error: 'Invalid content action.' });
+      return sendError(res, 400, 'Invalid content action.');
     }
     const fullRecord = input.id !== undefined;
     if (fullRecord && (input.id !== req.params.id || !['draft', 'published', 'withdrawn'].includes(input.status))) {
-      return res.status(400).json({ error: 'Content identity or status is invalid.' });
+      return sendError(res, 400, 'Content identity or status is invalid.');
     }
-    if (!input.action && !fullRecord) return res.status(400).json({ error: 'A content record or action is required.' });
+    if (!input.action && !fullRecord) return sendError(res, 400, 'A content record or action is required.');
     if (input.expectedDraftSavedAt !== undefined && timestamp(input.expectedDraftSavedAt) === null) {
-      return res.status(400).json({ error: 'A valid saved draft timestamp is required.' });
+      return sendError(res, 400, 'A valid saved draft timestamp is required.');
     }
     if (input.draftSavedAt != null && timestamp(input.draftSavedAt) === null) {
-      return res.status(400).json({ error: 'Saved draft timestamp is invalid.' });
+      return sendError(res, 400, 'Saved draft timestamp is invalid.');
     }
     if (input.publishedAt != null && timestamp(input.publishedAt) === null) {
-      return res.status(400).json({ error: 'Publication timestamp is invalid.' });
+      return sendError(res, 400, 'Publication timestamp is invalid.');
     }
     let client;
     try {
@@ -159,7 +160,7 @@ module.exports = function localContentRouter(express, pool, requireStaff, isSame
       `, [req.params.id]);
       const fail = async (status, error) => {
         await client.query('ROLLBACK');
-        res.status(status).json({ error });
+        sendError(res, status, error);
       };
       if (!current.rowCount) return await fail(404, 'Content not found.');
       const row = current.rows[0];
@@ -205,8 +206,8 @@ module.exports = function localContentRouter(express, pool, requireStaff, isSame
       res.status(204).end();
     } catch (error) {
       if (client) await client.query('ROLLBACK').catch(() => {});
-      console.error('Local content update failed:', error.message);
-      if (!res.headersSent) res.status(503).json({ error: 'Content update failed.' });
+      console.error('Local content update failed:', error.code || 'DATABASE_ERROR');
+      if (!res.headersSent) databaseError(res, error, 'Content update failed. Please try again.');
     } finally {
       client?.release();
     }

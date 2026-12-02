@@ -65,7 +65,7 @@ test('Admin staff lifecycle and Editor inquiry ownership are enforced end to end
     assert(Number(other.id.slice(2)) > Number(editor.id.slice(2)));
     assert(Number(viewer.id.slice(2)) > Number(other.id.slice(2)));
     const duplicate = await request('/api/staff/users', { method: 'POST', cookie: admin, body: { ...form('duplicate'), email: editor.email.toUpperCase() } });
-    assert.equal(duplicate.status, 409);
+    assert.equal(duplicate.status, 409); assert(duplicate.json.fields.email);
     const list = await request('/api/staff/users', { cookie: admin });
     assert.equal(list.status, 200); assert(!/password_hash|password_salt/.test(list.text));
     const credentials = (await pool.query('SELECT password_hash,password_salt FROM srca_demo.staff_login_credentials WHERE staff_id=$1', [editor.id])).rows[0];

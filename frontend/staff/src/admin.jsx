@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { appPort } from "./api.js";
+import { appPort, request as staffRequest, refreshAfterSave } from "./api.js";
 import { Link, useApp } from "./context.jsx";
 import { StaffManagement } from "./StaffManagement.jsx";
 import { InquiryOwnership } from "./InquiryOwnership.jsx";
@@ -217,8 +217,7 @@ function InquiryDetail({ id: inquiryId }) {
     setBusy(true);
     try {
       await appPort.updateInquiry(inquiry.id, { status: "responded", respondedAt: new Date().toISOString() });
-      await refresh();
-      notify(isDemo ? "Inquiry marked responded in the local demo. No message was sent." : "Inquiry status updated.");
+      await refreshAfterSave(refresh, notify, isDemo ? "Inquiry marked responded in the local demo. No message was sent." : "Inquiry status updated.");
       navigate("/staff/admin/inquiries");
     } catch (error) { notify(error.message); }
     finally { setBusy(false); }
@@ -234,12 +233,7 @@ function LocalMediaReview() {
   const [busy, setBusy] = useState(false);
 
   async function load() {
-    const response = await fetch('/api/staff/media', {
-      credentials: 'same-origin',
-      redirect: 'error',
-    });
-    if (!response.ok) throw new Error('Could not load media review.');
-    const result = await response.json();
+    const result = await staffRequest('/api/staff/media');
     setItems(result.items);
   }
 
@@ -251,18 +245,11 @@ function LocalMediaReview() {
     setBusy(true);
     setError('');
     try {
-      const response = await fetch(`/api/staff/media/${kind}/${action}`, {
-        method: 'POST',
-        credentials: 'same-origin',
-        redirect: 'error',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ confirmed: confirmed[kind] === true }),
+      await staffRequest(`/api/staff/media/${kind}/${action}`, {
+        method: 'POST', body: { confirmed: confirmed[kind] === true },
       });
-      if (!response.ok) {
-        const result = await response.json().catch(() => ({}));
-        throw new Error(result.error || 'Could not update media.');
-      }
-      await load();
+      try { await load(); }
+      catch { setError('The media change was saved, but the review list could not refresh. Reload the page.'); }
     } catch (error) {
       setError(error.message);
     } finally {
@@ -364,12 +351,11 @@ function LocalTextEditor({ id }) {
       }
       if (action === 'withdraw') changes.status = 'withdrawn';
       await appPort.updateContentItem(id, changes);
-      await refresh();
 
       let message = 'Draft saved privately.';
       if (action === 'publish') message = 'Published on the local homepage.';
       if (action === 'withdraw') message = 'Removed from the local homepage.';
-      notify(message);
+      await refreshAfterSave(refresh, notify, message);
     } catch (error) {
       notify(error.message || 'Could not update content.');
     } finally {
@@ -467,8 +453,7 @@ function ContentEditor({ id: contentId }) {
     try {
       await appPort.updateContentItem(item.id, next);
       setItem(next);
-      await refresh();
-      notify("Draft saved.");
+      await refreshAfterSave(refresh, notify, "Draft saved.");
     } catch (error) { notify(error.message || "Could not save this draft."); }
   };
   const publish = async () => {
@@ -478,8 +463,7 @@ function ContentEditor({ id: contentId }) {
     try {
       await appPort.updateContentItem(item.id, next);
       setItem(next);
-      await refresh();
-      notify("Publication state updated by the content service.");
+      await refreshAfterSave(refresh, notify, "Publication state updated by the content service.");
     } catch (error) { notify(error.message || "Could not publish this content."); }
   };
   const withdraw = async () => {
@@ -488,8 +472,7 @@ function ContentEditor({ id: contentId }) {
     try {
       await appPort.updateContentItem(item.id, next);
       setItem(next);
-      await refresh();
-      notify("Content withdrawal saved.");
+      await refreshAfterSave(refresh, notify, "Content withdrawal saved.");
     } catch (error) { notify(error.message || "Could not withdraw this content."); }
   };
   return <section className="page-content detail-page"><div className="back-row"><Link to="/staff/admin/content">← Back to website content</Link><Status value={item.status} /></div><PageHeader eyebrow={item.type.toUpperCase() + " · " + (item.source === "field_story" ? "FIELD STORY" : "EDITORIAL")} title={item.title} description="Edit and preview drafts. The content service confirms all live changes." action={<button className="button button-secondary" onClick={() => setShowPreview(!showPreview)}>{showPreview ? "Close preview" : "Preview draft"}</button>} /><div className="detail-layout"><div className="detail-main"><section className="panel detail-card"><h2>Content draft</h2><label className="form-label" htmlFor="content-title">Title</label><input id="content-title" className="text-input" value={item.title} disabled={!canEdit} onChange={(event) => setItem({ ...item, title: event.target.value })} /><label className="form-label" htmlFor="content-type">Content type</label><select id="content-type" className="text-input" value={item.type} disabled={!canEdit} onChange={(event) => setItem({ ...item, type: event.target.value })}><option>Page</option><option>Story</option><option>Business profile</option></select><label className="form-label" htmlFor="content-body">Public copy</label><textarea id="content-body" className="text-input textarea-large" rows="8" value={item.body} disabled={!canEdit} onChange={(event) => setItem({ ...item, body: event.target.value })} /><p className="form-hint">Private evidence and beneficiary references do not appear in this preview.</p>{showPreview && <article className="private-preview"><p className="eyebrow">PRIVATE PREVIEW{isDemo ? " · FICTIONAL DEMO" : ""}</p><h2>{item.title}</h2><p>{item.body}</p></article>}</section><section className="panel detail-card"><h2>Consent before publication</h2><div className="consent-list"><ConsentLine label="Story or profile sharing consent" value={item.consent?.story} /><ConsentLine label="Guardian consent for every child shown or described" value={!childMissing} /><ConsentLine label="Each referenced person has consent" value={(item.consent?.people || []).every((person) => person.consent)} /></div>{childMissing && <div className="inline-alert alert-warn">Guardian consent is missing for at least one child. Publishing stays disabled.</div>}</section></div><aside className="detail-aside"><section className="panel action-card"><h2>Publication state</h2><p>Drafts stay private until the content service confirms a change.</p><div className="stacked-actions"><button className="button button-secondary" disabled={!canEdit || item.status === "withdrawn"} onClick={save}>Save draft</button><button className="button button-primary" disabled={!canPublish || !eligible || item.status === "withdrawn"} onClick={publish}>Publish</button>{item.status === "published" && <button className="button button-danger-quiet" disabled={!canPublish} onClick={withdraw}>Withdraw</button>}</div>{!eligible && item.status !== "published" && <p className="error-note">Consent checks are incomplete. Publishing is blocked.</p>}{!canEdit && <p className="muted">This account is read-only.</p>}</section></aside></div></section>;

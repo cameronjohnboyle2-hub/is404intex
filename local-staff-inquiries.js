@@ -1,3 +1,4 @@
+const { sendError, databaseError, recordId } = require('./api-errors');
 // Staff inquiry workflows use the authenticated staff identity supplied by access middleware.
 const { randomBytes } = require('node:crypto');
 const { normalizeRole } = require('./local-permissions');
@@ -96,8 +97,8 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
       `)).rows[0];
       res.set('Cache-Control', 'no-store').json({ items: rows.map(serializeInquiry), summary });
     } catch (error) {
-      console.error('Local inquiry read failed:', error.message);
-      res.status(503).json({ error: 'Inquiries unavailable.' });
+      console.error('Local inquiry read failed:', error.code || 'DATABASE_ERROR');
+      sendError(res, 503, 'Inquiries unavailable.');
     }
   }
 
@@ -122,8 +123,8 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
         'X-Content-Type-Options': 'nosniff',
       }).type('text/csv').send(csv);
     } catch (error) {
-      console.error('Local inquiry export failed:', error.message);
-      res.status(503).json({ error: 'Export unavailable.' });
+      console.error('Local inquiry export failed:', error.code || 'DATABASE_ERROR');
+      sendError(res, 503, 'Export unavailable.');
     }
   }
 
@@ -142,7 +143,7 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
       }));
       res.set('Cache-Control', 'no-store').json({ items });
     } catch {
-      res.status(503).json({ error: 'Staff list unavailable.' });
+      sendError(res, 503, 'Staff list unavailable.');
     }
   }
 
@@ -161,17 +162,17 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
       `, [req.params.id, isAdmin(req) ? null : req.localStaff.staff_id]);
       res.set('Cache-Control', 'no-store').json({ items: rows, delivery: 'local_preview_only' });
     } catch (error) {
-      res.status(error.statusCode || 503).json({ error: error.statusCode ? error.message : 'Notification previews unavailable.' });
+      sendError(res, error.statusCode || 503, error.statusCode ? error.message : 'Notification previews unavailable.');
     }
   }
 
   async function assignInquiry(req, res) {
     if (!isSameOrigin(req, req.headers.origin)) {
-      return res.status(403).json({ error: 'Request origin could not be verified.' });
+      return sendError(res, 403, 'Request origin could not be verified.');
     }
     const staffId = req.body?.staffId;
     if (staffId !== null && (typeof staffId !== 'string' || !staffId || staffId.length > 200)) {
-      return res.status(400).json({ error: 'Choose a staff member.' });
+      return sendError(res, 400, 'Choose a staff member.');
     }
     let client;
     try {
@@ -188,7 +189,7 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
       `, [staffId]);
       if (staff && !staff.rowCount) {
         await client.query('ROLLBACK');
-        return res.status(400).json({ error: 'That staff member is unavailable.' });
+        return sendError(res, 400, 'That staff member is unavailable.');
       }
       const updated = await client.query(`
         UPDATE srca_demo.inquiry
@@ -200,7 +201,7 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
       `, [req.params.id, staffId]);
       if (!updated.rowCount) {
         await client.query('ROLLBACK');
-        return res.status(409).json({ error: 'Inquiry not found or already assigned to this staff member.' });
+        return sendError(res, 409, 'Inquiry not found or already assigned to this staff member.');
       }
       await client.query(`
         INSERT INTO srca_demo.audit_log
@@ -226,18 +227,19 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
       res.status(204).end();
     } catch (error) {
       if (client) await client.query('ROLLBACK').catch(() => {});
-      console.error('Local assignment failed:', error.message);
-      res.status(error.statusCode || 503).json({ error: error.statusCode ? error.message : 'Assignment could not be saved.' });
+      console.error('Local assignment failed:', error.code || 'DATABASE_ERROR');
+      if (error.statusCode) return sendError(res, error.statusCode, error.message);
+      databaseError(res, error, 'Assignment could not be saved. Please try again.');
     } finally {
       client?.release();
     }
   }
 
   async function requestRemoval(req, res) {
-    if (!isSameOrigin(req, req.headers.origin)) return res.status(403).json({ error: 'Request origin could not be verified.' });
-    if (normalizeRole(req.localStaff.staff_role) !== 'Editor') return res.status(403).json({ error: 'Only an assigned Editor can request removal.' });
+    if (!isSameOrigin(req, req.headers.origin)) return sendError(res, 403, 'Request origin could not be verified.');
+    if (normalizeRole(req.localStaff.staff_role) !== 'Editor') return sendError(res, 403, 'Only an assigned Editor can request removal.');
     const reason = req.body?.reason ?? '';
-    if (typeof reason !== 'string' || reason.length > 1000) return res.status(400).json({ error: 'Keep the reason under 1000 characters.' });
+    if (typeof reason !== 'string' || reason.length > 1000) return sendError(res, 400, 'Keep the reason under 1000 characters.');
     let client;
     try {
       client = await pool.connect(); await client.query('BEGIN');
@@ -254,7 +256,7 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
     } catch (error) {
       if (client) await client.query('ROLLBACK').catch(() => {});
       const status = error.statusCode || (error.code === '23505' ? 409 : 503);
-      res.status(status).json({ error: error.statusCode ? error.message : error.code === '23505' ? 'A removal request is already pending.' : 'Removal request could not be saved.' });
+      sendError(res, status, error.statusCode ? error.message : error.code === '23505' ? 'A removal request is already pending.' : 'Removal request could not be saved.');
     } finally { if (client) client.release(); }
   }
 
@@ -266,11 +268,11 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
         ORDER BY requested_at
       `, [req.params.id]);
       res.set('Cache-Control','no-store').json({ items: result.rows });
-    } catch { res.status(503).json({ error: 'Removal requests unavailable.' }); }
+    } catch { sendError(res, 503, 'Removal requests unavailable.'); }
   }
 
   async function declineRemoval(req, res) {
-    if (!isSameOrigin(req, req.headers.origin)) return res.status(403).json({ error: 'Request origin could not be verified.' });
+    if (!isSameOrigin(req, req.headers.origin)) return sendError(res, 403, 'Request origin could not be verified.');
     let client;
     try {
       client = await pool.connect(); await client.query('BEGIN'); await checkOwnership(client, req);
@@ -278,7 +280,7 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
         UPDATE srca_demo.inquiry_removal_request SET status='denied',resolved_at=now(),resolved_by_staff_id=$3
         WHERE inquiry_id=$1 AND request_id=$2 AND status='pending' RETURNING request_id
       `, [req.params.id,req.params.requestId,req.localStaff.staff_id]);
-      if (!updated.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Pending request not found.' }); }
+      if (!updated.rowCount) { await client.query('ROLLBACK'); return sendError(res, 404, 'Pending request not found.'); }
       await client.query(`
         INSERT INTO srca_demo.audit_log(audit_id,actor_staff_id,action,entity_type,entity_id,occurred_at)
         VALUES ($1,$2,'assignment_removal_declined','inquiry',$3,now())
@@ -286,15 +288,15 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
       await client.query('COMMIT'); res.status(204).end();
     } catch (error) {
       if (client) await client.query('ROLLBACK').catch(() => {});
-      res.status(error.statusCode || 503).json({ error: error.statusCode ? error.message : 'Request could not be declined.' });
+      sendError(res, error.statusCode || 503, error.statusCode ? error.message : 'Request could not be declined.');
     } finally { if (client) client.release(); }
   }
 
   async function markResponded(req, res) {
     if (!isSameOrigin(req, req.headers.origin)) {
-      return res.status(403).json({ error: 'Request origin could not be verified.' });
+      return sendError(res, 403, 'Request origin could not be verified.');
     }
-    if (req.body?.status !== 'responded') return res.status(400).json({ error: 'Invalid update.' });
+    if (req.body?.status !== 'responded') return sendError(res, 400, 'Invalid update.');
     let client;
     try {
       client = await pool.connect();
@@ -308,7 +310,7 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
       `, [req.params.id, req.localStaff.staff_id]);
       if (!updated.rowCount) {
         await client.query('ROLLBACK');
-        return res.status(404).json({ error: 'Inquiry not found or already marked responded.' });
+        return sendError(res, 404, 'Inquiry not found or already marked responded.');
       }
       await client.query(`
         INSERT INTO srca_demo.audit_log
@@ -319,8 +321,9 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
       res.status(204).end();
     } catch (error) {
       if (client) await client.query('ROLLBACK').catch(() => {});
-      console.error('Local inquiry update failed:', error.message);
-      res.status(error.statusCode || 503).json({ error: error.statusCode ? error.message : 'Inquiry update failed.' });
+      console.error('Local inquiry update failed:', error.code || 'DATABASE_ERROR');
+      if (error.statusCode) return sendError(res, error.statusCode, error.message);
+      databaseError(res, error, 'Inquiry update failed. Please try again.');
     } finally {
       client?.release();
     }
@@ -329,11 +332,11 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
   router.get('/staff/inquiries', access.read, listInquiries);
   router.get('/staff/inquiries-export', access.export, exportInquiries);
   router.get('/staff/assignable-staff', access.assign, listAssignableStaff);
-  router.get('/staff/inquiries/:id/notifications', access.manage, listNotificationPreviews);
-  router.post('/staff/inquiries/:id/assign', access.assign, express.json({ limit: '4kb' }), assignInquiry);
-  router.post('/staff/inquiries/:id/removal-request', access.requestRemoval, express.json({ limit: '4kb' }), requestRemoval);
-  router.get('/staff/inquiries/:id/removal-requests', access.assign, listRemovalRequests);
-  router.post('/staff/inquiries/:id/removal-requests/:requestId/decline', access.assign, declineRemoval);
-  router.patch('/staff/inquiries/:id', access.manage, express.json({ limit: '4kb' }), markResponded);
+  router.get('/staff/inquiries/:id/notifications', access.manage, recordId(), listNotificationPreviews);
+  router.post('/staff/inquiries/:id/assign', access.assign, recordId(), express.json({ limit: '4kb' }), assignInquiry);
+  router.post('/staff/inquiries/:id/removal-request', access.requestRemoval, recordId(), express.json({ limit: '4kb' }), requestRemoval);
+  router.get('/staff/inquiries/:id/removal-requests', access.assign, recordId(), listRemovalRequests);
+  router.post('/staff/inquiries/:id/removal-requests/:requestId/decline', access.assign, recordId(), recordId('requestId'), declineRemoval);
+  router.patch('/staff/inquiries/:id', access.manage, recordId(), express.json({ limit: '4kb' }), markResponded);
   return router;
 };

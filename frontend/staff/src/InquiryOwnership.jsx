@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from './context.jsx';
+import { request as staffRequest } from './api.js';
 
 export function InquiryOwnership({ inquiry, refresh, notify }) {
   const { can } = useApp();
@@ -13,12 +14,7 @@ export function InquiryOwnership({ inquiry, refresh, notify }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function request(url, method = 'GET', body) {
-    const response = await fetch(url, { method, credentials: 'same-origin', redirect: 'error',
-      headers: body === undefined ? { Accept: 'application/json' } : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body) });
-    const result = response.status === 204 ? null : await response.json();
-    if (!response.ok) throw new Error(result?.error || 'Inquiry request failed.');
-    return result;
+    return staffRequest(url, { method, body });
   }
   async function load() {
     setPreviews((await request(base + '/notifications')).items);
@@ -35,7 +31,11 @@ export function InquiryOwnership({ inquiry, refresh, notify }) {
   }, [inquiry.id, inquiry.ownerId, inquiry.removalRequestedAt, admin]);
   async function act(url, body, message) {
     setBusy(true); setError('');
-    try { await request(url, 'POST', body); await refresh(); await load(); notify(message); }
+    try {
+      await request(url, 'POST', body);
+      try { await refresh(); await load(); notify(message); }
+      catch { setError('The change was saved, but the inquiry could not refresh. Reload it before making another change.'); }
+    }
     catch (error) { setError(error.message); }
     finally { setBusy(false); }
   }
