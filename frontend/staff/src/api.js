@@ -123,7 +123,11 @@ const patchRecord = (name, id, changes) => request(recordUrl(name, id), { method
 export const productionPort = Object.freeze({
   async readSession(options) {
     const session = await request(endpointUrl(endpoints.session, false), options);
-    const user = session?.user || (session?.email ? { id: session.staffId, name: session.name || session.email, email: session.email, role: session.role } : null);
+    const user = session?.user
+      ? { ...session.user, staffId: session.user.staffId || session.staffId || session.user.id }
+      : (session?.email
+          ? { id: session.staffId, staffId: session.staffId, name: session.name || session.email, email: session.email, role: session.role }
+          : null);
     if (!user) throw new ApiError("The session response is missing its authenticated user.");
     return { user, capabilities: session.capabilities || {} };
   },

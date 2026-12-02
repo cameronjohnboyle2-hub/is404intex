@@ -28,6 +28,17 @@ const adminPermissions = {
   'media.review': true,
 };
 
+const editorCapturePermissions = {
+  'capture.use': true,
+};
+
+const adminCapturePermissions = {
+  'capture.use': true,
+  'capture.review': true,
+  'capture.report': true,
+  'capture.manage': true,
+};
+
 function normalizeRole(databaseRole) {
   if (typeof databaseRole !== 'string') return null;
 
@@ -38,10 +49,14 @@ function normalizeRole(databaseRole) {
   return null;
 }
 
-function permissionsForRole(databaseRole) {
+function permissionsForRole(databaseRole, { adaptiveCapture = false } = {}) {
   const role = normalizeRole(databaseRole);
-  if (role === 'Admin') return { ...adminPermissions };
-  if (role === 'Editor') return { ...editorPermissions };
+  if (role === 'Admin') {
+    return adaptiveCapture ? { ...adminPermissions, ...adminCapturePermissions } : { ...adminPermissions };
+  }
+  if (role === 'Editor') {
+    return adaptiveCapture ? { ...editorPermissions, ...editorCapturePermissions } : { ...editorPermissions };
+  }
   if (role === 'Viewer') return { ...readPermissions };
   return {};
 }

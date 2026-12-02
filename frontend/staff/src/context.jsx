@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { appPort, DEMO_MODE } from "./api.js";
+import { countUnsynced, getOfflineEnrollmentState, lockEnrollment, recordOnlineAuth } from "./capture/idb.js";
+import { drainOutbox } from "./capture/syncEngine.js";
 
 export const AppContext = createContext(null);
 export const emptySnapshot = { fieldEntries: [], inquiries: [], content: [], publicResults: [], available: { fieldEntries: false, inquiries: false, content: false, publicResults: false }, offlineOverride: false, failNextSync: false };
@@ -63,13 +65,27 @@ export function AppProvider({ children }) {
     notify.timeout = window.setTimeout(() => setToast(""), 4200);
   }, []);
   const signOut = useCallback(async () => {
+    const staffId = session?.user?.staffId || session?.user?.id;
+    if (!DEMO_MODE && staffId && typeof indexedDB !== "undefined") {
+      try {
+        const unsynced = await countUnsynced(staffId);
+        if (unsynced > 0) {
+          const proceed = window.confirm(
+            `You have ${unsynced} unsynced capture item${unsynced === 1 ? "" : "s"} saved on this phone. Sign out anyway? Unsynced items stay protected for your account until you sign back in.`
+          );
+          if (!proceed) return;
+        }
+      } catch {
+        // Proceed if local DB check is unavailable.
+      }
+    }
     try {
       await appPort.signOut();
       window.location.assign("/staff/sign-in");
     } catch (error) {
       notify(error.message || "Could not sign out. Try again.");
     }
-  }, [notify]);
+  }, [notify, session]);
 
   useEffect(() => {
     if (bootStarted.current) return;
@@ -80,9 +96,55 @@ export function AppProvider({ children }) {
           await appPort.initialize();
           setSnapshot(await appPort.snapshot());
         } else {
-          const authenticatedSession = await appPort.readSession();
-          setSession(authenticatedSession);
-          setSnapshot(await appPort.snapshot({ capabilities: authenticatedSession.capabilities }));
+          try {
+            const authenticatedSession = await appPort.readSession();
+            setSession(authenticatedSession);
+            const staffId = authenticatedSession.user?.staffId || authenticatedSession.user?.id;
+            if (staffId && authenticatedSession.capabilities?.["capture.use"] && typeof indexedDB !== "undefined") {
+              recordOnlineAuth(staffId, authenticatedSession.user?.name, authenticatedSession.user?.email).catch(() => {});
+            }
+            setSnapshot(await appPort.snapshot({ capabilities: authenticatedSession.capabilities }));
+          } catch (error) {
+            const isFieldRoute = window.location.pathname === "/staff/field" || window.location.pathname.startsWith("/staff/field/");
+            const isAuthDenial = error?.status === 401 || error?.status === 403;
+            if (isAuthDenial && typeof indexedDB !== "undefined") {
+              try {
+                const state = await getOfflineEnrollmentState();
+                if (state?.staffId) {
+                  await lockEnrollment(state.staffId, "Server sign-in required before syncing or editing.");
+                }
+              } catch { /* Non-fatal */ }
+            }
+            if (!isAuthDenial && isFieldRoute && typeof indexedDB !== "undefined") {
+              let maybeEnrolled = true;
+              try {
+                if (typeof window.localStorage !== "undefined") {
+                  maybeEnrolled = window.localStorage.getItem("srnc_capture_enrolled") === "1";
+                }
+              } catch { /* Proceed to IDB check */ }
+              if (maybeEnrolled) {
+                try {
+                  const offlineState = await getOfflineEnrollmentState();
+                  if (offlineState?.valid && offlineState?.offlineReady && offlineState?.staffId) {
+                    setSession({
+                      user: {
+                        id: offlineState.staffId,
+                        staffId: offlineState.staffId,
+                        name: offlineState.name || "Enrolled field staff",
+                        email: offlineState.email || "",
+                        role: "Offline",
+                      },
+                      capabilities: { "capture.use": true },
+                      offlineEnrolled: true,
+                    });
+                    setSnapshot(emptySnapshot);
+                    return;
+                  }
+                } catch { /* Fall through to standard ServiceUnavailable UI */ }
+              }
+            }
+            throw error;
+          }
         }
       } catch (error) {
         setLoadError(error.message || "Could not open local device storage.");
@@ -104,13 +166,74 @@ export function AppProvider({ children }) {
 
   useEffect(() => {
     const expireSession = (event) => {
+      const currentStaffId = session?.user?.staffId || session?.user?.id;
+      if (currentStaffId && typeof indexedDB !== "undefined") {
+        lockEnrollment(currentStaffId, "Session expired. Sign in again to sync.").catch(() => {});
+      }
       setSnapshot(emptySnapshot);
       setSession(null);
       setLoadError(event.detail?.message || "Your staff session has expired. Sign in again to continue.");
     };
     window.addEventListener("srnc:staff-session-expired", expireSession);
     return () => window.removeEventListener("srnc:staff-session-expired", expireSession);
-  }, []);
+  }, [session]);
+
+  useEffect(() => {
+    if (DEMO_MODE || !online || !session?.offlineEnrolled) return;
+    let active = true;
+    appPort.readSession().then((authenticatedSession) => {
+      if (!active) return;
+      setSession({ ...authenticatedSession, offlineEnrolled: false });
+      const staffId = authenticatedSession.user?.staffId || authenticatedSession.user?.id;
+      if (staffId && authenticatedSession.capabilities?.["capture.use"] && typeof indexedDB !== "undefined") {
+        recordOnlineAuth(staffId, authenticatedSession.user?.name, authenticatedSession.user?.email).catch(() => {});
+      }
+      appPort.snapshot({ capabilities: authenticatedSession.capabilities })
+        .then((nextSnap) => { if (active) setSnapshot(nextSnap); })
+        .catch(() => {});
+    }).catch((err) => {
+      if (!active) return;
+      if (err?.status === 401 || err?.status === 403) {
+        const staffId = session?.user?.staffId || session?.user?.id;
+        if (staffId && typeof indexedDB !== "undefined") {
+          lockEnrollment(staffId, "Sign in to sync your saved field records.").catch(() => {});
+        }
+      }
+    });
+    return () => { active = false; };
+  }, [online, session]);
+
+  useEffect(() => {
+    if (DEMO_MODE || !online || !session || session.offlineEnrolled) return;
+    const staffId = session.user?.staffId || session.user?.id;
+    if (!staffId || !session.capabilities?.["capture.use"] || typeof indexedDB === "undefined") return;
+    if (!path.startsWith("/staff/field/")) return;
+
+    const triggerDrain = () => {
+      drainOutbox({
+        staffId,
+        onUpdate: () => {
+          window.dispatchEvent(new CustomEvent("srnc:capture-records-changed"));
+        },
+        onAuthStopped: () => {
+          lockEnrollment(staffId, "Sign in to sync your saved field records.").catch(() => {});
+        },
+      }).catch(() => {});
+    };
+
+    triggerDrain();
+    const onFocusOrOnline = () => {
+      if (navigator.onLine && document.visibilityState !== "hidden") triggerDrain();
+    };
+    window.addEventListener("online", onFocusOrOnline);
+    window.addEventListener("focus", onFocusOrOnline);
+    document.addEventListener("visibilitychange", onFocusOrOnline);
+    return () => {
+      window.removeEventListener("online", onFocusOrOnline);
+      window.removeEventListener("focus", onFocusOrOnline);
+      document.removeEventListener("visibilitychange", onFocusOrOnline);
+    };
+  }, [online, path, session]);
 
   useEffect(() => {
     if (path === "/staff/field") navigate("/staff/field/", true);

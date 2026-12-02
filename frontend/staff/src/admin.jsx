@@ -1,12 +1,18 @@
-import React, { useState, useEffect } from "react";
+import React, { Suspense, lazy, useState, useEffect } from "react";
 import { appPort, request as staffRequest, refreshAfterSave } from "./api.js";
 import { Link, useApp } from "./context.jsx";
 import { StaffManagement } from "./StaffManagement.jsx";
 import { InquiryOwnership } from "./InquiryOwnership.jsx";
 
+const AdminForms = lazy(() => import("./capture/AdminForms.jsx").then((m) => ({ default: m.AdminForms })));
+const AdminRecords = lazy(() => import("./capture/AdminRecords.jsx").then((m) => ({ default: m.AdminRecords })));
+const AdminMetrics = lazy(() => import("./capture/AdminMetrics.jsx").then((m) => ({ default: m.AdminMetrics })));
+
 const adminNav = [
   ["/staff/admin", "Overview", "OV"],
   ["/staff/admin/field", "Field submissions", "FD"],
+  ["/staff/admin/capture/forms", "Form templates", "FM"],
+  ["/staff/admin/capture/metrics", "Field metrics", "MT"],
   ["/staff/admin/results", "Public results", "PR"],
   ["/staff/admin/inquiries", "Inquiries", "IN"],
   ["/staff/admin/content", "Website content", "WC"],
@@ -17,6 +23,9 @@ export function AdminApp() {
   const { path, search, setSearch, role, setRole, snapshot, isDemo, session, can, signOut } = useApp();
   let content;
   if (path === "/staff/admin" || path === "/staff/admin/") content = <Dashboard />;
+  else if (path === "/staff/admin/capture/forms" || path.startsWith("/staff/admin/capture/forms/")) content = !isDemo && can("capture.manage") ? <AdminForms /> : <PermissionNotice />;
+  else if (path === "/staff/admin/capture/records" || path.startsWith("/staff/admin/capture/records/")) content = !isDemo && can("capture.review") ? <AdminRecords /> : <PermissionNotice />;
+  else if (path === "/staff/admin/capture/metrics" || path.startsWith("/staff/admin/capture/metrics/")) content = !isDemo && (can("capture.report") || can("capture.manage")) ? <AdminMetrics /> : <PermissionNotice />;
   else if (path === "/staff/admin/field" || path === "/staff/admin/field/") content = <FieldQueue />;
   else if (path.startsWith("/staff/admin/field/")) content = <FieldReview id={path.split("/").at(-1)} />;
   else if (path === "/staff/admin/results") content = <PublicResults />;
@@ -37,7 +46,12 @@ export function AdminApp() {
   return <div className="admin-shell"><aside className="admin-sidebar">
     <div className="brand-lockup"><span className="brand-mark">S</span><div><strong>SR&amp;C</strong><small>SOLOMON RISE &amp; CARE</small></div></div>
     <p className="side-label">WORKSPACE</p><nav aria-label="Staff workspace navigation" className="side-nav">
-      {adminNav.filter(([to]) => to !== "/staff/admin/staff" || (!isDemo && can("staff.manage"))).map(([to, label, icon]) => {
+      {adminNav.filter(([to]) => {
+        if (to === "/staff/admin/staff") return !isDemo && can("staff.manage");
+        if (to === "/staff/admin/capture/forms") return !isDemo && can("capture.manage");
+        if (to === "/staff/admin/capture/metrics") return !isDemo && (can("capture.report") || can("capture.manage"));
+        return true;
+      }).map(([to, label, icon]) => {
         const active = path === to || (to !== "/staff/admin" && path.startsWith(to + "/"));
         let count = null;
         if (label === "Field submissions") {
@@ -53,7 +67,7 @@ export function AdminApp() {
         return <Link key={to} to={to} className={"side-link " + (active ? "active" : "")}><span className="side-icon">{icon}</span><span>{label}</span>{count !== null && <span className={"side-count " + (label === "Inquiries" ? "side-count-warm" : "")}>{count}</span>}</Link>;
       })}
     </nav><div className="sidebar-bottom"><div className="avatar">{(session?.user?.name || "S").split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</div><div><strong>{session?.user?.name || "Staff member"}</strong><small>{isDemo ? "Program coordinator · demo" : (session?.user?.role || "Staff")}</small></div></div>
-  </aside><main className="admin-main">{isDemo && <DemoRibbon />}<header className="topbar"><span className="crumb">SR&amp;C <span>/</span> Staff workspace</span><label className="global-search"><span aria-hidden="true">⌕</span><span className="sr-only">Search records</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search people, records, or locations" /></label>{isDemo && <label className="role-switch">Preview role<select value={role} onChange={(event) => setRole(event.target.value)} aria-label="Simulated preview role"><option>Admin</option><option>Editor</option><option>Viewer</option></select></label>}{!isDemo && <button className="button button-secondary" type="button" onClick={signOut}>Sign out</button>}</header>{(path.startsWith("/staff/admin/field") && !can("field.read")) || (path === "/staff/admin/results" && !can("results.read")) ? <PermissionNotice /> : path.startsWith("/staff/admin/inquiries") && !can("inquiry.read") ? <PermissionNotice /> : path.startsWith("/staff/admin/content") && !can("content.read") ? <PermissionNotice /> : content}</main></div>;
+  </aside><main className="admin-main">{isDemo && <DemoRibbon />}<header className="topbar"><span className="crumb">SR&amp;C <span>/</span> Staff workspace</span><label className="global-search"><span aria-hidden="true">⌕</span><span className="sr-only">Search records</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search people, records, or locations" /></label>{isDemo && <label className="role-switch">Preview role<select value={role} onChange={(event) => setRole(event.target.value)} aria-label="Simulated preview role"><option>Admin</option><option>Editor</option><option>Viewer</option></select></label>}{!isDemo && <button className="button button-secondary" type="button" onClick={signOut}>Sign out</button>}</header><Suspense fallback={<section className="page-content"><p className="muted">Loading capture workspace…</p></section>}>{(path.startsWith("/staff/admin/field") && !can("field.read")) || (path === "/staff/admin/results" && !can("results.read")) ? <PermissionNotice /> : path.startsWith("/staff/admin/inquiries") && !can("inquiry.read") ? <PermissionNotice /> : path.startsWith("/staff/admin/content") && !can("content.read") ? <PermissionNotice /> : content}</Suspense></main></div>;
 }
 
 function DemoRibbon() { return <div className="demo-ribbon"><span className="demo-dot" /> Fictional local demo <span className="ribbon-detail">No backend session or public site is connected</span></div>; }
@@ -73,7 +87,7 @@ function PageAction({ children, to }) { return to ? <Link to={to} className="tex
 function Metric({ label, value, tone, detail, to }) { return <Link to={to} className={"metric-card metric-" + tone}><span className="metric-label">{label}</span><strong>{value}</strong><span className="metric-detail">{detail} <b aria-hidden="true">→</b></span></Link>; }
 
 function Dashboard() {
-  const { snapshot, isDemo } = useApp();
+  const { snapshot, isDemo, can } = useApp();
   const pending = snapshot.fieldEntries.filter((entry) => entry.status === "pending").length;
   const approved = snapshot.fieldEntries.filter((entry) => entry.status === "approved").length;
   const publicCount = snapshot.publicResults.length;
@@ -88,6 +102,14 @@ function Dashboard() {
     <PageHeader eyebrow="STAFF WORKSPACE" title="Daily overview" description="A clear view of field work, verified results, and follow-up." action={<span className="date-chip">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</span>} />
     <div className="metric-grid"><Metric label="Awaiting review" value={fieldReady ? pending : "—"} tone="gold" detail="Field entries to review" to="/staff/admin/field" /><Metric label="Verified records" value={fieldReady ? approved : "—"} tone="green" detail="Approved by staff" to="/staff/admin/field" /><Metric label="Public results" value={resultsReady ? publicCount : "—"} tone="blue" detail="Approved and consented" to="/staff/admin/results" /><Metric label="Need a reply" value={inquiryReady ? (snapshot.inquirySummary?.awaitingResponse ?? awaiting.length) : "—"} tone="coral" detail="Inquiry follow-up" to="/staff/admin/inquiries" /></div>
     {!fieldReady && <FeedUnavailable name="Field submissions" detail={snapshot.errors?.fieldEntries} />}{!inquiryReady && <FeedUnavailable name="Inquiries" detail={snapshot.errors?.inquiries} />}
+    {!isDemo && (can("capture.report") || can("capture.manage") || can("capture.review")) && <div className="inline-alert" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 16 }}>
+      <span><strong>Configurable field capture beta</strong> — private forms, offline field notes, and custom metrics are available.</span>
+      <span style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+        {(can("capture.report") || can("capture.manage")) && <Link to="/staff/admin/capture/metrics" className="text-link">Open Field metrics →</Link>}
+        {can("capture.review") && <Link to="/staff/admin/capture/records" className="text-link">Review Field records →</Link>}
+        {can("capture.manage") && <Link to="/staff/admin/capture/forms" className="text-link">Manage Form templates →</Link>}
+      </span>
+    </div>}
     <div className="overview-grid">
       <section className="panel activity-panel"><div className="panel-heading"><div><h2>Program activity</h2><p>{isDemo ? "Field records reviewed in the last six months" : "Activity from the connected staff record feed"}</p></div>{isDemo && <span className="tag tag-soft">Demo data</span>}</div>{isDemo ? <><div className="chart" role="img" aria-label={"Six month fictional activity chart. Values: " + bars.join(", ")}><div className="chart-scale"><span>15</span><span>10</span><span>5</span><span>0</span></div><div className="chart-columns">{bars.map((height, index) => <div className="chart-column" key={index}><div className="bar-pair"><span className="bar bar-fees" style={{ height: Math.min(100, height * 5) + "%" }} /><span className="bar bar-water" style={{ height: Math.min(100, (15 - height + 3) * 5) + "%" }} /></div><small>{new Date(new Date().getFullYear(), new Date().getMonth() - 5 + index, 1).toLocaleString("en", { month: "short" })}</small></div>)}</div></div><div className="legend"><span><i className="legend-fees" />School fees</span><span><i className="legend-water" />Water &amp; wash</span></div></> : <p className="muted">{fieldReady ? "The connected feed currently supplies summary records only." : "Field activity data isn’t available to this session."}</p>}</section>
       <section className="panel publication-panel"><div className="panel-heading"><div><h2>Publication check</h2><p>Only approved, shareable field results appear here.</p></div><span className="ring" aria-hidden="true"><b>{resultsReady ? publicCount : "—"}</b><small>{isDemo ? "demo" : "eligible"}</small></span></div><div className="check-list"><p><span className="checkmark">✓</span>{resultsReady ? `${publicCount} approved result${publicCount === 1 ? "" : "s"} eligible for public sharing` : "Approved public results are not connected"}</p><p className="warm-text"><span>!</span>{contentReady ? `${snapshot.content.filter((item) => item.status === "draft").length} draft item needs a consent check` : "Website content is not connected"}</p></div><Link to="/staff/admin/content" className="text-link">Review website content →</Link></section>
@@ -102,7 +124,7 @@ function FieldQueue() {
   const [filter, setFilter] = useState(query || "pending");
   const filtered = snapshot.fieldEntries.filter((entry) => (filter === "all" || entry.status === filter) && (entry.title + " " + entry.site + " " + entry.community + " " + entry.participantReference + " " + entry.project).toLowerCase().includes(search.toLowerCase()));
   const filters = [["pending", "Pending"], ["approved", "Approved"], ["rejected", "Rejected"], ["all", "All entries"]];
-  return <section className="page-content"><PageHeader eyebrow="FIELD WORK" title="Submissions" description="Review school-fee support and wash-station visits before they contribute to results." action={isDemo ? <span className="tag tag-soft">Fictional records</span> : null} />{!isDemo && !snapshot.available?.fieldEntries && <FeedUnavailable name="Field submissions" detail={snapshot.errors?.fieldEntries} />}<div className="toolbar"><div className="filter-tabs" role="tablist" aria-label="Filter submissions">{filters.map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={filter === value} className={filter === value ? "selected" : ""} onClick={() => setFilter(value)}>{label}{value === "pending" && <span className="tab-count">{snapshot.available?.fieldEntries || isDemo ? snapshot.fieldEntries.filter((entry) => entry.status === value).length : "—"}</span>}</button>)}</div><span className="toolbar-caption">{snapshot.available?.fieldEntries || isDemo ? `${filtered.length} record${filtered.length === 1 ? "" : "s"}` : "Records unavailable"}</span></div><div className="record-list">{filtered.map((entry) => <Link key={entry.id} to={"/staff/admin/field/" + entry.id} className="record-row"><span className={"record-type-icon " + (entry.type === "school_fee" ? "fees-icon" : "water-icon")}>{entry.type === "school_fee" ? "ED" : "WA"}</span><span className="record-summary"><span className="record-title-line"><strong>{entry.title}</strong><Status value={entry.status} /></span><span className="record-subline">{entry.project} · {entry.site}</span><span className="record-meta"><span>{entry.community}</span><span>{new Date(entry.visitDate).toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric" })}</span><span>Ref. {entry.participantReference}</span></span></span><span className="record-consent"><span className={entry.consent?.participant ? "consent-ok" : "consent-missing"}>{entry.consent?.participant ? "✓ Consent recorded" : "! Consent needed"}</span><small>{isDemo ? (entry.privateEvidence?.length ? "Private evidence attached" : "No evidence attached") : entry.hasPrivateEvidence ? "Private evidence attached" : "Evidence details restricted"}</small></span><span className="row-chevron">›</span></Link>)}{!filtered.length && (snapshot.available?.fieldEntries || isDemo) && <EmptyState title="No matching field entries" detail="Try another status filter or search term." />}</div></section>;
+  return <section className="page-content"><PageHeader eyebrow="FIELD WORK" title="Submissions" description="Review school-fee support and wash-station visits before they contribute to results." action={isDemo ? <span className="tag tag-soft">Fictional records</span> : (can("capture.review") ? <Link to="/staff/admin/capture/records" className="button button-secondary">Field records (Forms &amp; Notes) →</Link> : null)} />{!isDemo && !snapshot.available?.fieldEntries && <FeedUnavailable name="Field submissions" detail={snapshot.errors?.fieldEntries} />}<div className="toolbar"><div className="filter-tabs" role="tablist" aria-label="Filter submissions">{filters.map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={filter === value} className={filter === value ? "selected" : ""} onClick={() => setFilter(value)}>{label}{value === "pending" && <span className="tab-count">{snapshot.available?.fieldEntries || isDemo ? snapshot.fieldEntries.filter((entry) => entry.status === value).length : "—"}</span>}</button>)}</div><span className="toolbar-caption">{snapshot.available?.fieldEntries || isDemo ? `${filtered.length} record${filtered.length === 1 ? "" : "s"}` : "Records unavailable"}</span></div><div className="record-list">{filtered.map((entry) => <Link key={entry.id} to={"/staff/admin/field/" + entry.id} className="record-row"><span className={"record-type-icon " + (entry.type === "school_fee" ? "fees-icon" : "water-icon")}>{entry.type === "school_fee" ? "ED" : "WA"}</span><span className="record-summary"><span className="record-title-line"><strong>{entry.title}</strong><Status value={entry.status} /></span><span className="record-subline">{entry.project} · {entry.site}</span><span className="record-meta"><span>{entry.community}</span><span>{new Date(entry.visitDate).toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric" })}</span><span>Ref. {entry.participantReference}</span></span></span><span className="record-consent"><span className={entry.consent?.participant ? "consent-ok" : "consent-missing"}>{entry.consent?.participant ? "✓ Consent recorded" : "! Consent needed"}</span><small>{isDemo ? (entry.privateEvidence?.length ? "Private evidence attached" : "No evidence attached") : entry.hasPrivateEvidence ? "Private evidence attached" : "Evidence details restricted"}</small></span><span className="row-chevron">›</span></Link>)}{!filtered.length && (snapshot.available?.fieldEntries || isDemo) && <EmptyState title="No matching field entries" detail="Try another status filter or search term." />}</div></section>;
 }
 
 function FieldReview({ id: entryId }) {

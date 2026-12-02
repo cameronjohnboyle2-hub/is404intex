@@ -37,6 +37,9 @@ self.addEventListener("message", (event) => {
         if (response.ok) await cache.put(request, response.clone());
       } catch { /* Keep the cached field shell usable when an asset is unavailable. */ }
     }));
+    if (event.source && typeof event.source.postMessage === "function") {
+      event.source.postMessage({ type: "CACHE_FIELD_ASSETS_ACK", ok: true, count: urls.length });
+    }
   })());
 });
 

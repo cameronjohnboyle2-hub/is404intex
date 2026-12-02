@@ -1,19 +1,36 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { appPort } from "./api.js";
-import { useApp, makeId, today } from "./context.jsx";
+import { Link, useApp, makeId, today } from "./context.jsx";
 import { Status } from "./admin.jsx";
+import { FieldCaptureFlow, OfflinePrepareCard } from "./capture/FieldCaptureFlow.jsx";
+import { countUnsynced } from "./capture/idb.js";
 
 const initialForm = () => ({ type: "school_fee", title: "", community: "", site: "", visitDate: today(), participantReference: "", project: "School access", amount: "", notes: "", participantConsent: false, guardianConsent: false, publicShare: false, involvesChild: false, peopleShown: false });
 
 export function FieldApp() {
-  const { snapshot, refresh, isOnline, online, notify, isDemo, can, session, signOut } = useApp();
+  const { path, navigate, snapshot, refresh, isOnline, online, notify, isDemo, can, session, signOut } = useApp();
   const [tab, setTab] = useState("home");
   const [form, setForm] = useState(initialForm);
   const [evidence, setEvidence] = useState([]);
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [note, setNote] = useState("");
+  const [capturePendingCount, setCapturePendingCount] = useState(0);
   const localFieldTest = import.meta.env.VITE_LOCAL_FIELD_TEST === "true";
+  const captureEnabled = !isDemo && can("capture.use");
+  const staffId = session?.user?.staffId || session?.user?.id || "";
+
+  useEffect(() => {
+    if (!captureEnabled || !staffId || typeof indexedDB === "undefined") return;
+    countUnsynced(staffId).then(setCapturePendingCount).catch(() => {});
+  }, [captureEnabled, path, staffId]);
+
+  if (path.startsWith("/staff/field/capture")) {
+    if (!captureEnabled) {
+      return <main className="page-content"><div className="inline-alert" role="status"><strong>Capture unavailable.</strong> Sign in with field capture access to open this workspace. <Link to="/staff/field/" className="text-link">Return to field home</Link></div></main>;
+    }
+    return <FieldCaptureFlow />;
+  }
   const submissionInFlight = useRef(false);
   const visitDraft = useRef(null);
   const noteDraft = useRef(null);
@@ -109,6 +126,17 @@ export function FieldApp() {
       {tab === "home" && <>
         <section className="field-status-card"><div className="status-icon">{isOnline ? "↥" : "⌁"}</div><div><strong>{!fieldSyncReady ? "Offline sync unavailable" : pending.length ? stateText : "All saved work is up to date"}</strong><p>{isDemo ? (isOnline ? "The demo can simulate a sync on this device." : "Reconnect later to send saved entries for review.") : fieldSyncReady ? "The sync service accepts pending records and reports the result." : "Connect the field sync service before using the production outbox. Unsent work stays in the open form."}</p></div><button className="field-sync-button" disabled={saving || !pending.length || !isOnline || !can("field.sync") || !fieldSyncReady} onClick={sync}>Sync now</button></section>
         <div className="field-quick-actions"><button onClick={startVisit}><span className="quick-icon green">＋</span><span><strong>Record a visit</strong><small>School fees or water access</small></span><b>›</b></button><button disabled={localFieldTest} onClick={() => setTab("note")}><span className="quick-icon gold">✎</span><span><strong>New note</strong><small>Save a follow-up reminder</small></span><b>›</b></button></div>
+        {captureEnabled && <>
+          <OfflinePrepareCard staffId={staffId} isOnline={isOnline} />
+          <div className="field-quick-actions">
+            <button type="button" onClick={() => navigate("/staff/field/capture/form")}><span className="quick-icon green">▤</span><span><strong>Fill out a form</strong><small>Configurable offline visit form</small></span><b>›</b></button>
+            <button type="button" onClick={() => navigate("/staff/field/capture/note")}><span className="quick-icon gold">✎</span><span><strong>Take a note</strong><small>Required offline text note</small></span><b>›</b></button>
+          </div>
+          <div className="saved-work-card" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+            <div><strong>Configurable capture queue</strong><p>{capturePendingCount} item{capturePendingCount === 1 ? "" : "s"} waiting or draft on this phone</p></div>
+            <Link to="/staff/field/capture/saved" className="field-button secondary">Saved work →</Link>
+          </div>
+        </>}
         <section className="field-section"><div className="field-section-title"><div><h2>{isDemo ? "Saved work" : "Field sync queue"}</h2><p>{isDemo ? "Stored on this device" : "Records from the staff service"}</p></div><span className="field-count">{pending.length}</span></div>
           {pending.length ? pending.slice(0, 6).map((entry) => <article className="saved-work-card" key={entry.id}><div className="saved-card-top"><span className="mini-kind">{entry.type === "school_fee" ? "ED" : entry.type === "wash_station" ? "WA" : "NT"}</span><Status value={entry.syncStatus} /></div><strong>{entry.title}</strong><p>{entry.site} · {entry.community}</p>{entry.syncStatus === "failed" && <button className="retry-link" onClick={sync}>Try sync again</button>}{entry.syncStatus === "needs_review" && isDemo && <><div className="conflict-compare"><div><small>Your phone</small><p>{entry.conflict?.localNotes || entry.notes}</p></div><div><small>Other saved version</small><p>{entry.conflict?.serverNotes || "No alternate text recorded."}</p></div></div><p className="review-hint">Demo conflict · choose which note to keep before review.</p><div className="conflict-actions"><button onClick={() => resolveConflict(entry, "local")}>Keep mine</button><button onClick={() => resolveConflict(entry, "server")}>Use other version</button></div></>}</article>) : <div className="field-empty"><span>{fieldSyncReady ? "✓" : "!"}</span><strong>{fieldSyncReady ? "No saved work waiting" : "Local queue not connected"}</strong><p>{fieldSyncReady ? "Your new records will appear here." : "Configure the field sync service to use this production queue."}</p></div>}
           {synced.length > 0 && <p className="synced-caption">✓ {synced.length} {isDemo ? "demo " : ""}item{synced.length === 1 ? "" : "s"} synced</p>}

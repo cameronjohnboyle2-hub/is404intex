@@ -49,6 +49,11 @@ try {
 }
 const googleClient = googleClientId ? new OAuth2Client(googleClientId) : null;
 const localStaffAuth = process.env.ENABLE_LOCAL_STAFF_AUTH === 'true';
+const adaptiveCaptureEnabled = process.env.ENABLE_ADAPTIVE_CAPTURE === 'true'
+  && localStaffAuth
+  && process.env.NODE_ENV !== 'production'
+  && (!process.env.DATABASE_TARGET || process.env.DATABASE_TARGET === 'local')
+  && (!process.env.HOST || process.env.HOST === '127.0.0.1');
 let localStaffPool;
 if (localStaffAuth) {
   localStaffPool = require('./database/connection').createApplicationPool();
@@ -347,7 +352,7 @@ async function handleRequest(request, response) {
       name: session.name,
       staffId: localStaff?.staff_id,
       role: role || 'Unrecognized',
-      capabilities: permissionsForRole(localStaff?.staff_role),
+      capabilities: permissionsForRole(localStaff?.staff_role, { adaptiveCapture: adaptiveCaptureEnabled }),
     });
     return;
   }
@@ -394,8 +399,10 @@ async function handleRequest(request, response) {
 
 const app = express();
 // Local database mode must not contact identity providers, remote fonts, or other services.
-if (localStaffAuth) app.use((_req, res, next) => {
-  res.set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'");
+if (localStaffAuth) app.use((req, res, next) => {
+  const pathname = new URL(req.url, `http://${req.headers.host || 'localhost'}`).pathname;
+  const mediaSrc = pathname.startsWith('/staff/field') ? " media-src 'self' blob:;" : '';
+  res.set("Content-Security-Policy", `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self';${mediaSrc} worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'`);
   next();
 });
 // These routes are local-only and recheck the staff record for every request.
@@ -426,7 +433,7 @@ if (localStaffAuth) {
   function requirePermission(permission) {
     return function checkPermission(req, res, next) {
       requireLocalStaff(req, res, function staffVerified() {
-        const capabilities = permissionsForRole(req.localStaff.staff_role);
+        const capabilities = permissionsForRole(req.localStaff.staff_role, { adaptiveCapture: adaptiveCaptureEnabled });
         if (capabilities[permission] !== true) {
           return sendError(res, 403, 'Your role cannot perform this action.');
         }
@@ -491,6 +498,17 @@ if (localStaffAuth) {
   app.use('/api', require('./local-staff-inquiries')(
     express, localStaffPool, inquiryAccess, isSameOrigin,
   ));
+  if (adaptiveCaptureEnabled) {
+    const captureAccess = {
+      use: requirePermission('capture.use'),
+      review: requirePermission('capture.review'),
+      report: requirePermission('capture.report'),
+      manage: requirePermission('capture.manage'),
+    };
+    app.use('/api/staff/capture', require('./capture-router')(
+      express, localStaffPool, captureAccess, isSameOrigin,
+    ));
+  }
 }
 if (process.env.ENABLE_LOCAL_INQUIRIES === 'true') {
   app.use('/api', require('./local-inquiries').localInquiryRouter(express, { pool: localStaffPool }));
