@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 
-const productionDir = resolve('dist');
+const productionDir = resolve('node_modules/.cache/accessibility-default-dist');
 const reviewSampleDir = resolve('node_modules/.cache/public-sample-review');
 
 function inspectBundle(directory) {
@@ -14,10 +14,15 @@ function inspectBundle(directory) {
   return { files, javascript };
 }
 
-delete process.env.VITE_INQUIRY_ENDPOINT;
-delete process.env.VITE_PUBLIC_SAMPLE_MODE;
-delete process.env.VITE_PUBLIC_IMPACT_FEED_URL;
-await build({ mode: 'production', base: '/' });
+// Empty values override local Vite env files, including production env files.
+Object.assign(process.env, {
+  VITE_INQUIRY_ENDPOINT: '',
+  VITE_PUBLIC_SAMPLE_MODE: 'false',
+  VITE_PUBLIC_IMPACT_FEED_URL: '',
+  VITE_PUBLIC_CONTENT_FEED_ENDPOINT: '',
+  VITE_PUBLIC_BASE_PATH: '/',
+});
+await build({ mode: 'production', base: '/', build: { outDir: productionDir, emptyOutDir: true } });
 const production = inspectBundle(productionDir);
 if (production.files.some((name) => name.includes('dispatch-lead')) || production.javascript.includes('fictional-wash-station-example') || production.javascript.includes('fictional-education-example')) {
   throw new Error('The sample-disabled production bundle contains a sample artwork asset or fictional result fixture.');
@@ -25,7 +30,7 @@ if (production.files.some((name) => name.includes('dispatch-lead')) || productio
 process.stdout.write('Production bundle boundary passed: no sample lead image or fictional result fixture shipped.\n');
 
 await import('./build-mock.mjs');
-delete process.env.VITE_INQUIRY_ENDPOINT;
+process.env.VITE_INQUIRY_ENDPOINT = '';
 process.env.VITE_PUBLIC_SAMPLE_MODE = 'true';
 await build({ mode: 'production', base: '/', build: { outDir: reviewSampleDir, emptyOutDir: true } });
 const reviewSample = inspectBundle(reviewSampleDir);
@@ -33,7 +38,7 @@ if (!reviewSample.files.some((name) => name.includes('dispatch-lead')) || !revie
   throw new Error('Explicit local review sample build is missing its clearly gated sample artwork or results.');
 }
 process.stdout.write('Explicit review sample boundary passed: fictional artwork and results remain available only in that build.\n');
-delete process.env.VITE_PUBLIC_SAMPLE_MODE;
+process.env.VITE_PUBLIC_SAMPLE_MODE = 'false';
 
 await import('./build-impact-map.mjs');
 

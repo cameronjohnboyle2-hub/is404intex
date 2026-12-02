@@ -20,7 +20,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'npm run preview -- --host 127.0.0.1 --port 4185',
+      command: 'npm run preview -- --host 127.0.0.1 --port 4185 --outDir node_modules/.cache/accessibility-default-dist',
       url: 'http://127.0.0.1:4185',
       reuseExistingServer: false,
       timeout: 20_000,

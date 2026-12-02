@@ -2,7 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { test, expect } from '@playwright/test';
 
-const screenshots = resolve('../../docs/public-accessibility/screenshots');
+const screenshots = resolve('node_modules/.cache/public-accessibility-screenshots');
 
 test.beforeAll(async () => mkdir(screenshots, { recursive: true }));
 
@@ -122,6 +122,9 @@ test('support links open the three correctly prefilled inquiry paths', async ({ 
 });
 
 test('staff link reaches the unified sign-in route without login attempt', async ({ page }) => {
+  await page.route('**/*', (route) => new URL(route.request().url()).origin === 'http://127.0.0.1:3088'
+    ? route.continue()
+    : route.abort());
   await page.goto('http://127.0.0.1:3088/');
   const signIn = page.locator('.site-header').getByRole('link', { name: 'Staff sign in' });
   await expect(signIn).toHaveAttribute('href', '/staff/sign-in');
@@ -170,7 +173,7 @@ test('required inquiry errors are connected to their controls', async ({ page })
   await expect(page.locator('#inquiry-name')).toHaveAttribute('required', '');
   await expect(page.locator('#inquiry-email')).toHaveAttribute('required', '');
   await expect(page.locator('#inquiry-message')).toHaveAttribute('required', '');
-  await expect(page.locator('#supportInterests-field')).toHaveAttribute('aria-required', 'true');
+  await expect(page.getByRole('group', { name: /Select at least one option/ })).toBeVisible();
   await expect(page.locator('#consentToContact')).toHaveAttribute('required', '');
   await expect(page.getByRole('status')).toContainText('Please check the fields marked above');
 });

@@ -6,5 +6,5 @@ await build({
   base: '/',
   build: { outDir: 'node_modules/.cache/impact-map-fixture-dist', emptyOutDir: true },
 });
-delete process.env.VITE_PUBLIC_IMPACT_FEED_URL;
+process.env.VITE_PUBLIC_IMPACT_FEED_URL = '';
 process.stdout.write('Built isolated local-only impact map fixture app.\n');

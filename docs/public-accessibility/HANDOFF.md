@@ -20,7 +20,7 @@ npm run build
 npm run test:e2e --prefix frontend/public-site
 ```
 
-`test:e2e` is self-contained: it builds the normal public production bundle with sample mode and inquiry endpoint unset, verifies that bundle omits the sample illustration and fictional result IDs, builds a local inquiry-mock variant, builds an explicitly enabled sample-review variant to ensure its fixtures remain available, then runs Playwright in installed Google Chrome. It starts and stops local services on ports 4185 (public production preview), 4186 (fictional inquiry fixture), and 3088 (this checkout's Express app for the staff sign-in destination). It uses one worker and keeps Playwright reports/caches under ignored `node_modules/.cache/`.
+`test:e2e` builds isolated public bundles with explicit settings that override local Vite env files. It verifies that the default bundle omits sample artwork and fictional result IDs, verifies the opt-in sample bundle, and runs Playwright in installed Google Chrome. It starts local services on ports 4185 (default preview), 4186 (fictional inquiry), 4187 (fictional impact feed), and 3088 (Express). Run the preceding production build before the suite because the Express navigation check uses that build and blocks off-origin resources. Browser builds, reports and new screenshots are written under ignored `node_modules/.cache/`. The screenshots linked below record the overnight run.
 
 Browser used: Google Chrome `158.0.8127.89`; Node `v24.16.0`; npm `11.13.0`.
 
