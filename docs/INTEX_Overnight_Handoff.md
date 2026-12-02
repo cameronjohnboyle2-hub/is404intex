@@ -1,0 +1,80 @@
+# INTEX overnight handoff
+
+Last updated: **Tuesday December 1, 2026, 7:18 p.m. Mountain Time (MST, UTC−07:00)**.
+Sprint ends **Wednesday December 2, 2026, 7:00 a.m. Mountain Time**.
+Manager: Sol Builder. Implementation: existing Luna chats. Context: [coordination issue #1](https://github.com/cameronjohnboyle2-hub/is404intex/issues/1).
+
+This is the single manager-maintained overnight handoff. Keep updates in this file on branch `docs/intex-overnight-handoff-2026-12-01`; do not create parallel manager handoffs. The document's draft PR is for review, not automatic merging or deployment. Hourly manager check-ins are supplied externally; this dispatch did not create another automation. Each check-in should finish and allow the chat to idle. Stop new overnight dispatch at 7 a.m. and leave a morning summary.
+
+## Baseline and ownership
+
+- Verified GitHub `main` at dispatch: `5377db805a47ac341f8d5ba6b606b840c3e8d483`.
+- PR #2 (frontend route integration) merged into main; PR #8 (complete public/staff frontend handoff) merged into main. PR #7 subsequently reconciled main into Website. Workers must use refreshed main, not stale local mockup or frontend branches.
+- Nolan owns the Wednesday database write and database/review/inquiry/content/public-feed implementation. Lex owns auth/session capabilities, production sync/private media, deployment and deployed-demo/AWS evidence. Cameron owns screen/workflow selection. Issue #1 records those boundaries. No newer implementing API agreement was present in its comments at dispatch.
+- Main currently contains auth handlers, including GET /auth/me and POST /auth/logout. The checked GET /auth/me returns identity without capabilities; frontend permission enforcement remains fail-closed. Some frontend README wording about auth still living only on Website is stale. Do not repeat that claim as current behavior.
+- Staff APIs configured through VITE_STAFF_* are adapter seams, not verified live endpoints. The shared Supabase srca_demo schema is a fictional-data test environment, not proof of graded AWS RDS/Aurora.
+- All implementation stays on isolated local feature branches/checkouts. Draft feature PRs are authorized; merges, deployments, access changes, shared database changes and coursework submissions remain with responsible owners.
+
+## Selected work and dispatch
+
+### A. Staff verification and truthful permissions/metric
+
+**Intent:** reduce Wednesday demo integration risk and verify the staff metric/queue and failure paths without taking over Nolan or Lex's backend.
+
+- Worker: **Luna Sketch builder**, chat `01a232f1-4377-7440-a7a6-863e0a8c1783`, host local.
+- Dispatch: accepted; chat resumed and is active, acknowledging a fresh checkout. Prior usage-limit/system error is cleared for this turn.
+- Assigned checkout: `C:/Users/camer/Documents/INTEX/overnight-work/staff-verification`.
+- Assigned branch: `feat/overnight-staff-verification`; actual branch/commit/PR pending worker confirmation.
+- Primary owned paths: `frontend/staff/test/**` or `tests/**`, isolated staff test tooling/package files if needed, small demonstrated fixes in `frontend/staff/src/**`, and `frontend/staff/OVERNIGHT_VERIFICATION.md`.
+- Entry points: `src/api.js` productionPort, `context.jsx` AppProvider/can, `admin.jsx` pending metric/review, `field.jsx`, `store.js`.
+- Build order: inspect current main → reproducible production adapter/browser fixtures → capability/read denial and session expiry checks → metric/queue consistency and approved/rejected decisions → only demonstrated frontend fixes → focused tests + production staff build + 1440px admin / 390px field visual review → draft PR into main.
+- Existing contracts: identity-only or user+capabilities session; capabilities must explicitly be true; same-origin configured collection endpoints return arrays or items arrays. Requests use same-origin cookie, reject redirects. These shapes are frontend contracts awaiting backend owner confirmation.
+- Expected evidence: tests for no inferred permissions, no unauthorized protected fetch, 401 clearing data, 403 no false success, unavailable metric distinct from zero, pending count linked to same records, successful decision refresh, rejected reason required, consent handling. Use local mock HTTP and fictional records, never claim server authorization or committed database proof.
+- Compatible follow-up: existing IndexedDB demo persistence across reload; stable client ID on retries; failed sync retention; concurrent retry behavior; guardian/media consent validation. Fix only proven frontend/device defects.
+- Stop boundary: no root server/auth/schema/shared API/deployment/sync-protocol changes. For backend mismatches document owner and exact next action, then continue independent tests.
+- Actual changed paths, verification, screenshots, commit and draft PR: **pending**. Manager has reviewed source/contracts read-only; no current implementation tests have been run by the manager.
+
+### B. Non-destructive demo-readiness evidence package
+
+**Intent:** give Nolan and Lex repeatable checks and an honest evidence checklist for the deployed vertical slice and explicit course requirements.
+
+- Worker: **Sol's Lackey Luna**, chat `01a2332a-edde-7802-84e8-d363dbb10c6a`, host local.
+- Dispatch: sent successfully; chat active/in-progress. Actual checkout/branch acknowledgment pending.
+- Assigned checkout: `C:/Users/camer/Documents/INTEX/overnight-work/demo-readiness`.
+- Assigned branch: `feat/overnight-demo-readiness`; actual branch/commit/PR pending worker confirmation.
+- Owned paths: `scripts/demo-readiness.mjs` (or namespaced subfolder), `test/demo-readiness*.test.mjs`, `docs/demo-readiness/**`. No frontend or root server/package changes.
+- Entry points: current `server.js` route contract; `frontend/README.md`; `frontend/public-site/INQUIRY_API.md`; staff README adapter contracts.
+- Build order: inspect actual routes → implement explicit-origin read-only CLI and safe report → fixture-server tests for failures/status/HTML fallbacks/redaction → test isolated local production build → owner acceptance/evidence checklist → draft PR into main.
+- Checks: public pages, sign-in, nested staff refresh, field manifest/service-worker availability, API/auth error rather than SPA fallback. HTTP200 shell is not proof of staff access, meaningful metric, DB write or sync. Runner must have configurable timeouts, sanitized PASS/FAIL/UNVERIFIED results and useful failure exit codes.
+- Runner defaults to no writes. No login attempts, real inquiry submissions, shared database mutation, credential/session dumps or unconfirmed deployed origin. Fictional local fixture tests only. Production flags false/unset.
+- Compatible follow-up: additive IS402 source/evidence gap map using only actual authoritative schema/workbook/SQL sources. Preserve submitted originals; do not infer unknown types or fabricate seed/normalization evidence.
+- Actual changed paths, verification, screenshots, commit and draft PR: **pending**.
+
+### Reserve
+
+**SR&C Independent Mockups — Luna Local** (`01a232f1-29ec-7431-b63f-7e99215e5d9c`) is idle/reserve. Not dispatched: two independent workstreams are active; avoid redundant work. Use only if a distinct task is ready or a chosen worker fails.
+
+## Verification and source record
+
+Read at dispatch: current main AGENTS.md and public/staff/mobile scope files, frontend integration README, staff README and productionPort/context/store, public inquiry API handoff, server.js, root README, issue #1 comments, latest feature PR summaries and main ref. No secrets/private data were requested or used.
+
+The official brief URL https://intex.schuetzler.net/projects/intex-f26 failed both browser retrieval and local DNS access at dispatch; exact rubric text has **not** been independently reverified tonight. The current shared guide states the following requirements. Workers must distinguish that source from a newly read official brief.
+
+Prior audit supplied to manager: both frontends build and 18 public tests pass; submitted SQL schema-only, ERD lacking fields/types, workbook lacking separate surrogate-key sheet. These are prior audit findings, not new checks or proof of unchanged files. Actual artifact sources are needed before repairs.
+
+## Open integration and course gaps — responsible owner and next action
+
+| Gap | Current evidence/limit | Owner and next action |
+| --- | --- | --- |
+| Database write/read-back on deployed demo | No implementing endpoint/commit-backed evidence found in issue #1; UI adapters alone are insufficient | Nolan confirms selected workflow, actual endpoint/payload/DB mapping, saved record ID and read-back evidence; Lex repeats on deployed HTTPS |
+| Real staff metric and permissions | Main session returns identity without capabilities; collection endpoints pending | Lex supplies least-privilege session capabilities and server auth; Nolan supplies authorized field collection/review response; worker A proves frontend behavior only |
+| Production field sync and private media | Current production adapter rejects attached blobs without secure upload contract; offline success remains demo-only | Lex/Nolan agree idempotency, server acknowledgment, conflicts and resumable private upload; do not mark local retries as production deduplication |
+| AWS/IS404 evidence | No console evidence reviewed tonight; Supabase is test only | Lex captures live custom HTTPS URL, full EB saved config, required VPC/subnet outputs, RDS/Aurora screenshot, merged-main feature PR and multi-AZ/health/security/cost/runbook evidence |
+| IS402 normalization / keys / ERD / seed | Prior audit gaps; root README explicitly executive ERD only | Nolan supplies authoritative SQL and revised tables workbook; review additive sidecar drafts for field/type/cardinality/optionality ERD, 3NF tabs, separate surrogate-key sheet and create+seed SQL; no overwrite or submission by workers |
+| Public content/privacy approval | Local fictional content and drafts do not establish approval | Client/content owner approves contacts, policy, media, story/results before launch |
+
+## Check-in protocol and morning summary
+
+At each hourly check-in: inspect current main/PRs and compact worker status; avoid duplicating an active owner; review actual diff and verification; resolve routine frontend/tooling blockers by directing Luna; update this same file with timestamp, branch/PR/SHA, changed paths, checks and pending owner actions. If blocked, switch to an already-scoped compatible follow-up without changing shared contracts. Keep implementation with Luna.
+
+At 7 a.m.: end overnight dispatch, record actual PR/verification status and remaining owner actions here, and give Cameron a concise morning summary. Do not imply an unverified deployment, database write, auth policy, sync, coursework upload or merge succeeded.
