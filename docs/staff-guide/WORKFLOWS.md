@@ -29,7 +29,7 @@ Use this document with [Quick start](START_HERE.md). Every workflow is condition
 4. When an authorized editor has completed consent checks, **Publish** asks the content service to update publication state. Verify its confirmation before treating the change as live.
 5. For an item that is already published, **Withdraw** asks the content service to remove it from the public site. Confirm both the staff status and the public result after the service has verified removal.
 
-**Local demo limitation:** the only seeded draft in this checkout has missing guardian consent, and Publish is disabled. The positive publish path could not be exercised from the available demo records. A click on Preview draft produced a blank page during manual browser validation; reload restored the editor. See [validation](VALIDATION.md). Do not treat either operation as accepted until the frontend owner has retested it.
+**Preview status and demo limitation:** the earlier manual run against `main` at `5377db805a47ac341f8d5ba6b606b840c3e8d483` showed a blank page after clicking Preview draft. The staff frontend owner's separate PR11 candidate at `b43404cc455252ff3e5c8e1b240df49a4fef1ee6` was manually retested in its own fictional demo: preview opened, closed, and reopened with the copy visible at 1440 px and 390 px. That candidate is still unmerged; this does not establish that `main` or production is fixed or accepted. The seeded fictional draft still lacks guardian consent and Publish remains disabled. Positive publication was not attempted.
 
 ## Field app: recording and local status
 
