@@ -1,12 +1,26 @@
 # INTEX overnight handoff
 
-**Updated Wednesday December 2, 2026, 5:57 a.m. Mountain Time (MST, UTC−07:00).**
-Sprint dispatch ends **7:00 a.m. Mountain**. Sol manages/reviews; Luna implements.
+**Updated Wednesday December 2, 2026, 7:01 a.m. Mountain Time (MST, UTC−07:00).**
+**Overnight dispatch ended at 7:00 a.m. Mountain. The hourly automation has been deleted.** Sol managed/reviewed; Luna implemented. Further integration decisions remain with the team.
 [Coordination issue #1](https://github.com/cameronjohnboyle2-hub/is404intex/issues/1) · [single handoff draft PR #9](https://github.com/cameronjohnboyle2-hub/is404intex/pull/9).
+
+## Morning summary — 7:01 a.m. Mountain
+
+Four reviewable draft PRs are ready:
+- **#10:** read-only readiness tool, owner/IS402 gap checklist and combined local candidate evidence.
+- **#11:** staff unavailable/session-expiry fixes, draft preview crash fix, system-font field build, permission/review/publication response tests and shell/offline evidence.
+- **#12:** public inquiry accessibility, default sample isolation, corrected readable desktop layout and keyboard/inquiry/impact-map browser acceptance.
+- **#13:** staff guide, truthful main-versus-unmerged-candidate validation, operational owner checklist and blank client acceptance record.
+
+Worker-run combined local evidence: both production builds passed; public18 unit, readiness7 CLI, public12 browser, staff field-shell and16 anonymous route checks passed. Later reviewed staff test/docs-only delta passed13 production fixture+2demo checks in the same candidate. No actual server capabilities, committed DB write/read-back, production sync, public publication, AWS evidence, deployed acceptance or real SR&C user acceptance was established.
+
+**Nolan next:** provide authoritative IS402 artifacts and actual API contracts; prove one committed fictional application write/read-back and data-backed staff metric/review/feed. **Lex next:** confirm deployed auth/capabilities/sync and HTTPS/AWS evidence; team reviewer decides integration of drafts. Supabase test fixtures do not replace AWS RDS evidence. Main is still5377db8 and worker heads in the table remain unchanged.
+
+No merges, deployments, access changes, shared database changes or course submissions by this sprint. No manager implementation. The automation was deleted after the final check; workers remain idle and source folders preserved.
 
 ## Current decision
 
-Ready independent frontend, verification and staff-guide work is complete in **unmerged draft PRs**. Both assigned Luna developers are idle; the third is reserve. No new contract, source artifact or independently ready task appeared at this check. Do not create speculative changes merely to occupy workers. Recheck owner updates at later scheduled checks; finish morning handoff and stop dispatch at 7 a.m.
+Ready independent frontend, verification and staff-guide work is complete in **unmerged draft PRs**. Both assigned Luna developers are idle; the third is reserve. No new contract, source artifact or independently ready task appeared at this check. Do not create speculative changes merely to occupy workers. No further overnight assignments or scheduled checks remain. Both workers are idle; integration decisions are handed to the team.
 
 No merges, deployments, access changes, shared database changes or course submissions were performed. Sol made no implementation edits and did not rerun developer tests. Manager verification was read-only review of actual diffs, branch/PR metadata, reports and selected saved screenshots.
 
@@ -101,6 +115,6 @@ No credentials, private beneficiary/media or real contact records were requested
 
 ## Checkpoint and morning handoff plan
 
-**5:57 a.m. check:** main5377db8, PR10–13 heads and issue#1 contracts remain unchanged. Both workers are idle with all assigned ready work complete; PR10 test-delta report remains reviewed. No new work dispatched and no passing tests repeated. Outstanding Nolan/Lex/client/source dependencies remain as listed above. Continue only dependency-aware scheduled checks until7a.m.; don't manufacture changes, rerun already-passing suites or request a merge/deploy.
+**Final 7:01 a.m. check:** main5377db8, PR10–13 heads and issue#1 contracts unchanged. Both workers idle with assigned ready work complete; test-delta report reviewed. No new work dispatched and no tests repeated. Outstanding owner dependencies remain as listed. Overnight automation deleted, morning handoff finalized.
 
-At or after7a.m., stop overnight dispatch, post concise morning summary with PR links/checked heads/local-versus-production limits and Nolan/Lex next actions, then delete the overnight automation. Do not imply team integration, deployment or coursework submission occurred.
+Overnight dispatch is closed. Further work requires normal team prioritization; this document remains the durable review record. Do not imply team integration, deployment or coursework submission occurred.
