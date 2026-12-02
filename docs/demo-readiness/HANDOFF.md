@@ -1,5 +1,7 @@
 # Demo readiness handoff
 
+**Current remaining work is in [What Lex and Nolan still need to do](../LEX_NOLAN_DEADLINE_HANDOFF.md).** The API, role, and Supabase notes below describe the readiness package as reviewed overnight. On current `main`, local inquiry, field review, staff roles, and the Supabase laptop test are in place. AWS deployment and the production database lock are still open.
+
 ## What this package establishes
 
 This feature adds a GET-only route smoke CLI and focused local tests. It exercises public route delivery, the sign-in page and redirect, nested staff app-shell refreshes, field service worker files, anonymous `/auth/me`, and the non-SPA error behavior for unknown `/api/*` and `/auth/*` routes. It does not inspect response bodies or send credentials. Its sanitized report explicitly distinguishes HTML shell delivery from authentication, authorization, capabilities, metrics, database integration, or field sync.
@@ -52,7 +54,9 @@ Reports label the checkout's `runnerCommit` separately from `testedTargetCommit`
 - Production auth/capabilities, meaningful staff pending count, API persistence/readback, field sync, approved-only public results, AWS configuration, HTTPS, multi-AZ/RDS, secret ownership, cost and merged-to-main PR: not proven by this package.
 - IS 402 source gap map is in `IS402_GAPS.md`; no authoritative detailed schema/workbook/seed SQL was found in repository inventory. Nolan must supply sources before any schema/deliverable comparison.
 
-## Owner next actions
+## Owner next actions (overnight record — superseded)
+
+These bullets are the overnight assignment. Thursday’s list is the [deadline handoff](../LEX_NOLAN_DEADLINE_HANDOFF.md).
 
 - **Nolan:** confirm exact API contracts and isolated DB; provide schema workbook, detailed ERD and create/seed SQL sources; perform the fictional record commit/read-back, staff queue, review/audit and approved-only public-feed acceptance in `OWNER_CHECKLIST.md`.
 - **Lex:** confirm deployed HTTPS origin; verify identity, explicit capabilities and server-side authorization; capture full Elastic Beanstalk saved configuration, prescribed VPC/subnet outputs, RDS/Aurora screenshot, health/HTTPS/multi-AZ/secret ownership/cost evidence, and merged main PR. Do not treat a Supabase `srca_demo` fixture as AWS RDS evidence.

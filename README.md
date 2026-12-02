@@ -1,5 +1,7 @@
 # SRCA INTEX Project
 
+Thursday’s remaining work for Lex and Nolan is in [What Lex and Nolan still need to do](docs/LEX_NOLAN_DEADLINE_HANDOFF.md).
+
 ## Shared test database
 
 The team uses the Supabase project `https://lverszixphezoppnqipl.supabase.co` for testing. The 22 application tables are in **`srca_demo`**, not `public`. Select `srca_demo` in the Supabase Table Editor, or qualify names in SQL:
