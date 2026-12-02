@@ -1,6 +1,6 @@
 # INTEX overnight handoff
 
-Last updated: **Wednesday December 2, 2026, 12:59 a.m. Mountain Time (MST, UTC−07:00)**.
+Last updated: **Wednesday December 2, 2026, 2:03 a.m. Mountain Time (MST, UTC−07:00)**.
 Sprint ends **Wednesday December 2, 2026, 7:00 a.m. Mountain Time**.
 Manager: Sol Builder. Implementation: existing Luna chats. Context: [coordination issue #1](https://github.com/cameronjohnboyle2-hub/is404intex/issues/1). Shared review: [draft PR #9](https://github.com/cameronjohnboyle2-hub/is404intex/pull/9).
 
@@ -24,7 +24,7 @@ This is the single manager-maintained overnight handoff. Keep updates in this fi
 - Worker: **Luna Sketch builder**, chat `01a232f1-4377-7440-a7a6-863e0a8c1783`, host local.
 - Dispatch: primary completed after resuming usage-limit failure; clean local branch and actual PR diff/handoff reviewed at 12:04 a.m. Runtime evidence follow-up below is active in same checkout/PR.
 - Assigned checkout: `C:/Users/camer/Documents/INTEX/overnight-work/staff-verification`.
-- Verified branch: `feat/overnight-staff-verification`, current reviewed head `a7f6996c03a39038b65d26769b41479a29ecf564`, [draft PR #11](https://github.com/cameronjohnboyle2-hub/is404intex/pull/11) into main.
+- Verified branch: `feat/overnight-staff-verification`, current reviewed head `b43404cc455252ff3e5c8e1b240df49a4fef1ee6`, [draft PR #11](https://github.com/cameronjohnboyle2-hub/is404intex/pull/11) into main.
 - Primary owned paths: `frontend/staff/test/**` or `tests/**`, isolated staff test tooling/package files if needed, small demonstrated fixes in `frontend/staff/src/**`, and `frontend/staff/OVERNIGHT_VERIFICATION.md`.
 - Entry points: `src/api.js` productionPort, `context.jsx` AppProvider/can, `admin.jsx` pending metric/review, `field.jsx`, `store.js`.
 - Build order: inspect current main → reproducible production adapter/browser fixtures → capability/read denial and session expiry checks → metric/queue consistency and approved/rejected decisions → only demonstrated frontend fixes → focused tests + production staff build + 1440px admin / 390px field visual review → draft PR into main.
@@ -61,7 +61,7 @@ This is the single manager-maintained overnight handoff. Keep updates in this fi
 **Intent:** client must-have #90 browser proof and narrowly evidenced frontend fixes, independent of staff/backend work.
 
 - Worker: Sol's Lackey Luna, same authorized chat as B. Accepted and active at 11:27 p.m. MST.
-- Verified checkout: `C:/Users/camer/Documents/INTEX/overnight-work/public-accessibility`; branch `feat/overnight-public-accessibility`, reviewed head `0c78514f6903e1b2ba5aa31ce573a5a8745c2451`, [draft PR #12](https://github.com/cameronjohnboyle2-hub/is404intex/pull/12) into main from baseline5377db8. PR #10 stays untouched.
+- Verified checkout: `C:/Users/camer/Documents/INTEX/overnight-work/public-accessibility`; branch `feat/overnight-public-accessibility`, reviewed head `b82ada2d0ac658e8b23319acbddf6d0adee360fa`, [draft PR #12](https://github.com/cameronjohnboyle2-hub/is404intex/pull/12) into main from baseline5377db8. PR #10 stays untouched.
 - Owned: public-site tests/e2e, necessary isolated test tooling/package/config, small proven public source fixes, `docs/public-accessibility/**`. Staff, root server/packages, auth/schema/deployment are excluded.
 - Entry points: `frontend/public-site/src/InquiryPage.jsx`, `inquiry.js`, `main.jsx`, `styles.css`, `inquiry.css` and `INQUIRY_API.md`; follow current AGENTS/public scope.
 - Build order: inspect source/contracts → real-browser acceptance at 1440/390px → prove skip-link/tab/focus/menu behavior and hidden-link handling → donor/university/business prefills and /staff/sign-in destination without login → labeled/associated required errors, explicit consent, failed mock submit retaining values, unset endpoint never POST/success → fix only evidenced frontend defects → current public tests and focused browser checks + production build → proof and draft PR into main.
@@ -74,12 +74,16 @@ This is the single manager-maintained overnight handoff. Keep updates in this fi
 
 Current main is unchanged at dispatch SHA; GitHub lists draft PRs #9 (manager docs) and #10 (readiness) and no new owner API agreement in issue #1. Reviewed current PR #10 follow-up/head and worker evidence. Staff worker had stopped on usage limit; resumed existing work successfully, now rerunning tests. Public worker accepted the independent accessibility task. Third chat remains reserve; no duplicate staff checkout/task was dispatched. No manager implementation edits, database operations, auth/access changes, merges or deployments. Remaining production and coursework evidence gaps below are unchanged.
 
-### D. Field-shell runtime / load-budget evidence — blocked; preview defect prioritized
+### D. Field-shell runtime / load-budget evidence — recovered and reviewed, font-dependency follow-up active
 
 - Worker: Luna Sketch builder; same staff-verification checkout/branch and PR #11. Follow-up built isolated dist-proof-production and dist-proof-demo, but native browser window/URL reliability failed; no offline/cache/360/390 proof saved, no new commit. Do not commit generated proof builds. The worker correctly stopped uncertain UI actions. Resumed reliable local test/browser work after manager direction; no unsafe-window workaround.
 - Owned extension: `frontend/staff/public/field/sw.js` / manifest only for demonstrated shell defects, staff e2e/test tooling, `docs/staff-field-runtime/**`. No backend or production sync implementation.
 - Order: inspect SW/registration → isolated production and explicit demo outputs → real-browser390/360 field registration and offline cached navigation → verify public/admin outside worker control and API/auth not cached → measure fresh-load bytes toward under1MB, honestly including unified admin assets → save missing1440 admin/390 field screenshots plus cache/offline/size proof → focused tests/build/handoff in same PR11.
 - Follow-up: local shell-update/cache-version behavior, only fixing reproduced bugs. Offline shell is not proof of authenticated offline data or production sync. No Android certification, credential/private cache or shared data work.
+
+- Recovery complete at b43404: manager reviewed the one-line ContentEditor fix reading existing isDemo, runtime handoff and saved field390 proof. Worker reports9 production fixture tests,2 demo/fake IndexedDB tests, field-shell browser check and default production build passed. New docs/staff-field-runtime/HANDOFF.md and evidence/admin-demo-1440x900.png, field-demo-390x844.png, field-demo-360x780.png, field-offline-shell-390x844.png and runtime-evidence.json.
+- Runtime report: scope /staff/field/, old v1 shell cache removal, offline navigation with truthful unavailable-session screen; /api and /auth probe not cached, public placeholder/admin outside controller. Same-origin measured311939 decoded resource bytes/313139 transfer bytes; full page+SW warm-up request log627146 decoded bytes. Unified admin+field bundle counted. GoogleFonts requests were blocked and excluded, so **whole first-load budget remains unclosed**; no actual Android/production sync/DB/auth evidence.
+- Preview crash regression fixed (ReferenceError isDemo); production/mock and demo open/close/reopen proof reported. Unmerged candidate only, not current main behavior.
 
 ### E. Staff operating guide — complete, draft PR #13 reviewed
 
@@ -104,6 +108,16 @@ Main unchanged at5377db8; no new owner API agreement on issue#1. PR11 and PR12 n
 ## Check-in record — Wednesday12:59 a.m. MST
 
 GitHub main remains5377db8. DraftPR13 docs guide is new; PR12 advanced to0c78514 with fixed readable columns and new width regression. Staff runtime remains unverified due browser tooling, now redirected to a concrete preview bug and reliable test route first. No new Nolan/Lex API agreement in issue#1. Antigravity PM posted parallel scopes at12:20 a.m.: five-page review package, Website-vs-main login audit (Website fe83fae noted ahead), client-content/media/user-test prep. Those workers own wednesday-work/ and wednesday-5-pages/; Sol avoids them and root login reconciliation. A concise issue#1 update records this non-overlap and the Preview draft defect. Main unchanged; Website branch observations are peer audit context, not manager deployment evidence.
+
+### G. Current ready work at2:03 a.m. MST
+
+- **Staff worker:** same PR11/checkout, accepted and active. Remove actual global GoogleFonts import in frontend/staff/src/styles.css and use local system-font stacks, preserving layout and public-site fonts. Add fresh field-load assertion that no off-origin font/network request is attempted (not merely blocked), then measure complete loopback page/SW transfer/body figures with clear limits. Verify360/390 field and1440admin, save updated proof, rerun9production+2demo+shell tests/build. Follow-up limited to reproducibility/proof-output cleanup; generated dist-* never staged. No protocol/backend changes.
+- **Guide worker:** same docsPR13/checkout, accepted and active. Preserve original main-based Preview draft failure history; independently retest exact unmerged PR11 b43404 candidate in own temporary staff-guide-validation source area, no edits to staff worker tree. Verify open/close/reopen and missing-guardian block, update ONLY guide docs to distinguish historical failure, candidate result and production pending. Follow-up: honest unsent-work/session-expiry guidance and trainer acceptance template, no invented persistence/recovery policy or positive consent fixtures.
+- No source work for impact map remains: map tests reproduced no bug. No real Nolan feed or detailed IS402 source has appeared; don't fabricate backend or coursework repairs just to keep workers busy.
+
+## Check-in record — Wednesday2:03 a.m. MST
+
+Main remains5377db8. PR11 b43404 and PR12 b82ada2 reviewed read-only, no manager implementation. PR11 draft-preview crash fixed in candidate and runtime evidence recovered; fonts excluded from measurements is a real remaining client mobile-data gap and is now assigned. PR12 map additions only local fixture tooling/tests/docs,18Node+12browser+build worker-reported; manager opened labeled mobile fixture map proof and read verification limits. PR13 remainsa55d572; guide candidate-retest/docs reconciliation assigned. Both workers active; no need for third. No new issue#1 owner contracts or peerPM scope changes. No merges/deployments/access/shared database changes; all candidate changes await team integration.
 
 ### Reserve
 
