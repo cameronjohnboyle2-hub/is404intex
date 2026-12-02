@@ -1,6 +1,6 @@
 # INTEX overnight handoff
 
-Last updated: **Wednesday December 2, 2026, 12:06 a.m. Mountain Time (MST, UTC−07:00)**.
+Last updated: **Wednesday December 2, 2026, 12:59 a.m. Mountain Time (MST, UTC−07:00)**.
 Sprint ends **Wednesday December 2, 2026, 7:00 a.m. Mountain Time**.
 Manager: Sol Builder. Implementation: existing Luna chats. Context: [coordination issue #1](https://github.com/cameronjohnboyle2-hub/is404intex/issues/1). Shared review: [draft PR #9](https://github.com/cameronjohnboyle2-hub/is404intex/pull/9).
 
@@ -61,37 +61,49 @@ This is the single manager-maintained overnight handoff. Keep updates in this fi
 **Intent:** client must-have #90 browser proof and narrowly evidenced frontend fixes, independent of staff/backend work.
 
 - Worker: Sol's Lackey Luna, same authorized chat as B. Accepted and active at 11:27 p.m. MST.
-- Verified checkout: `C:/Users/camer/Documents/INTEX/overnight-work/public-accessibility`; branch `feat/overnight-public-accessibility`, reviewed head `73aebc1ef63d5d04d626a6c50f8f977cf8b38bba`, [draft PR #12](https://github.com/cameronjohnboyle2-hub/is404intex/pull/12) into main from baseline5377db8. PR #10 stays untouched.
+- Verified checkout: `C:/Users/camer/Documents/INTEX/overnight-work/public-accessibility`; branch `feat/overnight-public-accessibility`, reviewed head `0c78514f6903e1b2ba5aa31ce573a5a8745c2451`, [draft PR #12](https://github.com/cameronjohnboyle2-hub/is404intex/pull/12) into main from baseline5377db8. PR #10 stays untouched.
 - Owned: public-site tests/e2e, necessary isolated test tooling/package/config, small proven public source fixes, `docs/public-accessibility/**`. Staff, root server/packages, auth/schema/deployment are excluded.
 - Entry points: `frontend/public-site/src/InquiryPage.jsx`, `inquiry.js`, `main.jsx`, `styles.css`, `inquiry.css` and `INQUIRY_API.md`; follow current AGENTS/public scope.
 - Build order: inspect source/contracts → real-browser acceptance at 1440/390px → prove skip-link/tab/focus/menu behavior and hidden-link handling → donor/university/business prefills and /staff/sign-in destination without login → labeled/associated required errors, explicit consent, failed mock submit retaining values, unset endpoint never POST/success → fix only evidenced frontend defects → current public tests and focused browser checks + production build → proof and draft PR into main.
 - Use local fictional mock HTTP only for POST success/failure cases; no shared or deployed writes. Do not redesign Field Desk or invent privacy/contact approval.
 - Compatible follow-up: inspect production sample-mode-off bundle for unintended fictional data/artwork shipping or misleading exposure; address only demonstrated issue while preserving explicitly enabled local samples.
 - Stop API/auth/schema/policy changes at Nolan/Lex/client owner; no merges/deploys/submissions. Worker reports18 existing tests,8 Playwright checks at1440x1000/390x844, production builds, error associations and production-only sample-artifact exclusion. Manager read actual source/config/runner/handoff and opened desktop homepage and unconfigured mobile inquiry proof. Mock POST is local fictional only. No comprehensive WCAG certification.
-- **Visual review correction pending:** saved full-page desktop shows pillar descriptions and yellow support labels squeezed into roughly40px columns despite available width; footer staff label also narrow. Overflow checks missed it. Manager directed Luna to prioritize a bounded CSS/DOM correction in SAME PR12, add readable-width regression, regenerate desktop/mobile proof and visually inspect all sections before proceeding to guide. No manager code edits.
+- **Visual review correction resolved at0c78514:** manager reviewed actual CSS/grid change and added wide text-width regression, then opened refreshed full-page desktop proof. Pillar/support text uses available width and footer label is readable. Mobile full-page proof also saved by worker. PR description test count may still be stale8 versus new ninth regression; worker directed to align recorded counts with actual checks. No manager code edits or test reruns.
 
 ## Check-in record — Tuesday 11:27 p.m. MST
 
 Current main is unchanged at dispatch SHA; GitHub lists draft PRs #9 (manager docs) and #10 (readiness) and no new owner API agreement in issue #1. Reviewed current PR #10 follow-up/head and worker evidence. Staff worker had stopped on usage limit; resumed existing work successfully, now rerunning tests. Public worker accepted the independent accessibility task. Third chat remains reserve; no duplicate staff checkout/task was dispatched. No manager implementation edits, database operations, auth/access changes, merges or deployments. Remaining production and coursework evidence gaps below are unchanged.
 
-### D. Field-shell runtime / load-budget evidence — active
+### D. Field-shell runtime / load-budget evidence — blocked; preview defect prioritized
 
-- Worker: Luna Sketch builder; same staff-verification checkout/branch and PR #11; accepted and active.
+- Worker: Luna Sketch builder; same staff-verification checkout/branch and PR #11. Follow-up built isolated dist-proof-production and dist-proof-demo, but native browser window/URL reliability failed; no offline/cache/360/390 proof saved, no new commit. Do not commit generated proof builds. The worker correctly stopped uncertain UI actions. Resumed reliable local test/browser work after manager direction; no unsafe-window workaround.
 - Owned extension: `frontend/staff/public/field/sw.js` / manifest only for demonstrated shell defects, staff e2e/test tooling, `docs/staff-field-runtime/**`. No backend or production sync implementation.
 - Order: inspect SW/registration → isolated production and explicit demo outputs → real-browser390/360 field registration and offline cached navigation → verify public/admin outside worker control and API/auth not cached → measure fresh-load bytes toward under1MB, honestly including unified admin assets → save missing1440 admin/390 field screenshots plus cache/offline/size proof → focused tests/build/handoff in same PR11.
 - Follow-up: local shell-update/cache-version behavior, only fixing reproduced bugs. Offline shell is not proof of authenticated offline data or production sync. No Android certification, credential/private cache or shared data work.
 
-### E. Staff operating guide — accepted, queued behind public layout correction
+### E. Staff operating guide — complete, draft PR #13 reviewed
 
 - Worker: Sol's Lackey Luna; assigned NEW checkout `C:/Users/camer/Documents/INTEX/overnight-work/staff-guide`, branch `docs/overnight-staff-guide` from main, owns ONLY `docs/staff-guide/**`. Existing PR10/12 preserved.
 - Read current staff source/README/scope and PR11 handoff. Write concise exact-label workflow guide for review/rejection/evidence-consent, draft/preview/publish/withdraw, inquiry follow-up and supported Admin export, sign-in/out owner requirements.
 - Separate production readiness prerequisites (identity-only session, missing capabilities/APIs) from explicit local fictional demo walkthrough. Validate steps in own isolated browser/store; no shared DB or real identities. Mark unsupported actions pending rather than invent buttons. Record no real client-user acceptance yet.
 - Follow-up: maintainer recovery/ownership/backup/restore/revocation and client acceptance checklist; MFA recovery pending because MFA is not implemented. No new operational policy, access changes, submissions or source edits.
-- Expected outputs: guide/quick-start, VALIDATION.md with actual observations and HANDOFF.md, draft docs-only PR into main linked#1/#9. Public layout correction takes priority.
+- Delivered five docs in draft PR #13 into main, head a55d5721a01c0f2186c1ddd4d4aac6668741ec1f: START_HERE.md, WORKFLOWS.md, VALIDATION.md, OPERATIONS_HANDOFF.md, HANDOFF.md. Manager read all five and confirmed local clean docs-only scope. Worker reports existing staff install/build/diff-check and manual fictional demo validation (Viewer denial, missing-consent block, approval count refresh, withdrawal, responded state and local fictional CSV). No real staff/user acceptance or production proof. Positive publish unverified because eligible consented draft unavailable; no consent fixture invented.
+- Guide validation found Preview draft blank page twice until reload. Assigned to staff frontend worker, not docs worker. Documentation accurately records failure instead of claiming preview accepted.
 
 ## Check-in record — Wednesday 12:06 a.m. MST
 
 Main unchanged at5377db8; no new owner API agreement on issue#1. PR11 and PR12 now exist as drafts; manager reviewed their actual diffs/handoffs read-only. PR11 test/build results remain worker-run; saved browser proof assigned next. PR12 tests passed but manager full-page screenshot review found a genuine desktop readability defect; returned to developer with specific reproduction and regression request. Staff worker accepted runtime/load evidence task; public worker accepted guide but is redirected to fix PR12 first. Both active, third reserved. No implementation by manager, merge/deploy/access or database changes.
+
+### F. Current corrective and map work — accepted at12:59 a.m.
+
+- **Staff worker primary:** reproduce PR13's blank Preview draft in `frontend/staff/src/admin.jsx` ContentEditor on same branch/PR11 with reliable existing local test stack; capture actual render error, fix only demonstrated frontend cause, regression open/close/public-copy/private-evidence exclusion and missing-guardian publish still blocked. Run focused staff tests/build, then return to D. No consent fabrication, backend/auth/schema or manager implementation.
+- **Public worker primary:** same public-accessibility checkout/PR12, impact-map browser acceptance (scope#9), explicitly outside parallel five-page review. Read `IMPACT_MAP_INTEGRATION.md`, `ImpactMap.jsx`, `impact-map-data.js`, CSS. Add default empty/no-fallback, local fictional origin-relative GET feed, approved project/business plus invalid/private/unapproved/duplicate/out-of-bounds exclusion, map/list/filter/keyboard selection consistency and empty/error/malformed states at1440/390. Save two map screenshots and `docs/public-accessibility/IMPACT_MAP_VERIFICATION.md`; fix only reproduced map frontend defects. Fixture feed proposal is not live Nolan endpoint proof.
+- **Public compatible follow-up:** small approved public-content-feed no-config/error/no-fallback browser check where not already covered; no copy/policy/backend changes.
+- Both workers acknowledged and active. Third remains reserve. All PRs draft; no merges/deployments.
+
+## Check-in record — Wednesday12:59 a.m. MST
+
+GitHub main remains5377db8. DraftPR13 docs guide is new; PR12 advanced to0c78514 with fixed readable columns and new width regression. Staff runtime remains unverified due browser tooling, now redirected to a concrete preview bug and reliable test route first. No new Nolan/Lex API agreement in issue#1. Antigravity PM posted parallel scopes at12:20 a.m.: five-page review package, Website-vs-main login audit (Website fe83fae noted ahead), client-content/media/user-test prep. Those workers own wednesday-work/ and wednesday-5-pages/; Sol avoids them and root login reconciliation. A concise issue#1 update records this non-overlap and the Preview draft defect. Main unchanged; Website branch observations are peer audit context, not manager deployment evidence.
 
 ### Reserve
 
