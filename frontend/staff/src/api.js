@@ -58,7 +58,7 @@ function endpointUrl(value, includeApiBase = true) {
   return path;
 }
 
-async function request(url, { method = "GET", body, signal } = {}) {
+export async function request(url, { method = "GET", body, signal } = {}) {
   if (!url) throw new ServiceUnavailableError();
   let response;
   try {
@@ -72,7 +72,9 @@ async function request(url, { method = "GET", body, signal } = {}) {
     });
   } catch (error) {
     if (error.name === "AbortError") throw error;
-    throw new ApiError("Could not reach the staff service. Check your connection and try again.");
+    throw new ApiError(method === 'GET'
+      ? 'Could not reach the staff service. Check your connection and try again.'
+      : 'The save could not be confirmed. Your entries are still here. Check the record before submitting again.');
   }
 
   let payload = null;
@@ -91,9 +93,18 @@ async function request(url, { method = "GET", body, signal } = {}) {
     }
     throw new ApiError("Your staff session has expired. Sign in again to continue.", 401, payload);
   }
-  if (response.status === 403) throw new ApiError("Your staff account does not have permission for this action.", 403, payload);
+  if (response.status === 403) {
+    const message = 'Your staff account does not have permission for this action.';
+    throw new ApiError(payload?.error ? message + ' ' + payload.error : message, 403, payload);
+  }
   if (!response.ok) throw new ApiError(payload?.error || payload?.message || `Staff service returned ${response.status}.`, response.status, payload);
   return payload;
+}
+
+// A successful write remains successful even if refreshing its list fails.
+export async function refreshAfterSave(refresh, notify, message) {
+  try { await refresh(); notify(message); }
+  catch { notify(message + ' The record list could not refresh. Reload it before making another change.'); }
 }
 
 const collection = (name) => endpointUrl(endpoints[name]);
@@ -112,7 +123,7 @@ const patchRecord = (name, id, changes) => request(recordUrl(name, id), { method
 export const productionPort = Object.freeze({
   async readSession(options) {
     const session = await request(endpointUrl(endpoints.session, false), options);
-    const user = session?.user || (session?.email ? { name: session.name || session.email, email: session.email, role: session.role } : null);
+    const user = session?.user || (session?.email ? { id: session.staffId, name: session.name || session.email, email: session.email, role: session.role } : null);
     if (!user) throw new ApiError("The session response is missing its authenticated user.");
     return { user, capabilities: session.capabilities || {} };
   },
@@ -126,7 +137,8 @@ export const productionPort = Object.freeze({
     const loadCollection = async (name, canRead) => {
       if (!canRead || !endpoints[name]) return { value: null, available: false, error: null };
       try {
-        return { value: readItems(await request(collection(name), options)), available: true, error: null };
+        const response = await request(collection(name), options);
+        return { value: readItems(response), summary: response?.summary || null, available: true, error: null };
       } catch (error) {
         if (error.status === 401) throw error;
         return { value: null, available: false, error: error.message };
@@ -141,6 +153,7 @@ export const productionPort = Object.freeze({
     return {
       fieldEntries: fieldEntries.value ?? [], inquiries: inquiries.value ?? [], content: content.value ?? [],
       publicResults: publicResults.value ?? [],
+      inquirySummary: inquiries.summary || null,
       available: {
         fieldEntries: fieldEntries.available,
         fieldSync: (DEMO_MODE || canRead("field.sync")) && Boolean(endpoints.fieldSync),

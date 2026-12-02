@@ -77,6 +77,9 @@ export function validateInquiry(values) {
   if (!values.supportInterests.length) errors.supportInterests = 'Choose at least one way you would like to support.';
   if (!values.message.trim()) errors.message = 'Add a short message.';
   if (!values.consentToContact) errors.consentToContact = 'Please confirm that SR&C may contact you about this inquiry.';
+  for (const [field, maximum] of Object.entries({ name: 200, email: 254, phone: 100, organization: 200, location: 200, message: 10000 })) {
+    if (typeof values[field] === 'string' && values[field].length > maximum) errors[field] = `Use at most ${maximum} characters.`;
+  }
   return errors;
 }
 
@@ -94,11 +97,18 @@ export async function submitInquiry(payload, fetchRequest = fetch, configuredEnd
       body: JSON.stringify(payload),
     });
   } catch {
-    throw new Error('We could not send your inquiry. Your entries are still here. Please try again.');
+    throw new Error('We could not confirm your inquiry. Your entries are still here. Retry this unchanged form to use the same submission reference.');
   }
 
   if (!response.ok) {
-    throw new Error('We could not send your inquiry. Your entries are still here. Please try again.');
+    let details;
+    try { details = await response.json(); } catch {}
+    const message = response.status === 429 ? 'Too many inquiries were submitted. Please wait before trying again.'
+      : [400,409].includes(response.status) && details?.error ? details.error
+      : 'We could not confirm your inquiry. Your entries are still here. Please try again later.';
+    const error = new Error(message);
+    if (response.status === 400 && details?.fields) error.fields = details.fields;
+    throw error;
   }
   if (response.status === 204) return response;
 

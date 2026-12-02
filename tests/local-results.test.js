@@ -20,12 +20,14 @@ test('local field review feeds staff results and public counts without private d
   };
   let server;
   try {
-    const staff = (await db.query("SELECT staff_id FROM srca_demo.staff WHERE staff_access_active=true AND lower(trim(staff_role))='admin' LIMIT 1")).rows[0];
+    const staff = (await db.query("SELECT staff_id,staff_role FROM srca_demo.staff WHERE staff_access_active=true AND lower(trim(staff_role))='admin' LIMIT 1")).rows[0];
     assert.ok(staff, 'an existing active local admin is required');
+    const submitter = (await db.query("SELECT staff_id,staff_role FROM srca_demo.staff WHERE staff_access_active=true AND lower(trim(staff_role)) IN ('editor','staff') LIMIT 1")).rows[0];
+    assert.ok(submitter, 'an independent Editor submitter is required');
     const app = express();
     app.use('/api', require('../local-field')(express, pool, (req,res,next) => {
       if (req.headers['x-test-auth'] !== 'yes') return res.status(401).json({error:'Unauthorized'});
-      req.localStaff = staff; next();
+      req.localStaff = req.method === 'POST' ? submitter : staff; next();
     }, (req, origin) => origin === `http://${req.headers.host}`));
     server = await new Promise(resolve => { const s = app.listen(0,'127.0.0.1',()=>resolve(s)); });
     const base = `http://127.0.0.1:${server.address().port}`;

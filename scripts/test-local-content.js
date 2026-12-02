@@ -27,7 +27,7 @@ async function main() {
     assert.ok(staff.rowCount, 'An existing active fictional staff fixture is required');
     const auth = (req, res, next) => {
       if (req.headers['x-local-test-auth'] !== 'yes') return res.sendStatus(401);
-      req.localStaff = { staff_id: staff.rows[0].staff_id }; next();
+      req.localStaff = { staff_id: staff.rows[0].staff_id, staff_role: 'Admin' }; next();
     };
     const app = express();
     const origin = (req, value) => value === `http://${req.headers.host}`;
