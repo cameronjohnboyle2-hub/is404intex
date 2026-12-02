@@ -1,6 +1,6 @@
 # INTEX overnight handoff
 
-Last updated: **Tuesday December 1, 2026, 7:37 p.m. Mountain Time (MST, UTC−07:00)**.
+Last updated: **Tuesday December 1, 2026, 11:27 p.m. Mountain Time (MST, UTC−07:00)**.
 Sprint ends **Wednesday December 2, 2026, 7:00 a.m. Mountain Time**.
 Manager: Sol Builder. Implementation: existing Luna chats. Context: [coordination issue #1](https://github.com/cameronjohnboyle2-hub/is404intex/issues/1). Shared review: [draft PR #9](https://github.com/cameronjohnboyle2-hub/is404intex/pull/9).
 
@@ -22,7 +22,7 @@ This is the single manager-maintained overnight handoff. Keep updates in this fi
 **Intent:** reduce Wednesday demo integration risk and verify the staff metric/queue and failure paths without taking over Nolan or Lex's backend.
 
 - Worker: **Luna Sketch builder**, chat `01a232f1-4377-7440-a7a6-863e0a8c1783`, host local.
-- Dispatch: accepted; chat resumed and is active, confirming the assigned fresh checkout and branch at the baseline SHA. Prior usage-limit/system error is cleared for this turn.
+- Dispatch: resumed at 11:26 p.m. MST after a usage-limit failure stopped the earlier turn. The retry time has passed; current turn is active rerunning the bounded suite. Existing uncommitted work is preserved in the same checkout, not duplicated or overwritten.
 - Assigned checkout: `C:/Users/camer/Documents/INTEX/overnight-work/staff-verification`.
 - Verified local branch: `feat/overnight-staff-verification` at the baseline SHA. No feature commit/PR yet.
 - Primary owned paths: `frontend/staff/test/**` or `tests/**`, isolated staff test tooling/package files if needed, small demonstrated fixes in `frontend/staff/src/**`, and `frontend/staff/OVERNIGHT_VERIFICATION.md`.
@@ -32,27 +32,44 @@ This is the single manager-maintained overnight handoff. Keep updates in this fi
 - Expected evidence: tests for no inferred permissions, no unauthorized protected fetch, 401 clearing data, 403 no false success, unavailable metric distinct from zero, pending count linked to same records, successful decision refresh, rejected reason required, consent handling. Use local mock HTTP and fictional records, never claim server authorization or committed database proof.
 - Compatible follow-up: existing IndexedDB demo persistence across reload; stable client ID on retries; failed sync retention; concurrent retry behavior; guardian/media consent validation. Fix only proven frontend/device defects.
 - Stop boundary: no root server/auth/schema/shared API/deployment/sync-protocol changes. For backend mismatches document owner and exact next action, then continue independent tests.
-- Worker progress at 7:37 p.m. MST: reports local fictional-HTTP production UI checks 7/7, fake IndexedDB offline retry check 1/1, and default demo=false production build passing. Reports browser review at 1440x900 admin and 390x844 field with no field horizontal overflow. Two frontend fixes reported: truthful unavailable sidebar counts and clearing staff data on 401. Inquiry/content coverage and documentation/commit/draft PR still in progress. These are provisional worker-reported outcomes; no final diff or proof files reviewed and no tests rerun by manager. No real backend/identity/capability/DB metric/production sync proof.
+- Earlier worker progress at 7:37 p.m. MST: reports local fictional-HTTP production UI checks 7/7, fake IndexedDB offline retry check 1/1, and default demo=false production build passing. Reports browser review at 1440x900 admin and 390x844 field with no field horizontal overflow. Two frontend fixes reported: truthful unavailable sidebar counts and clearing staff data on 401. Inquiry/content coverage and documentation/commit/draft PR still in progress. These are provisional worker-reported outcomes; no final diff or proof files reviewed and no tests rerun by manager. No real backend/identity/capability/DB metric/production sync proof.
 
 ### B. Non-destructive demo-readiness evidence package
 
 **Intent:** give Nolan and Lex repeatable checks and an honest evidence checklist for the deployed vertical slice and explicit course requirements.
 
 - Worker: **Sol's Lackey Luna**, chat `01a2332a-edde-7802-84e8-d363dbb10c6a`, host local.
-- Dispatch: accepted; chat active/in-progress, confirming its checkout at the baseline SHA and created feature branch. Manager verified local branch.
+- Dispatch: completed in draft PR #10. Manager reviewed the final follow-up diff at 11:27 p.m. MST. Worker has moved to independently scoped public accessibility work below; original package/checkout preserved.
 - Assigned checkout: `C:/Users/camer/Documents/INTEX/overnight-work/demo-readiness`.
-- Verified local branch: `feat/overnight-demo-readiness` at the baseline SHA. No feature commit/PR yet.
+- Verified branch: `feat/overnight-demo-readiness`, head `d0546613a5d34fba588e6194ebce2e19288a5c02`, draft PR #10 into main.
 - Owned paths: `scripts/demo-readiness.mjs` (or namespaced subfolder), `test/demo-readiness*.test.mjs`, `docs/demo-readiness/**`. No frontend or root server/package changes.
 - Entry points: current `server.js` route contract; `frontend/README.md`; `frontend/public-site/INQUIRY_API.md`; staff README adapter contracts.
 - Build order: inspect actual routes → implement explicit-origin read-only CLI and safe report → fixture-server tests for failures/status/HTML fallbacks/redaction → test isolated local production build → owner acceptance/evidence checklist → draft PR into main.
 - Checks: public pages, sign-in, nested staff refresh, field manifest/service-worker availability, API/auth error rather than SPA fallback. HTTP200 shell is not proof of staff access, meaningful metric, DB write or sync. Runner must have configurable timeouts, sanitized PASS/FAIL/UNVERIFIED results and useful failure exit codes.
 - Runner defaults to no writes. No login attempts, real inquiry submissions, shared database mutation, credential/session dumps or unconfirmed deployed origin. Fictional local fixture tests only. Production flags false/unset.
 - Compatible follow-up: additive IS402 source/evidence gap map using only actual authoritative schema/workbook/SQL sources. Preserve submitted originals; do not infer unknown types or fabricate seed/normalization evidence.
-- Reviewed handoff: [draft PR #10](https://github.com/cameronjohnboyle2-hub/is404intex/pull/10), head `ed2d65f9e49b6d3d038e8b8c5e94016da19e8fcd`, based on dispatch main. Only six owned files changed: `scripts/demo-readiness.mjs`, `test/demo-readiness.test.mjs`, `docs/demo-readiness/HANDOFF.md`, `OWNER_CHECKLIST.md`, `IS402_GAPS.md`, and `reports/local-smoke.md`.
-- Worker-reported checks, supported by committed local smoke report: both frontend production builds passed with sample/demo false; public tests 18/18; CLI fixture tests 5/5; local Express origin localhost:3086 passed 16/16 anonymous GET route checks. Browser showed production staff service-unavailable state without fixture fallback. These checks were not rerun by manager.
+- Reviewed handoff: [draft PR #10](https://github.com/cameronjohnboyle2-hub/is404intex/pull/10), current head `d0546613a5d34fba588e6194ebce2e19288a5c02`, based on dispatch main. Only six owned files changed: `scripts/demo-readiness.mjs`, `test/demo-readiness.test.mjs`, `docs/demo-readiness/HANDOFF.md`, `OWNER_CHECKLIST.md`, `IS402_GAPS.md`, and `reports/local-smoke.md`.
+- Worker-reported checks, supported by committed local smoke report: both frontend production builds passed with sample/demo false; public tests 18/18; CLI fixture tests initially 5/5, now worker-reported 7/7 after the review fixes; local Express origin localhost:3086 passed 16/16 anonymous GET route checks. Browser showed production staff service-unavailable state without fixture fallback. These checks were not rerun by manager.
 - Manager reviewed the actual script, tests, checklist, report, source-gap map and handoff read-only; verified clean local branch/head and remote draft PR metadata. No code edits by manager.
-- Review follow-up sent: report must distinguish runner checkout commit from verified target/deployed application commit (current automatic local HEAD attribution is ambiguous for arbitrary origins); add focused CLI exit/argument and provenance checks, and clarify inaccessible brief URL. Worker to update same PR and its own handoff, then idle.
+- Review follow-up resolved: actual reviewed diff now separates runnerCommit from testedTargetCommit (unknown by default; operator-supplied SHA explicitly not independently verified), adds remote-provenance and CLI bad-argument/unreachable/failed-response exit-code checks, and distinguishes requested brief URL from extra /submission attempt. Manager read the updated script/tests/handoff; did not rerun tests. PR remains draft; no merge/deployment.
 - No deployed origin or committed DB/read-back, capabilities/meaningful metric, production sync or AWS evidence is established. IS402 gap map requests authoritative sources without fabricating schema or altering submitted artifacts.
+
+### C. Public keyboard/accessibility and inquiry failure acceptance
+
+**Intent:** client must-have #90 browser proof and narrowly evidenced frontend fixes, independent of staff/backend work.
+
+- Worker: Sol's Lackey Luna, same authorized chat as B. Accepted and active at 11:27 p.m. MST.
+- Assigned NEW isolated checkout: `C:/Users/camer/Documents/INTEX/overnight-work/public-accessibility`; branch `feat/overnight-public-accessibility` from refreshed main (currently unchanged at `5377db805a47ac341f8d5ba6b606b840c3e8d483`). Actual branch/commit/PR confirmation pending. PR #10 stays untouched.
+- Owned: public-site tests/e2e, necessary isolated test tooling/package/config, small proven public source fixes, `docs/public-accessibility/**`. Staff, root server/packages, auth/schema/deployment are excluded.
+- Entry points: `frontend/public-site/src/InquiryPage.jsx`, `inquiry.js`, `main.jsx`, `styles.css`, `inquiry.css` and `INQUIRY_API.md`; follow current AGENTS/public scope.
+- Build order: inspect source/contracts → real-browser acceptance at 1440/390px → prove skip-link/tab/focus/menu behavior and hidden-link handling → donor/university/business prefills and /staff/sign-in destination without login → labeled/associated required errors, explicit consent, failed mock submit retaining values, unset endpoint never POST/success → fix only evidenced frontend defects → current public tests and focused browser checks + production build → proof and draft PR into main.
+- Use local fictional mock HTTP only for POST success/failure cases; no shared or deployed writes. Do not redesign Field Desk or invent privacy/contact approval.
+- Compatible follow-up: inspect production sample-mode-off bundle for unintended fictional data/artwork shipping or misleading exposure; address only demonstrated issue while preserving explicitly enabled local samples.
+- Stop API/auth/schema/policy changes at Nolan/Lex/client owner; no merges/deploys/submissions. Actual outcomes are pending, no comprehensive WCAG certification claimed.
+
+## Check-in record — Tuesday 11:27 p.m. MST
+
+Current main is unchanged at dispatch SHA; GitHub lists draft PRs #9 (manager docs) and #10 (readiness) and no new owner API agreement in issue #1. Reviewed current PR #10 follow-up/head and worker evidence. Staff worker had stopped on usage limit; resumed existing work successfully, now rerunning tests. Public worker accepted the independent accessibility task. Third chat remains reserve; no duplicate staff checkout/task was dispatched. No manager implementation edits, database operations, auth/access changes, merges or deployments. Remaining production and coursework evidence gaps below are unchanged.
 
 ### Reserve
 
