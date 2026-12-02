@@ -1,5 +1,7 @@
 # Staff guide handoff
 
+**Current remaining work is in [What Lex and Nolan still need to do](../LEX_NOLAN_DEADLINE_HANDOFF.md).** On current `main`, password login returns a role and capabilities, and the server checks those capabilities. The findings below record the overnight guide review, when `/auth/me` was still identity-only.
+
 ## Change summary
 
 - Checkout: `C:\Users\camer\Documents\INTEX\overnight-work\staff-guide`
@@ -24,7 +26,9 @@
 - Current `Save draft` is an explicit action and there is no draft autosave. A content item is shown as saved only after the service call returns confirmation. On HTTP 401, the staff context clears the protected snapshot and session and shows the session-expired state; edits held only in the editor are not preserved by an autosave. The guide now tells staff to avoid assuming an unconfirmed edit was saved and to ask the service owner for the approved recovery step.
 - The [separate staff verification handoff](../../frontend/staff/OVERNIGHT_VERIFICATION.md) records frontend builds and fixture checks. Backend writes, production permissions, deployment, production sync, and real-user acceptance require separate evidence.
 
-## Production dependencies and next actions
+## Production dependencies and next actions (overnight record — superseded)
+
+These bullets describe `main` before PRs #14–#16. Thursday’s list is the [deadline handoff](../LEX_NOLAN_DEADLINE_HANDOFF.md).
 
 - **Lex:** confirm supported deployed sign-in and logout; provide explicit server-issued capabilities; confirm which actions require MFA and the approved recovery method; own secure private media and production field sync details.
 - **Nolan:** confirm/deploy the field read and review write contracts and audit fields; inquiry read/update/export plus owner assignment and notifications; content read/edit/publish/withdraw; and the approved-only public results feed. Confirm successful write/read-back and service confirmations before staff rely on them.
