@@ -11,7 +11,7 @@ const path = require("node:path");
 const express = require("express");
 const { OAuth2Client } = require("google-auth-library");
 
-const pagePath = path.join(__dirname, "index.html");
+const loginPagePath = path.join(__dirname, "login.html");
 const publicDistDir = path.join(__dirname, "frontend", "public-site", "dist");
 const publicIndexPath = path.join(publicDistDir, "index.html");
 const staffDistDir = path.join(__dirname, "frontend", "staff", "dist");
@@ -310,15 +310,14 @@ async function handleRequest(request, response) {
     return;
   }
 
-  if (request.method !== "GET" ||
-      (pathname !== "/" && pathname !== "/index.html" && pathname !== "/staff/sign-in")) {
+  if (request.method !== "GET" || (pathname !== "/" && pathname !== "/staff/sign-in")) {
     response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
     response.end("Not found");
     return;
   }
 
   try {
-    const page = await readFile(pagePath, "utf8");
+    const page = await readFile(loginPagePath, "utf8");
     response.writeHead(200, {
       "content-type": "text/html; charset=utf-8",
       "cache-control": "no-store",
@@ -326,7 +325,7 @@ async function handleRequest(request, response) {
     });
     response.end(page.replace("__FACEBOOK_APP_ID__", facebookAppId));
   } catch (error) {
-    console.error("Could not read index.html:", error);
+    console.error("Could not read login.html:", error);
     response.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
     response.end("Could not load the staff sign-in page.");
   }

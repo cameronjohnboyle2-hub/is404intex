@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f7f6f0" />
+    <title>Staff sign in | Solomon Rise &amp; Care</title>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #20211e;
+        --muted: #555a54;
+        --line: #b9b9ad;
+        --paper: #f7f6f0;
+        --panel: #eeede4;
+        --green: #235e4a;
+        --yellow: #f4e846;
+        --mono: "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+        --serif: "Playfair Display", Georgia, "Times New Roman", serif;
+        --sans: "DM Sans", Arial, sans-serif;
+      }
+
+      * { box-sizing: border-box; }
+      body { min-width: 320px; min-height: 100vh; margin: 0; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); font-family: var(--sans); }
+      a { color: inherit; text-decoration: none; }
+      a:hover { text-decoration: underline; text-underline-offset: 4px; }
+      a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }
+      button, input { font: inherit; }
+      .page-shell { width: min(100%, 1600px); margin: 0 auto; padding: 0 clamp(20px, 4vw, 58px); }
+      .topline { min-height: 34px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--ink); font: 10px var(--mono); letter-spacing: .055em; text-transform: uppercase; }
+      .site-header { min-height: 82px; display: flex; align-items: center; justify-content: space-between; gap: 24px; border-bottom: 3px solid var(--ink); }
+      .wordmark img { display: block; width: clamp(156px, 19vw, 220px); height: auto; }
+      .return-link { font-size: 12px; font-weight: 600; }
+      .portal-layout { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, .92fr); align-items: center; gap: clamp(36px, 8vw, 118px); padding-top: clamp(48px, 8vw, 105px); padding-bottom: clamp(48px, 8vw, 105px); }
+      .welcome { max-width: 620px; }
+      .eyebrow, .welcome-footer { font: 10px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+      .eyebrow { margin: 0 0 20px; }
+      h1 { max-width: 620px; margin: 0 0 22px; font: 400 clamp(46px, 6.5vw, 82px)/.99 var(--serif); letter-spacing: -.045em; }
+      .welcome-copy > p:not(.eyebrow) { max-width: 510px; margin: 0; color: #444843; font-size: 16px; line-height: 1.7; }
+      .welcome-footer { margin-top: 48px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); line-height: 1.6; }
+      .login-side { display: grid; place-items: center; }
+      .login-card, .account-card { width: min(100%, 540px); padding: clamp(25px, 4vw, 42px); border: 1px solid var(--ink); background: var(--panel); }
+      .account-card[hidden] { display: none; }
+      .account-card h2, .login-card h2 { margin: 0; font: 400 clamp(29px, 3vw, 37px)/1.08 var(--serif); letter-spacing: -.025em; }
+      .account-card p { color: var(--muted); line-height: 1.6; }
+      .intro { margin: 10px 0 26px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+      .field { margin: 0 0 18px; }
+      .field label { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 600; }
+      .field input { width: 100%; height: 48px; padding: 0 13px; border: 1px solid var(--ink); border-radius: 0; outline: none; background: var(--paper); color: var(--ink); font-size: 15px; }
+      .field input:focus { box-shadow: 0 0 0 2px rgb(35 94 74 / 18%); }
+      .submit { width: 100%; min-height: 50px; border: 1px solid var(--ink); border-radius: 0; background: var(--yellow); color: var(--ink); cursor: pointer; font-size: 14px; font-weight: 700; }
+      .submit:hover { background: #e9dc36; }
+      .submit:disabled, .provider-button:disabled, .logout:disabled { cursor: wait; opacity: .65; }
+      #google-button { display: flex; justify-content: center; min-height: 40px; }
+      .auth-divider { display: flex; align-items: center; gap: 12px; margin: 18px 0 14px; color: var(--muted); font: 10px var(--mono); letter-spacing: .1em; }
+      .auth-divider::before, .auth-divider::after { height: 1px; flex: 1; background: var(--line); content: ""; }
+      .provider-button { display: inline-flex; width: 100%; min-height: 46px; align-items: center; justify-content: center; gap: 9px; padding: 0 12px; border: 1px solid var(--ink); border-radius: 0; background: transparent; color: var(--ink); cursor: pointer; font-size: 14px; font-weight: 600; }
+      .provider-button:hover, .logout:hover { background: var(--paper); }
+      .provider-icon { width: 18px; height: 18px; flex: 0 0 auto; }
+      .notice { display: none; margin: 15px 0 0; padding: 11px 12px; border: 1px solid var(--ink); background: var(--yellow); color: var(--ink); font-size: 13px; line-height: 1.5; }
+      .notice.visible { display: block; }
+      .security-note { display: flex; gap: 9px; margin: 22px 0 0; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; line-height: 1.55; }
+      .security-icon { flex: 0 0 auto; color: var(--green); }
+      .account-email { margin: 22px 0; padding: 16px; border: 1px solid var(--line); background: var(--paper); }
+      .account-email span { display: block; margin-bottom: 5px; color: var(--muted); font-size: 12px; }
+      .account-email strong { overflow-wrap: anywhere; }
+      .logout { min-height: 46px; padding: 0 20px; border: 1px solid var(--ink); border-radius: 0; background: transparent; color: var(--ink); cursor: pointer; font-weight: 600; }
+      .site-footer { display: flex; align-items: center; gap: 18px; padding-top: 14px; padding-bottom: 24px; border-top: 1px solid var(--ink); font-size: 11px; }
+      .site-footer span { color: var(--muted); }
+      .site-footer a { margin-left: auto; font-weight: 600; }
+
+      @media (max-width: 850px) {
+        .portal-layout { grid-template-columns: minmax(0, .9fr) minmax(340px, 1fr); gap: 30px; }
+        .site-header { min-height: 72px; }
+      }
+      @media (max-width: 700px) {
+        .page-shell { padding-right: 18px; padding-left: 18px; }
+        .topline { min-height: 32px; font-size: 8px; }
+        .site-header { min-height: 66px; }
+        .wordmark img { width: 156px; }
+        .portal-layout { grid-template-columns: 1fr; gap: 28px; padding-top: 38px; padding-bottom: 38px; }
+        .welcome { max-width: 560px; }
+        .eyebrow { margin-bottom: 13px; }
+        h1 { max-width: 560px; margin-bottom: 13px; font-size: clamp(42px, 11vw, 58px); }
+        .welcome-copy > p:not(.eyebrow) { font-size: 14px; }
+        .welcome-footer { margin-top: 20px; }
+        .login-side { display: block; }
+        .login-card, .account-card { width: 100%; padding: 24px 20px; }
+        .site-footer { flex-wrap: wrap; gap: 8px 12px; font-size: 10px; }
+        .site-footer a { margin-left: auto; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page-shell">
+      <div class="topline"><span>Solomon Islands / community rooted</span><span>Staff portal</span></div>
+      <header class="site-header">
+        <a class="wordmark" href="/" aria-label="Solomon Rise &amp; Care home">
+          <img src="/brand/srnc-wordmark-color.svg" alt="Solomon Rise &amp; Care Association" />
+        </a>
+        <a class="return-link" href="/">Return to public site</a>
+      </header>
+    </div>
+
+    <main class="portal-layout page-shell">
+      <aside class="welcome" aria-label="Solomon Rise and Care staff portal">
+        <div class="welcome-copy">
+          <p class="eyebrow">Together for lasting change</p>
+          <h1>Care that helps communities rise.</h1>
+          <p>Sign in to review field updates, follow up on inquiries, and keep our community work moving.</p>
+        </div>
+        <div class="welcome-footer">Solomon Islands · Education · Basic needs · Job creation</div>
+      </aside>
+
+      <div class="login-side">
+        <section class="login-card" aria-labelledby="login-title">
+          <p class="eyebrow">Authorized team members</p>
+          <h2 id="login-title">Welcome back</h2>
+          <p class="intro">Sign in with your staff account to continue.</p>
+
+          <form id="password-form" method="post" action="/auth/password" autocomplete="on">
+            <div class="field">
+              <label for="email">Work email</label>
+              <input id="email" name="email" type="email" autocomplete="username" required />
+            </div>
+            <div class="field">
+              <label for="password">Password</label>
+              <input id="password" name="password" type="password" autocomplete="current-password" required />
+            </div>
+            <button class="submit" type="submit">Sign in</button>
+          </form>
+          <div class="auth-divider" aria-hidden="true">OR</div>
+          <div id="google-button"></div>
+          <button class="provider-button" id="facebook-button" type="button">
+            <svg class="provider-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#1877F2" d="M24 12a12 12 0 1 0-13.875 11.85v-8.38H7.078V12h3.047V9.356c0-3.007 1.79-4.668 4.533-4.668 1.312 0 2.686.234 2.686.234v2.953h-1.513c-1.49 0-1.956.925-1.956 1.874V12h3.328l-.532 3.47h-2.796v8.38A12.002 12.002 0 0 0 24 12z" />
+              <path fill="#fff" d="M16.671 15.47 17.203 12h-3.328V9.75c0-.95.466-1.875 1.956-1.875h1.513V4.922s-1.374-.234-2.686-.234c-2.743 0-4.533 1.66-4.533 4.668V12H7.078v3.47h3.047v8.38a12.1 12.1 0 0 0 3.75 0v-8.38h2.796z" />
+            </svg>
+            Continue with Facebook
+          </button>
+          <p class="notice" id="notice" role="status" aria-live="polite"></p>
+
+          <p class="security-note">
+            <span class="security-icon" aria-hidden="true">●</span>
+            <span>Staff access is for authorized team members. If you have lost access to your account or verification device, contact your administrator.</span>
+          </p>
+        </section>
+        <section class="account-card" id="account-page" aria-labelledby="account-title" hidden>
+          <p class="eyebrow">Staff portal</p>
+          <h2 id="account-title">Your account</h2>
+          <p>You’re signed in to the staff portal.</p>
+          <div class="account-email"><span>Signed in as</span><strong id="account-email"></strong></div>
+          <button class="logout" id="logout-button" type="button">Log out</button>
+          <p class="notice" id="account-notice" role="status" aria-live="polite"></p>
+        </section>
+      </div>
+    </main>
+    <footer class="site-footer page-shell">
+      <span>Solomon Rise &amp; Care Association · Staff access</span>
+      <a href="/">Return to public site</a>
+    </footer>
+
+    <script>
+      const loginCard = document.querySelector(".login-card");
+      const accountPage = document.getElementById("account-page");
+      const accountEmail = document.getElementById("account-email");
+
+      function showAccount(user) {
+        accountEmail.textContent = user.email;
+        loginCard.hidden = true;
+        accountPage.hidden = false;
+      }
+
+      function showLogin() {
+        accountPage.hidden = true;
+        loginCard.hidden = false;
+      }
+
+      async function loadAccount() {
+        try {
+          const response = await fetch("/auth/me", { credentials: "same-origin" });
+          if (response.ok) showAccount(await response.json());
+        } catch {
+          // The sign-in page remains available while the local server starts.
+        }
+      }
+
+      document.getElementById("logout-button").addEventListener("click", async () => {
+        const button = document.getElementById("logout-button");
+        button.disabled = true;
+        try {
+          const response = await fetch("/auth/logout", {
+            method: "POST",
+            credentials: "same-origin",
+          });
+          if (!response.ok) throw new Error("Log out failed. Please try again.");
+          showLogin();
+        } catch (error) {
+          const notice = document.getElementById("account-notice");
+          notice.textContent = error.message;
+          notice.classList.add("visible");
+        } finally {
+          button.disabled = false;
+        }
+      });
+      loadAccount();
+
+      function showNotice(message) {
+        const notice = document.getElementById("notice");
+        notice.textContent = message;
+        notice.classList.add("visible");
+      }
+
+      document.getElementById("password-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const button = form.querySelector("button[type=submit]");
+        button.disabled = true;
+        try {
+          const response = await fetch("/auth/password", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              email: form.elements.email.value,
+              password: form.elements.password.value,
+            }),
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || "Sign-in failed.");
+          form.reset();
+          showAccount(result);
+        } catch (error) {
+          showNotice(error.message);
+        } finally {
+          button.disabled = false;
+        }
+      });
+
+      const facebookAppId = "__FACEBOOK_APP_ID__";
+      let facebookReady = false;
+
+      document.getElementById("facebook-button").addEventListener("click", () => {
+        if (!facebookReady) {
+          showNotice("Facebook sign-in is unavailable. Check the app configuration and try again.");
+          return;
+        }
+        // Facebook's SDK rejects async callback functions; wrap the async work in a
+        // regular callback so the SDK can finish its login popup flow in Safari.
+        FB.login((loginResult) => {
+          handleFacebookLogin(loginResult);
+        }, { scope: "public_profile,email" });
+      });
+
+      async function handleFacebookLogin({ authResponse }) {
+        if (!authResponse) {
+          showNotice("Facebook sign-in was canceled.");
+          return;
+        }
+        try {
+          const response = await fetch("/auth/facebook", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ accessToken: authResponse.accessToken }),
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || "Facebook sign-in failed.");
+          showAccount(result);
+        } catch (error) {
+          showNotice(error.message);
+        }
+      }
+
+      window.fbAsyncInit = function () {
+        if (!/^\d+$/.test(facebookAppId)) return;
+        FB.init({ appId: facebookAppId, cookie: true, xfbml: false, version: "v25.0" });
+        facebookReady = true;
+      };
+      const facebookSdk = document.createElement("script");
+      facebookSdk.src = "https://connect.facebook.net/en_US/sdk.js";
+      facebookSdk.async = true;
+      facebookSdk.defer = true;
+      document.head.appendChild(facebookSdk);
+
+      function initializeGoogleSignIn() {
+        if (!window.google?.accounts?.id) return;
+        google.accounts.id.initialize({
+          client_id: "805144990192-tehe548gdo5ctv1vvdrpc4odk4rv1vnc.apps.googleusercontent.com",
+          callback: async ({ credential }) => {
+            try {
+              const response = await fetch("/auth/google", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ credential }),
+              });
+              const result = await response.json();
+              if (!response.ok) throw new Error(result.error || "Google sign-in failed.");
+              showAccount(result);
+            } catch (error) {
+              showNotice(error.message);
+            }
+          },
+        });
+        google.accounts.id.renderButton(document.getElementById("google-button"), {
+          theme: "outline", size: "large", text: "signin_with", shape: "rectangular", width: 160,
+        });
+      }
+      window.addEventListener("load", initializeGoogleSignIn);
+    </script>
+  </body>
+</html>
