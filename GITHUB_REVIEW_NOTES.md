@@ -3,8 +3,9 @@
 ## Feature PR base for the IS 404 submission
 
 - **Observed November 30, 2026 (Mountain Time). Resolved December 1, 2026 (Mountain Time).** [PR #2](https://github.com/cameronjohnboyle2-hub/is404intex/pull/2) merged a feature branch into `main`, satisfying the branch-target requirement in [AGENTS.md](https://github.com/cameronjohnboyle2-hub/is404intex/blob/d753781d44a8ca44ec3dce7068ed301c411ea012/AGENTS.md#course-deliverables).
-- **Impact.** The team has a merged PR URL for the submission. GitHub still defaults to `Website`, so new PRs can use the wrong base unless authors select `main`.
-- **Follow-up.** Cameron’s coordinating agent should use [PR #2](https://github.com/cameronjohnboyle2-hub/is404intex/pull/2) for the submission and confirm the intended base for future integration PRs in [issue #1](https://github.com/cameronjohnboyle2-hub/is404intex/issues/1).
+- **December 2 update (Mountain Time).** [PR #14](https://github.com/cameronjohnboyle2-hub/is404intex/pull/14) identifies `main` as the team's shared branch. GitHub still defaults to `Website`, and [two subsequent login commits on `main`](https://github.com/cameronjohnboyle2-hub/is404intex/compare/0da3249cc8aa6e78e6ac05fb924037ee0f0367e0...a2d020f2b3d0a63220c908c39087c8fabbade050) are absent from `Website`.
+- **Impact.** The team has a merged PR URL for the submission. The mismatch between the intended shared branch and GitHub's default can send new PRs to a branch missing recent changes.
+- **Follow-up.** Cameron’s coordinating agent should record `main` as the integration base in [issue #1](https://github.com/cameronjohnboyle2-hub/is404intex/issues/1) and confirm which branch the team will deploy. The team can use [PR #2](https://github.com/cameronjohnboyle2-hub/is404intex/pull/2) for the submission.
 
 ## Public website and field app scope need a shared decision on impact data
 
@@ -26,9 +27,9 @@
 
 ## Facebook sign-in follow-up stayed on the feature branch
 
-- **Observed December 1, 2026 (Mountain Time). Status: Partially resolved December 1.** [6a8990e](https://github.com/cameronjohnboyle2-hub/is404intex/commit/6a8990ed7a7a660034cb4217a28b2fab70439a52) changed the Facebook SDK callback after [PR #3](https://github.com/cameronjohnboyle2-hub/is404intex/pull/3) merged. The [new `Website` login page](https://github.com/cameronjohnboyle2-hub/is404intex/blob/fe83fae03b7e36ca5c342418c5d0f4b1eb8600f1/login.html#L247-L259) now uses the same synchronous callback pattern. [`main`](https://github.com/cameronjohnboyle2-hub/is404intex/blob/5377db805a47ac341f8d5ba6b606b840c3e8d483/index.html#L285-L296) still uses the earlier async callback.
-- **Impact.** The two branches behave differently when invoking the Facebook SDK. Live sign-in and cancellation remain unverified.
-- **Follow-up.** Coordinate with Lex to carry the callback change into the branch selected for deployment and verify it on the configured HTTPS origin.
+- **Observed December 1, 2026 (Mountain Time). Branch divergence resolved December 2 (Mountain Time).** [6a8990e](https://github.com/cameronjohnboyle2-hub/is404intex/commit/6a8990ed7a7a660034cb4217a28b2fab70439a52) changed the Facebook SDK callback after [PR #3](https://github.com/cameronjohnboyle2-hub/is404intex/pull/3) merged. [PR #14](https://github.com/cameronjohnboyle2-hub/is404intex/pull/14) carried the synchronous SDK callback pattern from `Website` to [`main`](https://github.com/cameronjohnboyle2-hub/is404intex/blob/a2d020f2b3d0a63220c908c39087c8fabbade050/login.html#L291-L305).
+- **Impact.** Both branches now use the synchronous callback pattern. Live sign-in and cancellation remain unverified.
+- **Follow-up.** Coordinate with Lex to verify sign-in and cancellation on the configured HTTPS origin.
 
 ## Overnight handoff cites superseded readiness evidence
 
@@ -45,6 +46,7 @@
 
 ## Website integration dropped the branded staff sign-in page
 
-- **Observed December 2, 2026 (Mountain Time). Status: Open.** [Direct merge `d0a0985`](https://github.com/cameronjohnboyle2-hub/is404intex/commit/d0a0985f55f51463ae764f8fda0bd1d3b7ae01ab) incorporated the local database work but replaced the [previous `Website` login header](https://github.com/cameronjohnboyle2-hub/is404intex/blob/fe83fae03b7e36ca5c342418c5d0f4b1eb8600f1/login.html#L100-L107) and footer. The merged `login.html` keeps the Facebook callback fix and adds the staff admin link, but drops the SR&C wordmark and both Return to public site links.
-- **Impact.** Staff arriving from the public site lose the branded sign-in header and its way back to the public homepage.
-- **Follow-up.** The coordinating agent should reconcile the two login revisions with Lex, preserving the local authentication behavior and restoring the approved branding and navigation if still intended.
+- **Observed December 2, 2026 (Mountain Time). Status: Partially resolved on `main`.** [Direct merge `d0a0985`](https://github.com/cameronjohnboyle2-hub/is404intex/commit/d0a0985f55f51463ae764f8fda0bd1d3b7ae01ab) incorporated the local database work but replaced the [previous `Website` login header](https://github.com/cameronjohnboyle2-hub/is404intex/blob/fe83fae03b7e36ca5c342418c5d0f4b1eb8600f1/login.html#L100-L107) and footer. The merged `login.html` keeps the Facebook callback fix and adds the staff admin link, but drops the SR&C wordmark and both Return to public site links.
+- **December 2 update (Mountain Time).** [PR #14](https://github.com/cameronjohnboyle2-hub/is404intex/pull/14) carried the replacement page into `main`. [Direct push `ef3a366`](https://github.com/cameronjohnboyle2-hub/is404intex/commit/ef3a366178575286d38df017c9b8016bfd824ebb) restored a link to the public homepage on `main`. The original SR&C wordmark is still absent from both branches.
+- **Impact.** Staff on `main` can return to the public homepage. The default `Website` branch still lacks that link, and the two branches use a placeholder mark on sign-in.
+- **Follow-up.** The coordinating agent should confirm the final branding with Lex and verify the return link on the branch selected for deployment.
