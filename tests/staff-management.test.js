@@ -103,7 +103,7 @@ test('Admin staff lifecycle and Editor inquiry ownership are enforced end to end
     const assign = (id, staffId, cookie) => request(`/api/staff/inquiries/${id}/assign`, { method: 'POST', cookie, body: { staffId } });
     assert.equal((await assign(own, editor.id, admin)).status, 204);
     assert.equal((await assign(unrelated, other.id, admin)).status, 204);
-    assert.equal((await request('/api/staff/assignable-staff', { cookie: editorCookie })).status, 200);
+    assert.equal((await request('/api/staff/assignable-staff', { cookie: editorCookie })).status, 403);
     assert.equal((await request(`/api/staff/inquiries/${own}/notifications`, { cookie: editorCookie })).status, 200);
     assert.equal((await request(`/api/staff/inquiries/${unrelated}/notifications`, { cookie: editorCookie })).status, 403);
     assert.equal((await assign(unrelated, editor.id, editorCookie)).status, 403);
@@ -112,9 +112,58 @@ test('Admin staff lifecycle and Editor inquiry ownership are enforced end to end
     const csv = await request('/api/staff/inquiries-export', { cookie: editorCookie });
     assert.equal(csv.status, 200); assert(csv.text.includes(prefix + '-owned')); assert(!csv.text.includes(prefix + '-unrelated'));
     assert.equal((await request('/api/staff/inquiries-export', { cookie: viewerCookie })).status, 403);
-    assert.equal((await assign(own, other.id, editorCookie)).status, 204);
+    assert.equal((await assign(own, other.id, editorCookie)).status, 403);
+    const visible = await request('/api/staff/inquiries', { cookie: editorCookie });
+    assert(visible.json.items.some(item => item.id === own));
+    assert(!visible.json.items.some(item => item.id === unrelated));
+    const viewerSummary = await request('/api/staff/inquiries', { cookie: viewerCookie });
+    assert.equal(viewerSummary.json.items.length, 0); assert(viewerSummary.json.summary.total >= 2);
+    assert(!viewerSummary.text.includes(prefix + '-owned'));
+    const removal = () => request(`/api/staff/inquiries/${own}/removal-request`, { method: 'POST', cookie: editorCookie, body: { reason: 'Fictional reassignment request' } });
+    const simultaneous = await Promise.all([removal(), removal()]);
+    assert.deepEqual(simultaneous.map(result => result.status).sort(), [201,409]);
+    assert.equal((await request(`/api/staff/inquiries/${unrelated}/removal-request`, { method: 'POST', cookie: editorCookie, body: {} })).status, 403);
+    assert.equal((await pool.query('SELECT inquiry_owner_staff_id FROM srca_demo.inquiry WHERE inquiry_id=$1', [own])).rows[0].inquiry_owner_staff_id, editor.id);
+    const pending = await request(`/api/staff/inquiries/${own}/removal-requests`, { cookie: admin });
+    assert.equal(pending.json.items.length, 1);
+    const decline = `/api/staff/inquiries/${own}/removal-requests/${pending.json.items[0].id}/decline`;
+    assert.equal((await request(decline, { method: 'POST', cookie: editorCookie })).status, 403);
+    assert.equal((await request(decline, { method: 'POST', cookie: admin })).status, 204);
+    assert.equal((await removal()).status, 201);
+    assert.equal((await assign(own, null, admin)).status, 204);
+    assert.equal((await pool.query('SELECT inquiry_owner_staff_id FROM srca_demo.inquiry WHERE inquiry_id=$1', [own])).rows[0].inquiry_owner_staff_id, null);
+    assert.equal((await request(`/api/staff/inquiries/${own}/removal-requests`, { cookie: admin })).json.items.length, 0);
+    assert.equal((await request('/api/staff/inquiries', { cookie: editorCookie })).json.items.some(item => item.id === own), false);
     assert.equal((await request(`/api/staff/inquiries/${own}/notifications`, { cookie: editorCookie })).status, 403);
     assert.equal((await assign(own, editor.id, editorCookie)).status, 403);
+    // Field privacy: Editors see their own work; Viewers receive approved summaries only.
+    const fieldBody = suffix => ({ clientId: prefix + suffix, type: 'school_fee', title: 'Fictional policy test',
+      community: 'Fictional community', site: 'Fictional school', visitDate: '2026-12-02',
+      participantReference: 'PRIVATE-QA-REFERENCE', notes: 'PRIVATE-QA-NOTES', amount: 20,
+      involvesChild: false, consent: { participant: true, guardian: false, publicShare: false },
+      peopleInMedia: [], privateEvidence: [] });
+    const createdField = await request('/api/staff/field-entries', { method: 'POST', cookie: editorCookie, body: fieldBody('-field-editor') });
+    assert.equal(createdField.status, 201); const fieldId = createdField.json.item.id;
+    const review = (id, cookie) => request('/api/staff/field-entries/' + id, { method: 'PATCH', cookie, body: { status: 'approved' } });
+    assert.equal((await review(fieldId, editorCookie)).status, 403);
+    assert.equal((await request('/api/staff/field-entries', { cookie: viewerCookie })).json.items.some(item => item.id === fieldId), false);
+    assert.equal((await review(fieldId, admin)).status, 204);
+    const summary = (await request('/api/staff/field-entries', { cookie: viewerCookie })).json.items.find(item => item.id === fieldId);
+    assert(summary.summaryOnly); assert(!JSON.stringify(summary).includes('PRIVATE-QA'));
+    for (const key of ['notes','participantReference','privateEvidence','amount','consent']) assert.equal(Object.hasOwn(summary,key), false);
+    const privateOwn = (await request('/api/staff/field-entries', { cookie: editorCookie })).json.items.find(item => item.id === fieldId);
+    assert.equal(privateOwn.notes, 'PRIVATE-QA-NOTES');
+    const adminField = await request('/api/staff/field-entries', { method: 'POST', cookie: admin, body: fieldBody('-field-admin') });
+    assert.equal(adminField.status, 201); const ownAdminField = adminField.json.item.id;
+    assert.equal((await review(ownAdminField, admin)).status, 403, 'Admins cannot approve their own field work');
+    assert.equal((await request('/api/staff/field-entries', { cookie: editorCookie })).json.items.some(item => item.id === ownAdminField), false);
+    const reviewer = await create('reviewer', 'Admin'); const reviewerCookie = await login(reviewer.email);
+    assert.equal((await review(ownAdminField, reviewerCookie)).status, 204);
+    assert.equal((await request('/api/staff/media/story/review', { method: 'POST', cookie: editorCookie, body: { confirmed: true } })).status, 403);
+    const viewerMedia = await request('/api/staff/media', { cookie: viewerCookie });
+    assert.equal(viewerMedia.status, 200);
+    assert(viewerMedia.json.items.every(item => item.status === 'published' && !Object.hasOwn(item,'fingerprint')));
+
     // Staff with existing references are deactivated, not removed with their history.
     assert.equal((await request('/api/staff/users/' + editor.id, { method: 'DELETE', cookie: admin })).status, 409);
     assert.equal((await request('/api/staff/users/' + editor.id, { method: 'PATCH', cookie: admin, body: { ...editor, password: '', active: false } })).status, 200);
@@ -132,7 +181,11 @@ test('Admin staff lifecycle and Editor inquiry ownership are enforced end to end
       await client.query('DELETE FROM srca_demo.audit_log WHERE actor_staff_id=ANY($1::text[]) OR (entity_type=\'inquiry\' AND entity_id=ANY($2::text[]))', [staffIds, inquiries]);
       await client.query('DELETE FROM srca_demo.local_notification_outbox WHERE inquiry_id=ANY($1::text[])', [inquiries]);
       await client.query('DELETE FROM srca_demo.inquiry_support_interest WHERE inquiry_id=ANY($1::text[])', [inquiries]);
+      await client.query('DELETE FROM srca_demo.inquiry_removal_request WHERE inquiry_id=ANY($1::text[])', [inquiries]);
       await client.query('DELETE FROM srca_demo.inquiry WHERE inquiry_id=ANY($1::text[])', [inquiries]);
+      const fields = (await client.query('SELECT field_entry_id FROM srca_demo.local_field_test_detail WHERE client_id LIKE $1', [prefix + '%'])).rows.map(row => row.field_entry_id);
+      await client.query('DELETE FROM srca_demo.local_field_test_detail WHERE field_entry_id=ANY($1::bigint[])', [fields]);
+      await client.query('DELETE FROM srca_demo.field_entry WHERE field_entry_id=ANY($1::bigint[])', [fields]);
       await client.query('DELETE FROM srca_demo.staff WHERE staff_id=ANY($1::text[])', [staffIds]);
       await client.query('COMMIT');
     } catch (error) { await client.query('ROLLBACK'); throw error; }

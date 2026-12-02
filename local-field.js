@@ -1,5 +1,6 @@
 // Fictional local-only online entries. These flags do not establish real consent or offline sync.
 const { randomUUID, createHash } = require('node:crypto');
+const { normalizeRole } = require('./local-permissions');
 
 function boundedText(value, max) {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= max;
@@ -31,6 +32,7 @@ function validEntry(entry) {
 function staffEntry(row) {
   return {
     id: String(row.field_entry_id), clientId: row.client_id, type: row.entry_type, title: row.title,
+    submittedBy: row.entered_by_staff_id,
     project: row.project_name || 'Fictional Community Learning Project', community: row.community, site: row.site,
     visitDate: row.activity_on, participantReference: row.participant_reference || 'Not recorded',
     amount: row.amount, notes: row.notes || '', status: row.field_review_status,
@@ -55,7 +57,7 @@ module.exports = (express, pool, requireStaff, sameOrigin, permissions = {}) => 
   const canReview = permissions.review || requireStaff;
   const canReadResults = permissions.results || requireStaff;
 
-  router.get('/staff/field-entries', canRead, async (_req, res) => {
+  router.get('/staff/field-entries', canRead, async (req, res) => {
     try {
       const { rows } = await pool.query(`
         SELECT e.*, d.*, p.project_name, s.staff_first_name, s.staff_last_name
@@ -63,8 +65,19 @@ module.exports = (express, pool, requireStaff, sameOrigin, permissions = {}) => 
         JOIN srca_demo.local_field_test_detail d USING (field_entry_id)
         JOIN srca_demo.project p ON p.project_id = e.project_id
         LEFT JOIN srca_demo.staff s ON s.staff_id = e.field_reviewed_by_staff_id
-        ORDER BY e.field_received_at DESC`);
-      res.set('Cache-Control', 'no-store').json({ items: rows.map(staffEntry) });
+        WHERE ($1='Admin' OR ($1='Editor' AND e.entered_by_staff_id=$2) OR e.field_review_status='approved')
+        ORDER BY e.field_received_at DESC`, [normalizeRole(req.localStaff.staff_role), req.localStaff.staff_id]);
+      const items = rows.map(row => {
+        const item = staffEntry(row);
+        if (normalizeRole(req.localStaff.staff_role) === 'Admin' ||
+            (normalizeRole(req.localStaff.staff_role) === 'Editor' && row.entered_by_staff_id === req.localStaff.staff_id)) return item;
+        // Approved staff summaries never include references, notes, evidence or consent details.
+        return { id: item.id, type: item.type, title: 'Approved field activity', project: item.project,
+          community: item.community, site: item.site, visitDate: item.visitDate, status: item.status,
+          approvedAt: item.approvedAt, approvedPublicly: item.approvedPublicly, syncStatus: item.syncStatus,
+          summaryOnly: true };
+      });
+      res.set('Cache-Control', 'no-store').json({ items });
     } catch (error) {
       console.error('Local field read:', error.message);
       res.status(503).json({ error: 'Field entries unavailable.' });
@@ -133,7 +146,7 @@ module.exports = (express, pool, requireStaff, sameOrigin, permissions = {}) => 
       client = await pool.connect();
       await client.query('BEGIN');
       const record = await client.query(`
-        SELECT e.field_review_status, d.*
+        SELECT e.field_review_status, e.entered_by_staff_id, d.*
         FROM srca_demo.field_entry e JOIN srca_demo.local_field_test_detail d USING (field_entry_id)
         WHERE e.field_entry_id = $1 FOR UPDATE OF e`, [req.params.id]);
       if (!record.rowCount) {
@@ -141,6 +154,10 @@ module.exports = (express, pool, requireStaff, sameOrigin, permissions = {}) => 
         return res.status(404).json({ error: 'Entry not found.' });
       }
       const entry = record.rows[0];
+      if (normalizeRole(req.localStaff.staff_role) !== 'Admin' || entry.entered_by_staff_id === req.localStaff.staff_id) {
+        await client.query('ROLLBACK');
+        return res.status(403).json({ error: 'A different Admin must review this submission.' });
+      }
       const incompleteConsent = !entry.participant_consent || (entry.involves_child && !entry.guardian_consent);
       if (entry.field_review_status !== 'pending' || (decision.status === 'approved' && incompleteConsent)) {
         await client.query('ROLLBACK');

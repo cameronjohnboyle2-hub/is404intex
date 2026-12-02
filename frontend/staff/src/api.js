@@ -126,7 +126,8 @@ export const productionPort = Object.freeze({
     const loadCollection = async (name, canRead) => {
       if (!canRead || !endpoints[name]) return { value: null, available: false, error: null };
       try {
-        return { value: readItems(await request(collection(name), options)), available: true, error: null };
+        const response = await request(collection(name), options);
+        return { value: readItems(response), summary: response?.summary || null, available: true, error: null };
       } catch (error) {
         if (error.status === 401) throw error;
         return { value: null, available: false, error: error.message };
@@ -141,6 +142,7 @@ export const productionPort = Object.freeze({
     return {
       fieldEntries: fieldEntries.value ?? [], inquiries: inquiries.value ?? [], content: content.value ?? [],
       publicResults: publicResults.value ?? [],
+      inquirySummary: inquiries.summary || null,
       available: {
         fieldEntries: fieldEntries.available,
         fieldSync: (DEMO_MODE || canRead("field.sync")) && Boolean(endpoints.fieldSync),

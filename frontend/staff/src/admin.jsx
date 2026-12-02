@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { appPort } from "./api.js";
 import { Link, useApp } from "./context.jsx";
 import { StaffManagement } from "./StaffManagement.jsx";
+import { InquiryOwnership } from "./InquiryOwnership.jsx";
 
 const adminNav = [
   ["/staff/admin", "Overview", "OV"],
@@ -46,7 +47,7 @@ export function AdminApp() {
         }
         if (label === "Inquiries") {
           count = isDemo || snapshot.available?.inquiries
-            ? snapshot.inquiries.filter((item) => item.status === "awaiting_response").length
+            ? (snapshot.inquirySummary?.awaitingResponse ?? snapshot.inquiries.filter((item) => item.status === "awaiting_response").length)
             : "—";
         }
         return <Link key={to} to={to} className={"side-link " + (active ? "active" : "")}><span className="side-icon">{icon}</span><span>{label}</span>{count !== null && <span className={"side-count " + (label === "Inquiries" ? "side-count-warm" : "")}>{count}</span>}</Link>;
@@ -85,7 +86,7 @@ function Dashboard() {
   const contentReady = isDemo || snapshot.available?.content;
   return <section className="page-content">
     <PageHeader eyebrow="STAFF WORKSPACE" title="Daily overview" description="A clear view of field work, verified results, and follow-up." action={<span className="date-chip">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</span>} />
-    <div className="metric-grid"><Metric label="Awaiting review" value={fieldReady ? pending : "—"} tone="gold" detail="Field entries to review" to="/staff/admin/field" /><Metric label="Verified records" value={fieldReady ? approved : "—"} tone="green" detail="Approved by staff" to="/staff/admin/field" /><Metric label="Public results" value={resultsReady ? publicCount : "—"} tone="blue" detail="Approved and consented" to="/staff/admin/results" /><Metric label="Need a reply" value={inquiryReady ? awaiting.length : "—"} tone="coral" detail="Inquiry follow-up" to="/staff/admin/inquiries" /></div>
+    <div className="metric-grid"><Metric label="Awaiting review" value={fieldReady ? pending : "—"} tone="gold" detail="Field entries to review" to="/staff/admin/field" /><Metric label="Verified records" value={fieldReady ? approved : "—"} tone="green" detail="Approved by staff" to="/staff/admin/field" /><Metric label="Public results" value={resultsReady ? publicCount : "—"} tone="blue" detail="Approved and consented" to="/staff/admin/results" /><Metric label="Need a reply" value={inquiryReady ? (snapshot.inquirySummary?.awaitingResponse ?? awaiting.length) : "—"} tone="coral" detail="Inquiry follow-up" to="/staff/admin/inquiries" /></div>
     {!fieldReady && <FeedUnavailable name="Field submissions" detail={snapshot.errors?.fieldEntries} />}{!inquiryReady && <FeedUnavailable name="Inquiries" detail={snapshot.errors?.inquiries} />}
     <div className="overview-grid">
       <section className="panel activity-panel"><div className="panel-heading"><div><h2>Program activity</h2><p>{isDemo ? "Field records reviewed in the last six months" : "Activity from the connected staff record feed"}</p></div>{isDemo && <span className="tag tag-soft">Demo data</span>}</div>{isDemo ? <><div className="chart" role="img" aria-label={"Six month fictional activity chart. Values: " + bars.join(", ")}><div className="chart-scale"><span>15</span><span>10</span><span>5</span><span>0</span></div><div className="chart-columns">{bars.map((height, index) => <div className="chart-column" key={index}><div className="bar-pair"><span className="bar bar-fees" style={{ height: Math.min(100, height * 5) + "%" }} /><span className="bar bar-water" style={{ height: Math.min(100, (15 - height + 3) * 5) + "%" }} /></div><small>{new Date(new Date().getFullYear(), new Date().getMonth() - 5 + index, 1).toLocaleString("en", { month: "short" })}</small></div>)}</div></div><div className="legend"><span><i className="legend-fees" />School fees</span><span><i className="legend-water" />Water &amp; wash</span></div></> : <p className="muted">{fieldReady ? "The connected feed currently supplies summary records only." : "Field activity data isn’t available to this session."}</p>}</section>
@@ -96,7 +97,7 @@ function Dashboard() {
 }
 
 function FieldQueue() {
-  const { snapshot, search, isDemo } = useApp();
+  const { snapshot, search, isDemo, can } = useApp();
   const query = new URLSearchParams(window.location.search).get("status");
   const [filter, setFilter] = useState(query || "pending");
   const filtered = snapshot.fieldEntries.filter((entry) => (filter === "all" || entry.status === filter) && (entry.title + " " + entry.site + " " + entry.community + " " + entry.participantReference + " " + entry.project).toLowerCase().includes(search.toLowerCase()));
@@ -105,13 +106,15 @@ function FieldQueue() {
 }
 
 function FieldReview({ id: entryId }) {
-  const { snapshot, role, notify, refresh, navigate, can, isDemo } = useApp();
+  const { snapshot, role, notify, refresh, navigate, can, isDemo, session } = useApp();
   const entry = snapshot.fieldEntries.find((item) => item.id === entryId);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   if (!entry) return <NotFound label="Field submission" back="/staff/admin/field" />;
-  const canReview = can("field.review");
+  const ownSubmission = Boolean(entry.submittedBy) && entry.submittedBy === session?.user?.id;
+  const canReview = can("field.review") && !ownSubmission;
+  if (entry.summaryOnly) return <section className="page-content"><PageHeader eyebrow="APPROVED ACTIVITY" title="Approved field summary" description="Private participant information, notes, and evidence are not included." /><section className="panel detail-card"><Info label="Project" value={entry.project} /><Info label="Community" value={entry.community} /><Info label="Status" value={entry.status} /></section></section>;
   const conflictPending = entry.syncStatus === "needs_review";
   const consentMissing = conflictPending || entry.consent?.participant !== true || (entry.involvesChild && !entry.consent?.guardian) || (entry.peopleInMedia || []).some((person) => !person.consent || (person.isChild && !person.guardianConsent));
   const approve = async () => {
@@ -142,7 +145,7 @@ function FieldReview({ id: entryId }) {
     <section className="panel detail-card"><div className="panel-heading"><div><h2>Consent and public sharing</h2><p>Private evidence remains inside staff tools.</p></div></div><div className="consent-list"><ConsentLine label="Support / participant consent" value={entry.consent?.participant} /><ConsentLine label="Guardian consent where needed" value={entry.involvesChild ? entry.consent?.guardian : null} neutral={!entry.involvesChild} /><ConsentLine label="Anonymized result sharing" value={entry.consent?.publicShare} /><ConsentLine label="People shown in evidence" value={(entry.peopleInMedia || []).length ? entry.peopleInMedia.every((person) => person.consent && (!person.isChild || person.guardianConsent)) : null} neutral={!(entry.peopleInMedia || []).length} /></div>{consentMissing && <div className="inline-alert alert-warn">{conflictPending ? "Resolve this offline version conflict in the field app before approval." : "Approval is blocked until required consent is recorded. Leave the entry pending or reject it with a reason."}</div>}</section>
     <section className="panel detail-card"><div className="panel-heading"><div><h2>Private evidence</h2><p>Visible only to staff accounts with evidence access.</p></div></div>{!can("field.evidence.read") ? <div className="inline-alert">Your account can see record metadata but not private evidence.</div> : entry.privateEvidence?.length ? <div className="evidence-list">{entry.privateEvidence.map((file, index) => <div className="evidence-item" key={file.name + index}><span className="file-icon">IMG</span><span><strong>{file.name}</strong><small>{file.blob ? Math.ceil(file.size / 1024) + " KB · saved on this device" : "Fictional evidence marker · no real file"}</small></span><span className="tag tag-private">Private</span>{file.blob && <PrivateEvidence blob={file.blob} />}</div>)}</div> : <EmptyState title="No private evidence" detail="This entry has no receipt or photo attached." />}</section>
     <section className="panel detail-card"><div className="panel-heading"><div><h2>Review history</h2><p>Decision history shown for this local demonstration.</p></div></div><div className="history-list">{(entry.reviewHistory || []).map((item, index) => <div className="history-row" key={item.action + index}><span className="history-dot" /><span><strong>{item.action}</strong><small>{item.by} · {new Date(item.at).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" })}{item.reason ? " · " + item.reason : ""}</small></span></div>)}</div></section>
-  </div><aside className="detail-aside"><section className="panel action-card"><h2>Review decision</h2><p>The server validates permission, consent, and review history before saving a decision.</p>{entry.status === "pending" ? <><button className="button button-primary full" disabled={!canReview || consentMissing || busy} onClick={approve}>{busy ? "Saving…" : "Approve submission"}</button><button className="button button-danger-quiet full" disabled={!canReview || busy} onClick={() => setRejectOpen(!rejectOpen)}>Reject with reason</button>{rejectOpen && <div className="reject-form"><label htmlFor="reject-reason">Reason for rejection <span className="required">*</span></label><textarea id="reject-reason" rows="4" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Explain what needs to be corrected or followed up." /><button className="button button-danger full" disabled={!canReview || busy || !reason.trim()} onClick={reject}>Save rejection</button></div>}{!canReview && <p className="muted">This account cannot review submissions.</p>}</> : <p className="inline-alert">This entry has already been reviewed. Historical decisions remain visible.</p>}</section></aside></div></section>;
+  </div><aside className="detail-aside"><section className="panel action-card"><h2>Review decision</h2><p>The server validates permission, consent, and review history before saving a decision.</p>{entry.status === "pending" ? <><button className="button button-primary full" disabled={!canReview || consentMissing || busy} onClick={approve}>{busy ? "Saving…" : "Approve submission"}</button><button className="button button-danger-quiet full" disabled={!canReview || busy} onClick={() => setRejectOpen(!rejectOpen)}>Reject with reason</button>{rejectOpen && <div className="reject-form"><label htmlFor="reject-reason">Reason for rejection <span className="required">*</span></label><textarea id="reject-reason" rows="4" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Explain what needs to be corrected or followed up." /><button className="button button-danger full" disabled={!canReview || busy || !reason.trim()} onClick={reject}>Save rejection</button></div>}{!canReview && <p className="muted">{ownSubmission ? "Another Admin must review your submission." : "This account cannot review submissions."}</p>}</> : <p className="inline-alert">This entry has already been reviewed. Historical decisions remain visible.</p>}</section></aside></div></section>;
 }
 
 function Info({ label, value, wide }) { return <div className={"info-cell " + (wide ? "wide" : "")}><small>{label}</small><p>{value || "Not recorded"}</p></div>; }
@@ -172,7 +175,7 @@ function businessDaysBetween(start, end = new Date()) {
 }
 
 function Inquiries() {
-  const { snapshot, search, role, notify, can, isDemo } = useApp();
+  const { snapshot, search, role, notify, can, isDemo, session } = useApp();
   const [filter, setFilter] = useState("awaiting_response");
   const rows = snapshot.inquiries.filter((item) => (filter === "all" || item.status === filter) && (item.kind + " " + item.subject + " " + item.organization + " " + item.location + " " + item.owner).toLowerCase().includes(search.toLowerCase()));
   const exportCsv = async () => {
@@ -194,50 +197,14 @@ function Inquiries() {
     URL.revokeObjectURL(link.href);
     notify("Fictional demo CSV downloaded on this device.");
   };
+  if (!isDemo && session?.user?.role === 'Viewer') return <section className="page-content">
+    <PageHeader eyebrow="PARTNERSHIPS" title="Inquiry summary" description="Contact details and messages are restricted to Admins and the assigned Editor." />
+    <section className="panel detail-card"><p>Total inquiries: {snapshot.inquirySummary?.total ?? 'Unavailable'}</p>
+      <p>Awaiting response: {snapshot.inquirySummary?.awaitingResponse ?? 'Unavailable'}</p></section>
+  </section>;
   const filters = [["awaiting_response", "Awaiting response"], ["responded", "Responded"], ["all", "All inquiries"]];
   const canExport = isDemo ? role === "Admin" : can("inquiry.export") || can("inquiry.owned.export");
-  return <section className="page-content"><PageHeader eyebrow="PARTNERSHIPS" title="Inquiries" description="Keep replies moving and see who owns the next step." action={<button className="button button-secondary" onClick={exportCsv} disabled={!canExport}>{!isDemo && !can("inquiry.export") && can("inquiry.owned.export") ? "Download my CSV" : "Download CSV"}</button>} />{!isDemo && !snapshot.available?.inquiries && <FeedUnavailable name="Inquiries" detail={snapshot.errors?.inquiries} />}<div className="toolbar"><div className="filter-tabs" role="tablist" aria-label="Filter inquiries">{filters.map(([value, label]) => <button key={value} role="tab" aria-selected={filter === value} className={filter === value ? "selected" : ""} onClick={() => setFilter(value)}>{label}</button>)}</div><span className="toolbar-caption">{isDemo || snapshot.available?.inquiries ? `${rows.length} ${rows.length === 1 ? "inquiry" : "inquiries"}` : "Inquiries unavailable"}</span></div><div className="record-list">{rows.map((item) => <Link to={"/staff/admin/inquiries/" + item.id} key={item.id} className="inquiry-row"><span className="inquiry-avatar">{item.organization.split(/\s+/).slice(0, 2).map((part) => part[0]).join("")}</span><span className="record-summary"><span className="record-title-line"><strong>{item.subject}</strong><Status value={item.status === "responded" ? "approved" : "pending"} /></span><span className="record-subline">{item.organization} · {item.kind}</span><span className="record-meta"><span>{item.pillar}</span><span>{item.location}</span><span>Owner: {item.owner}</span></span></span><span className="inquiry-age">{item.status === "awaiting_response" && businessDaysBetween(item.createdAt) > 5 ? <span className="overdue-label">Overdue · {businessDaysBetween(item.createdAt)} business days</span> : <span>Received {new Date(item.createdAt).toLocaleDateString("en", { month: "short", day: "numeric" })}</span>}<small>{isDemo ? "Reply target: 5 business days · demo rule" : ""}</small></span><span className="row-chevron">›</span></Link>)}{!rows.length && (isDemo || snapshot.available?.inquiries) && <EmptyState title="No inquiries match" detail="Try another status filter or search term." />}</div></section>;
-}
-
-function LocalAssignment({ inquiry, refresh, notify }) {
-  const [staff, setStaff] = useState([]);
-  const [owner, setOwner] = useState(inquiry.ownerId || '');
-  const [previews, setPreviews] = useState([]);
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const read = async (url) => {
-    const response = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' }, redirect: 'error' });
-    if (!response.ok) throw new Error('Assignment or notification previews are unavailable.');
-    return response.json();
-  };
-  const loadPreviews = async () => setPreviews((await read(`/api/staff/inquiries/${encodeURIComponent(inquiry.id)}/notifications`)).items);
-  useEffect(() => {
-    Promise.all([read('/api/staff/assignable-staff'), read(`/api/staff/inquiries/${encodeURIComponent(inquiry.id)}/notifications`)])
-      .then(([people, messages]) => { setStaff(people.items); setPreviews(messages.items); })
-      .catch(e => setError(e.message));
-  }, [inquiry.id]);
-  async function assign() {
-    setBusy(true); setError('');
-    try {
-      const response = await fetch(`/api/staff/inquiries/${encodeURIComponent(inquiry.id)}/assign`, {
-        method: 'POST', credentials: 'same-origin', redirect: 'error',
-        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ staffId: owner }),
-      });
-      if (!response.ok) { const body = await response.json().catch(() => ({})); throw new Error(body.error || 'Assignment failed.'); }
-      await Promise.all([refresh(), loadPreviews()]);
-      notify('Assignment saved. Notification prepared for local preview only.');
-    } catch (e) { setError(e.message); } finally { setBusy(false); }
-  }
-  return <section className="panel action-card"><h2>Assign inquiry</h2>
-    <label className="form-label" htmlFor="inquiry-owner">Staff member</label>
-    <select id="inquiry-owner" className="text-input" value={owner} onChange={e => setOwner(e.target.value)}>
-      <option value="">Select staff</option>{staff.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
-    </select>
-    <button className="button button-secondary full" onClick={assign} disabled={!owner || owner === inquiry.ownerId || busy}>Save assignment</button>
-    {error && <p className="error-note" role="alert">{error}</p>}
-    <h2>Notification previews</h2><p>Local test only. No email has been sent.</p>
-    {previews.length ? previews.map((item, index) => <div className="inline-alert" key={index}><strong>{item.kind === 'assignment' ? 'Staff notice' : 'Acknowledgement'}</strong><br />To: {item.recipient}<br />{item.subject}<p>{item.body}</p></div>) : <p className="muted">No previews for this inquiry yet.</p>}
-  </section>;
+  return <section className="page-content"><PageHeader eyebrow="PARTNERSHIPS" title="Inquiries" description="Keep replies moving and see who owns the next step." action={<button className="button button-secondary" onClick={exportCsv} disabled={!canExport}>{!isDemo && !can("inquiry.export") && can("inquiry.owned.export") ? "Download my CSV" : "Download CSV"}</button>} />{!isDemo && !snapshot.available?.inquiries && <FeedUnavailable name="Inquiries" detail={snapshot.errors?.inquiries} />}<div className="toolbar"><div className="filter-tabs" role="tablist" aria-label="Filter inquiries">{filters.map(([value, label]) => <button key={value} role="tab" aria-selected={filter === value} className={filter === value ? "selected" : ""} onClick={() => setFilter(value)}>{label}</button>)}</div><span className="toolbar-caption">{isDemo || snapshot.available?.inquiries ? `${rows.length} ${rows.length === 1 ? "inquiry" : "inquiries"}` : "Inquiries unavailable"}</span></div><div className="record-list">{rows.map((item) => <Link to={"/staff/admin/inquiries/" + item.id} key={item.id} className="inquiry-row"><span className="inquiry-avatar">{item.organization.split(/\s+/).slice(0, 2).map((part) => part[0]).join("")}</span><span className="record-summary"><span className="record-title-line"><strong>{item.subject}</strong>{item.removalRequestedAt && <span className="tag">Removal requested</span>}<Status value={item.status === "responded" ? "approved" : "pending"} /></span><span className="record-subline">{item.organization} · {item.kind}</span><span className="record-meta"><span>{item.pillar}</span><span>{item.location}</span><span>Owner: {item.owner}</span></span></span><span className="inquiry-age">{item.status === "awaiting_response" && businessDaysBetween(item.createdAt) > 5 ? <span className="overdue-label">Overdue · {businessDaysBetween(item.createdAt)} business days</span> : <span>Received {new Date(item.createdAt).toLocaleDateString("en", { month: "short", day: "numeric" })}</span>}<small>{isDemo ? "Reply target: 5 business days · demo rule" : ""}</small></span><span className="row-chevron">›</span></Link>)}{!rows.length && (isDemo || snapshot.available?.inquiries) && <EmptyState title="No inquiries match" detail="Try another status filter or search term." />}</div></section>;
 }
 
 function InquiryDetail({ id: inquiryId }) {
@@ -256,7 +223,7 @@ function InquiryDetail({ id: inquiryId }) {
     } catch (error) { notify(error.message); }
     finally { setBusy(false); }
   };
-  return <section className="page-content detail-page"><div className="back-row"><Link to="/staff/admin/inquiries">← Back to inquiries</Link><Status value={inquiry.status === "responded" ? "approved" : "pending"} /></div><PageHeader eyebrow={inquiry.kind.toUpperCase()} title={inquiry.subject} description={inquiry.organization} /><div className="detail-layout"><div className="detail-main"><section className="panel detail-card"><h2>Inquiry details</h2><div className="detail-grid"><Info label="Email" value={inquiry.email || "Not provided"} /><Info label="Phone" value={inquiry.phone || "Not provided"} /><Info label="Support interest" value={inquiry.kind} /><Info label="Program area" value={inquiry.pillar} /><Info label="Location" value={inquiry.location} /><Info label="Assigned owner" value={inquiry.owner} /><Info label="Received" value={new Date(inquiry.createdAt).toLocaleString("en", { dateStyle: "long", timeStyle: "short" })} /><Info label="Reply target" value="5 business days after receipt · demo rule" /><Info label="Message" value={inquiry.message} wide /></div></section></div><aside className="detail-aside"><section className="panel action-card"><h2>Follow-up</h2><p>Mark responded after staff follow-up has happened.</p>{inquiry.status === "awaiting_response" ? <button className="button button-primary full" disabled={!canManage || busy} onClick={respond}>{busy ? "Saving…" : "Mark responded"}</button> : <div className="inline-alert alert-good">Marked responded on {new Date(inquiry.respondedAt || Date.now()).toLocaleDateString("en", { dateStyle: "medium" })}.</div>}{!canManage && <small className="muted">Your account cannot update inquiry status.</small>}{isDemo && <p className="demo-disclaimer">Assignment and notifications are not connected. No email or other message was sent.</p>}</section>{!isDemo && canManage && <LocalAssignment inquiry={inquiry} refresh={refresh} notify={notify} />}</aside></div></section>;
+  return <section className="page-content detail-page"><div className="back-row"><Link to="/staff/admin/inquiries">← Back to inquiries</Link><Status value={inquiry.status === "responded" ? "approved" : "pending"} /></div><PageHeader eyebrow={inquiry.kind.toUpperCase()} title={inquiry.subject} description={inquiry.organization} /><div className="detail-layout"><div className="detail-main"><section className="panel detail-card"><h2>Inquiry details</h2><div className="detail-grid"><Info label="Email" value={inquiry.email || "Not provided"} /><Info label="Phone" value={inquiry.phone || "Not provided"} /><Info label="Support interest" value={inquiry.kind} /><Info label="Program area" value={inquiry.pillar} /><Info label="Location" value={inquiry.location} /><Info label="Assigned owner" value={inquiry.owner} /><Info label="Received" value={new Date(inquiry.createdAt).toLocaleString("en", { dateStyle: "long", timeStyle: "short" })} /><Info label="Reply target" value="5 business days after receipt · demo rule" /><Info label="Message" value={inquiry.message} wide /></div></section></div><aside className="detail-aside"><section className="panel action-card"><h2>Follow-up</h2><p>Mark responded after staff follow-up has happened.</p>{inquiry.status === "awaiting_response" ? <button className="button button-primary full" disabled={!canManage || busy} onClick={respond}>{busy ? "Saving…" : "Mark responded"}</button> : <div className="inline-alert alert-good">Marked responded on {new Date(inquiry.respondedAt || Date.now()).toLocaleDateString("en", { dateStyle: "medium" })}.</div>}{!canManage && <small className="muted">Your account cannot update inquiry status.</small>}{isDemo && <p className="demo-disclaimer">Assignment and notifications are not connected. No email or other message was sent.</p>}</section>{!isDemo && canManage && <InquiryOwnership inquiry={inquiry} refresh={refresh} notify={notify} />}</aside></div></section>;
 }
 
 function LocalMediaReview() {
@@ -323,7 +290,7 @@ function LocalMediaReview() {
                 <input
                   type="checkbox"
                   checked={confirmed[item.kind] === true}
-                  disabled={busy || !can('content.edit')}
+                  disabled={busy || !can('media.review')}
                   onChange={event => setConfirmed({ ...confirmed, [item.kind]: event.target.checked })}
                 />
                 {' '}I reviewed the fictional consent records for all people, including guardian consent where required.
@@ -333,7 +300,7 @@ function LocalMediaReview() {
               {!item.reviewed && (
                 <button
                   className="button button-secondary"
-                  disabled={busy || !can('content.edit') || !confirmed[item.kind] || !item.validConsent}
+                  disabled={busy || !can('media.review') || !confirmed[item.kind] || !item.validConsent}
                   onClick={() => updateMedia(item.kind, 'review')}
                 >
                   Record review
@@ -366,10 +333,10 @@ function LocalMediaReview() {
 }
 
 function ContentLibrary() {
-  const { snapshot, search, isDemo } = useApp();
+  const { snapshot, search, isDemo, can } = useApp();
   const items = snapshot.content.filter((item) => (item.type + " " + item.title + " " + item.status).toLowerCase().includes(search.toLowerCase()));
   const fieldResults = snapshot.publicResults;
-  return <section className="page-content"><PageHeader eyebrow="PUBLIC SITE" title="Website content" description="Edit approved stories and pages. Field-derived results remain read-only here." action={isDemo ? <span className="tag tag-soft">Local demo</span> : null} />{!isDemo && !snapshot.available?.content && <FeedUnavailable name="Website content" detail={snapshot.errors?.content} />}<div className="content-list">{items.map((item) => <Link to={"/staff/admin/content/" + item.id} key={item.id} className="content-row"><span className="content-type-mark">{item.type.slice(0, 1)}</span><span className="content-copy"><strong>{item.title}</strong><small>{item.type} · Updated {new Date(item.updatedAt).toLocaleDateString("en", { month: "short", day: "numeric" })}</small></span><Status value={item.status} /><span className="row-chevron">›</span></Link>)}</div>{(isDemo || snapshot.available?.content) && !items.length && <EmptyState title="No content available" detail="Connected website content will appear here." />}{!isDemo && snapshot.content.some(item => item.editor === 'local-text') && <LocalMediaReview />}<section className="panel read-only-results"><div className="panel-heading"><div><h2>Field-derived results</h2><p>Change the source record instead of editing a copy.</p></div><span className="tag tag-locked">Read only</span></div>{fieldResults.length ? fieldResults.map((entry) => <div className="field-result-line" key={entry.id}><span><strong>{entry.type === "school_fee" ? "School access support" : "Water &amp; wash"}</strong><small>{entry.community} · Ref. {entry.id}</small></span><Status value="approved" /></div>) : <EmptyState title="No approved records" detail="Approved field records will be summarized here." />}</section></section>;
+  return <section className="page-content"><PageHeader eyebrow="PUBLIC SITE" title="Website content" description="Edit approved stories and pages. Field-derived results remain read-only here." action={isDemo ? <span className="tag tag-soft">Local demo</span> : null} />{!isDemo && !snapshot.available?.content && <FeedUnavailable name="Website content" detail={snapshot.errors?.content} />}<div className="content-list">{items.map((item) => <Link to={"/staff/admin/content/" + item.id} key={item.id} className="content-row"><span className="content-type-mark">{item.type.slice(0, 1)}</span><span className="content-copy"><strong>{item.title}</strong><small>{item.type} · Updated {new Date(item.updatedAt).toLocaleDateString("en", { month: "short", day: "numeric" })}</small></span><Status value={item.status} /><span className="row-chevron">›</span></Link>)}</div>{(isDemo || snapshot.available?.content) && !items.length && <EmptyState title="No content available" detail="Connected website content will appear here." />}{!isDemo && can('content.publish') && snapshot.content.some(item => item.editor === 'local-text') && <LocalMediaReview />}<section className="panel read-only-results"><div className="panel-heading"><div><h2>Field-derived results</h2><p>Change the source record instead of editing a copy.</p></div><span className="tag tag-locked">Read only</span></div>{fieldResults.length ? fieldResults.map((entry) => <div className="field-result-line" key={entry.id}><span><strong>{entry.type === "school_fee" ? "School access support" : "Water &amp; wash"}</strong><small>{entry.community} · Ref. {entry.id}</small></span><Status value="approved" /></div>) : <EmptyState title="No approved records" detail="Approved field records will be summarized here." />}</section></section>;
 }
 
 function LocalTextEditor({ id }) {

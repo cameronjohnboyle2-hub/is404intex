@@ -1,11 +1,12 @@
 // Limited to two fictional records. No real images are uploaded or published.
 const { randomUUID, createHash } = require('node:crypto');
 const path = require('node:path');
+const { normalizeRole } = require('./local-permissions');
 
 module.exports = function localMedia(express, pool, requireStaff, sameOrigin, permissions = {}) {
   const router = express.Router();
   const canRead = permissions.read || requireStaff;
-  const canEdit = permissions.edit || requireStaff;
+  const canReview = permissions.review || requireStaff;
   const canPublish = permissions.publish || requireStaff;
   const ids = { story: 'LOCAL-STORY-001', photo: 'LOCAL-PHOTO-001' };
 
@@ -41,15 +42,19 @@ module.exports = function localMedia(express, pool, requireStaff, sameOrigin, pe
     };
   }
 
-  router.get('/staff/media', canRead, async (_req, res) => {
+  router.get('/staff/media', canRead, async (req, res) => {
     try {
       const items = (await Promise.all(Object.keys(ids).map(kind => inspect(pool, kind)))).filter(Boolean);
-      res.set('Cache-Control', 'no-store').json({ items });
+      const visible = normalizeRole(req.localStaff?.staff_role) === 'Viewer'
+        ? items.filter(item => item.status === 'published' && !item.withdrawn && item.reviewed)
+          .map(({ kind,id,title,body,alt,status }) => ({ kind,id,title,body,alt,status }))
+        : items;
+      res.set('Cache-Control', 'no-store').json({ items: visible });
     } catch { res.status(503).json({ error: 'Media review unavailable.' }); }
   });
 
   function authorizeAction(req, res, next) {
-    return (req.params.action === 'review' ? canEdit : canPublish)(req, res, next);
+    return (req.params.action === 'review' ? canReview : canPublish)(req, res, next);
   }
 
   router.post('/staff/media/:kind/:action', authorizeAction, express.json({ limit: '4kb' }), async (req, res) => {
@@ -57,6 +62,9 @@ module.exports = function localMedia(express, pool, requireStaff, sameOrigin, pe
     const { kind, action } = req.params;
     if (!Object.hasOwn(ids, kind) || !['review', 'publish', 'withdraw'].includes(action)) {
       return res.status(404).json({ error: 'Not found.' });
+    }
+    if (action === 'review' && normalizeRole(req.localStaff?.staff_role) !== 'Admin') {
+      return res.status(403).json({ error: 'An Admin must verify consent.' });
     }
     if (action === 'review' && req.body?.confirmed !== true) {
       return res.status(400).json({ error: 'Confirm the fictional consent review.' });

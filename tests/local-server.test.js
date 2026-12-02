@@ -95,12 +95,13 @@ test('local HTTPS server: authentication, inquiry follow-up, permissions and dat
       assert.equal((await pool.query('SELECT * FROM srca_demo.inquiry_support_interest WHERE inquiry_id=$1', [inquiryId])).rowCount, 2);
       assert.equal((await pool.query('SELECT * FROM srca_demo.local_notification_outbox WHERE inquiry_id=$1', [inquiryId])).rowCount, 1);
       const list = await request('/api/staff/inquiries', { cookie: staffCookie });
-      assert.ok(list.json.items.some(item => item.id === inquiryId && item.status === 'awaiting_response'));
+      assert.ok(!list.json.items.some(item => item.id === inquiryId), 'An Editor must not receive unassigned contact details');
+      assert.ok(list.json.summary.total > 0);
     });
     await t.test('Admin inquiry workflow persists; Editors cannot mutate unassigned inquiries', async () => {
       const scopedExport = await request('/api/staff/inquiries-export', { cookie: staffCookie });
       assert.equal(scopedExport.status, 200); assert.ok(!scopedExport.text.includes(email));
-      assert.equal((await request('/api/staff/assignable-staff', { cookie: staffCookie })).status, 200);
+      assert.equal((await request('/api/staff/assignable-staff', { cookie: staffCookie })).status, 403);
       for (const [route, method, body] of [
         [`/api/staff/inquiries/${inquiryId}/assign`, 'POST', { staffId: staff.staff_id }],
         [`/api/staff/inquiries/${inquiryId}`, 'PATCH', { status: 'responded' }],

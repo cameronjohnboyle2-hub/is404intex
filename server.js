@@ -454,6 +454,7 @@ if (localStaffAuth) {
     read: requirePermission('content.read'),
     edit: requirePermission('content.edit'),
     publish: requirePermission('content.publish'),
+    review: requirePermission('media.review'),
   };
   const fieldAccess = {
     read: requirePermission('field.read'),
@@ -482,6 +483,8 @@ if (localStaffAuth) {
     read: requirePermission('inquiry.read'),
     manage: requireInquiryPermission('inquiry.update', 'inquiry.owned.update'),
     export: requireInquiryPermission('inquiry.export', 'inquiry.owned.export'),
+    assign: requirePermission('inquiry.assign'),
+    requestRemoval: requirePermission('inquiry.removal.request'),
   };
   app.use('/api', require('./local-staff-inquiries')(
     express, localStaffPool, inquiryAccess, isSameOrigin,

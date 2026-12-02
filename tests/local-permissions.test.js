@@ -79,14 +79,17 @@ test('HTTP permissions enforce Viewer, Editor, inactive and unknown database rol
       const session=await request('/auth/me',{cookie:cookies.Editor});assert.equal(session.json.role,'Editor');assert.deepEqual(session.json.capabilities,permissionsForRole('Editor'));
       for(const route of reads)assert.equal((await request(route,{cookie:cookies.Editor})).status,200,route);
       for(const [route,method,body]of [
-        ['/api/staff/field-entries','POST',{}],['/api/staff/field-entries/not-numeric','PATCH',{}],
+        ['/api/staff/field-entries','POST',{}],
         [`/api/staff/content/${encodeURIComponent(content.id)}`,'PATCH',{action:'save',body:''}],
-        ['/api/staff/media/story/review','POST',{confirmed:false}],
+
       ])assert.equal((await request(route,{method,body,cookie:cookies.Editor})).status,400,route);
-      assert.equal((await request('/api/staff/assignable-staff',{cookie:cookies.Editor})).status,200);
+      assert.equal((await request('/api/staff/assignable-staff',{cookie:cookies.Editor})).status,403);
+      assert.equal((await request('/api/staff/field-entries/not-numeric',{method:'PATCH',body:{},cookie:cookies.Editor})).status,403);
+      assert.equal((await request('/api/staff/media/story/review',{method:'POST',body:{confirmed:true},cookie:cookies.Editor})).status,403);
       const csv=await request('/api/staff/inquiries-export',{cookie:cookies.Editor});
       assert.equal(csv.status,200);assert.equal(csv.text.split('\r\n').length,1,'No assigned inquiries means a header-only export');
-      for(const [route,method,body]of [['/api/staff/inquiries/absent/assign','POST',{staffId:'absent'}],['/api/staff/inquiries/absent','PATCH',{status:'responded'}]])assert.equal((await request(route,{method,body,cookie:cookies.Editor})).status,404,route);
+      assert.equal((await request('/api/staff/inquiries/absent/assign',{method:'POST',body:{staffId:'absent'},cookie:cookies.Editor})).status,403);
+      assert.equal((await request('/api/staff/inquiries/absent',{method:'PATCH',body:{status:'responded'},cookie:cookies.Editor})).status,404);
     });
     await t.test('unknown role grants no capabilities or collection access; deactivation revokes an existing session',async()=>{
       const editor=fixtures.find(x=>x.role==='Editor');await pool.query("UPDATE srca_demo.staff SET staff_role='Unknown' WHERE staff_id=$1",[editor.id]);

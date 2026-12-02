@@ -412,3 +412,76 @@ describe('Admin staff management and assigned inquiry controls', () => {
     if (allowed) expect(button).toBeEnabled(); else expect(button).toBeDisabled();
   });
 });
+
+describe('Agreed assignment and independent review policy', () => {
+  const ownedInquiry = () => ({ id: 'policy-owned', ownerId: 'fictional-staff', subject: 'Fictional inquiry',
+    organization: 'Fictional partner', kind: 'Volunteer', owner: 'Fictional Editor',
+    status: 'awaiting_response', createdAt: '2026-12-02T10:00:00Z', message: 'Fictional message' });
+
+  it('lets the assigned Editor request removal without exposing owner changes', async () => {
+    mock.reset({ session: staffSession({ 'inquiry.read': true, 'inquiry.owned.update': true, 'inquiry.removal.request': true }), inquiries: [ownedInquiry()] });
+    const calls = [];
+    vi.stubGlobal('fetch', async (url, options = {}) => {
+      if (url.endsWith('/notifications')) return { ok: true, status: 200, json: async () => ({ items: [] }) };
+      if (url.endsWith('/removal-request')) {
+        calls.push({ url, body: JSON.parse(options.body) });
+        mock.state.inquiries[0].removalRequestedAt = '2026-12-02T12:00:00Z';
+        return { ok: true, status: 201, json: async () => ({ requested: true }) };
+      }
+      return mock.fetch(url, options);
+    });
+    setPage('/staff/admin/inquiries/policy-owned'); const user = userEvent.setup(); mount();
+    await screen.findByRole('heading', { name: 'Your assignment' });
+    expect(screen.queryByLabelText('Staff member')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save assignment' })).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Reason for removal (optional)'), 'Fictional availability change');
+    await user.click(screen.getByRole('button', { name: 'Request removal from inquiry' }));
+    expect(await screen.findByText('Removal requested. You remain responsible until an Admin removes or reassigns you.')).toBeInTheDocument();
+    expect(calls).toHaveLength(1);
+    expect(calls[0].body.reason).toBe('Fictional availability change');
+    expect(mock.state.inquiries[0].ownerId).toBe('fictional-staff');
+  });
+
+  it('shows pending requests to Admins and allows explicit owner removal', async () => {
+    mock.reset({ session: staffSession({ 'inquiry.read': true, 'inquiry.update': true, 'inquiry.assign': true }),
+      inquiries: [{ ...ownedInquiry(), removalRequestedAt: '2026-12-02T12:00:00Z' }] });
+    const changes = []; let pending = [{ id: 'request-1', staffId: 'fictional-staff', reason: 'Unavailable', requestedAt: '2026-12-02T12:00:00Z' }];
+    vi.stubGlobal('fetch', async (url, options = {}) => {
+      if (url.endsWith('/notifications')) return { ok: true, status: 200, json: async () => ({ items: [] }) };
+      if (url === '/api/staff/assignable-staff') return { ok: true, status: 200, json: async () => ({ items: [] }) };
+      if (url.endsWith('/removal-requests')) return { ok: true, status: 200, json: async () => ({ items: pending }) };
+      if (url.endsWith('/assign')) {
+        changes.push(JSON.parse(options.body)); pending = [];
+        mock.state.inquiries[0].ownerId = null; mock.state.inquiries[0].removalRequestedAt = null;
+        return { ok: true, status: 204 };
+      }
+      return mock.fetch(url, options);
+    });
+    setPage('/staff/admin/inquiries/policy-owned'); const user = userEvent.setup(); mount();
+    expect(await screen.findByText('Unavailable')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Remove current owner' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove current owner' })).not.toBeInTheDocument());
+    expect(changes).toEqual([{ staffId: null }]);
+  });
+
+  it('disables review of an Admin’s own field submission', async () => {
+    const entry = { ...makeFeeRecord(), submittedBy: 'fictional-staff' };
+    mock.reset({ session: staffSession({ 'field.read': true, 'field.review': true }), fieldEntries: [entry] });
+    setPage('/staff/admin/field/' + entry.id); mount();
+    expect(await screen.findByRole('button', { name: 'Approve submission' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Reject with reason' })).toBeDisabled();
+  });
+});
+
+it('shows Viewers inquiry counts without rendering contact details', async () => {
+  mock.reset({ session: { user: { id: 'viewer', name: 'Fictional Viewer', email: 'viewer@example.invalid', role: 'Viewer' }, capabilities: { 'inquiry.read': true } } });
+  vi.stubGlobal('fetch', async (url, options) => {
+    if (url === '/api/mock/inquiries') return { ok: true, status: 200, json: async () => ({ items: [], summary: { total: 23, awaitingResponse: 7 } }) };
+    return mock.fetch(url, options);
+  });
+  setPage('/staff/admin/inquiries'); mount();
+  expect(await screen.findByRole('heading', { name: 'Inquiry summary' })).toBeInTheDocument();
+  expect(screen.getByText('Total inquiries: 23')).toBeInTheDocument();
+  expect(screen.getByText('Awaiting response: 7')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Download.*CSV/ })).not.toBeInTheDocument();
+});

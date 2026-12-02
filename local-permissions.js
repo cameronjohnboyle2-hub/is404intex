@@ -10,11 +10,12 @@ const readPermissions = {
 const editorPermissions = {
   ...readPermissions,
   'field.submit': true,
-  'field.review': true,
   'content.edit': true,
   'content.publish': true,
   'inquiry.owned.update': true,
   'inquiry.owned.export': true,
+  'inquiry.details': true,
+  'inquiry.removal.request': true,
 };
 
 const adminPermissions = {
@@ -22,6 +23,9 @@ const adminPermissions = {
   'inquiry.update': true,
   'inquiry.export': true,
   'staff.manage': true,
+  'inquiry.assign': true,
+  'field.review': true,
+  'media.review': true,
 };
 
 function normalizeRole(databaseRole) {

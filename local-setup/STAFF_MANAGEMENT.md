@@ -16,7 +16,7 @@ Passwords are salted and hashed using scrypt in Node. Only the salt/hash are sto
 
 ## Editor inquiry permissions
 
-Editors retain the existing read access. They can reassign, mark responded and view notification previews only for inquiries currently assigned to their staff ID. Reassignment removes the previous owner's management access. Ownership checks and updates share a row lock/transaction, so an Editor cannot claim someone else's inquiry or race a reassignment.
+Editors retain the existing read access. They can mark responded and view notification previews only for inquiries currently assigned to their staff ID. Editors cannot reassign or remove owners; they can submit a removal request for an Admin to resolve. An Admin's reassignment/removal removes the previous owner's management access. Ownership checks and updates share a row lock/transaction, so an Editor cannot claim someone else's inquiry or race a reassignment.
 
 Editors receive **Download my CSV**, containing only inquiries assigned to them. Admin exports remain unrestricted. Viewers cannot export or change inquiries. Email delivery is unchanged: these are notification previews, not sent messages.
 
@@ -43,3 +43,7 @@ Verified locally:
 - Fictional test records were removed. Temporary servers were stopped; an existing user-started port-3000 server was left alone.
 
 MFA, production authentication/deployment and arbitrary inquiry CRUD were not added. These changes cover existing inquiry actions and the requested local staff administration workflow.
+
+## Subsequent permission policy
+
+The user subsequently approved tighter record visibility, Admin-only independent field review, Admin-only consent verification, and Editor assignment-removal requests. See [the enforced permission policy](PERMISSION_POLICY.md) for current rules; earlier test counts above describe the staff-management implementation before this policy update.
