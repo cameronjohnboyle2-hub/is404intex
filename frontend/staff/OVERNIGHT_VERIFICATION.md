@@ -6,7 +6,7 @@
 - Branch: `feat/overnight-staff-verification`
 - Base: `main` at `5377db805a47ac341f8d5ba6b606b840c3e8d483`
 - Verification and implementation commit: `d39d336dbfe87b2042af5469d0ba328b8494e938`
-- Draft PR: to be linked here after creation; targets `main` and references issue #1 and manager handoff PR #9.
+- Draft PR: [#11](https://github.com/cameronjohnboyle2-hub/is404intex/pull/11), targeting `main`; references issue #1 and manager handoff PR #9.
 - Owners remain unchanged: Lex owns auth/capabilities, production field sync/media and deployment; Nolan owns database writes, review/inquiries/content and the approved public feed.
 
 ## Changed paths
