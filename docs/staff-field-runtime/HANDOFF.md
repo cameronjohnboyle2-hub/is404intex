@@ -2,7 +2,7 @@
 
 - Checkout: `C:/Users/camer/Documents/INTEX/overnight-work/staff-verification`
 - Branch: `feat/overnight-staff-verification`
-- Current commit: `08d35ac902e7fe70fa35c4597a25df7c2d02b70f`
+- Preview/runtime verification commit: `08d35ac902e7fe70fa35c4597a25df7c2d02b70f`; subsequent font/runtime follow-up is on the same branch.
 - Draft PR: [#11](https://github.com/cameronjohnboyle2-hub/is404intex/pull/11), into `main`, related to #1 and PR #9.
 
 ## Preview regression
@@ -25,10 +25,18 @@ From `frontend/staff`:
 - `npm run test:demo` — passed, 2 tests, using fake IndexedDB and fictional demo content.
 - `npm run test:field-shell` — passed with local headless Chrome, explicit loopback URL and fresh contexts.
 - `npm run build` with `VITE_DEMO_MODE` unset — passed; production build remains fail-closed.
-- `VITE_DEMO_MODE=true; npm run build -- --outDir dist-runtime-demo` — passed for an explicitly marked local demo build.
+- `Remove-Item Env:VITE_DEMO_MODE -ErrorAction SilentlyContinue; npm run build -- --outDir dist-fontfix-production` — passed.
+- `$env:VITE_DEMO_MODE='true'; npm run build -- --outDir dist-fontfix-demo` — passed for an explicitly marked local demo build.
+- `npm run test:production` — passed, 9 tests; loopback HTTP fixture required local network permission.
+- `npm run test:demo` — passed, 2 tests.
+- `npm run test:field-shell` — passed after both font-fix builds; no off-origin requests observed and no route interception used.
 - `git diff --check` — passed before handoff.
 
-The production bundle measured 284,399 bytes JavaScript and 26,779 bytes CSS (plus 652-byte HTML). The demo bundle measured 288,610 bytes JavaScript and the same CSS/HTML. The unified bundle includes both staff admin and field surfaces; this is not a field-only bundle measurement.
+Recreate the runtime proof from `frontend/staff` with the two build commands above followed by `npm run test:field-shell`. The harness uses ephemeral loopback ports, a fresh headless Chrome context, and fictional fixtures. `npm run dev:demo` starts the labeled local demo at `http://127.0.0.1:4174`. To view the production build, run `npm run build` with `VITE_DEMO_MODE` unset, then `npm run preview -- --host 127.0.0.1 --port 4175`.
+
+Follow-up changed paths: `frontend/staff/src/styles.css`, `frontend/staff/test/field-shell.browser.mjs`, updated PNGs and `runtime-evidence.json` under `docs/staff-field-runtime/evidence/`, and this handoff.
+
+Removed the shared staff stylesheet's Google Fonts import and replaced DM Sans/Manrope references with system font stacks. This removes the field route's dependency on external font services without adding font files. The production bundle measured 284,399 bytes JavaScript and 26,824 bytes CSS (plus 652-byte HTML). The demo bundle measured 288,610 bytes JavaScript and the same CSS/HTML. The unified bundle includes both staff admin and field surfaces; this is not a field-only bundle measurement.
 
 ## Browser evidence
 
@@ -46,7 +54,7 @@ All viewport checks reported no horizontal overflow. Production mode showed the 
 
 The field worker registered and controlled `/staff/field/` at 390×844 and 360×780. The active cache was `srnc-field-shell-v2`; the test seeded `srnc-field-shell-v1` and confirmed activation removed it. Cached URLs were limited to the field navigation shell, built JS/CSS, and manifest. `/auth/probe` and `/api/probe` were never cached or intercepted: both worked online outside the worker and failed offline. Offline field navigation loaded from the worker cache, while the app showed the truthful unavailable-session state. This verifies shell rendering only; it does not establish authenticated offline records or server sync.
 
-The page's same-origin Resource Timing reported 311,939 decoded response-body bytes and 313,139 transfer bytes (the latter includes response headers). A separate first-visit server request log counted 627,146 decoded body bytes across the page and service-worker install/cache warm-up requests, excluding headers. The worker fetched shell assets again to populate CacheStorage. Google Fonts requests were blocked to keep the test loopback-only, so external font CSS/font bytes are excluded. These figures are local measurements, not a complete real-network transfer total or Android performance certification.
+On a fresh production-default field route at 390×844, the page's same-origin Resource Timing reported 311,984 decoded body bytes and 313,184 transfer bytes. These sums cover page-visible navigation/resources (HTML, unified JS, CSS, and fictional `/auth/me`); `transferSize` includes response headers when available. A separate loopback server log counted 627,236 decoded response-body bytes for the initial route plus service-worker script/install and repeated shell-asset cache-warming requests. That body count excludes headers. The manifest is fetched by a separate validation request after the first-load count and its body is 418 bytes. The local fixture sends uncompressed files; transfer bytes are not available for every service-worker internal fetch. No browser routes intercept off-origin requests; fresh field first load recorded zero off-origin requests. These are local browser/fixture measurements, not real mobile wire overhead or Android certification.
 
 The public root check used only a local placeholder fixture. It confirmed no field worker controlled `/` or `/staff/admin/`; it does not exercise the separately owned public website. The manifest's scope/start URL and icon asset were checked; installation prompts and device installation were not tested.
 

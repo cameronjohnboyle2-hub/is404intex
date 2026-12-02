@@ -7,8 +7,8 @@ import { chromium } from "playwright-core";
 
 const project = resolve(process.cwd(), "../..");
 const staffRoot = process.cwd();
-const productionRoot = resolve(staffRoot, "dist-runtime-production");
-const demoRoot = resolve(staffRoot, "dist-runtime-demo");
+const productionRoot = resolve(staffRoot, "dist-fontfix-production");
+const demoRoot = resolve(staffRoot, "dist-fontfix-demo");
 const evidenceDir = join(project, "docs", "staff-field-runtime", "evidence");
 const chromePath = "C:/Program Files/Google/Chrome/Application/chrome.exe";
 assert(existsSync(chromePath), `Installed Chrome not found at ${chromePath}`);
@@ -86,15 +86,11 @@ let browser;
 const checks = [];
 try {
   browser = await chromium.launch({ headless: true, executablePath: chromePath });
-  const blockedExternal = [];
+  const externalRequests = [];
   const productionContext = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "allow" });
-  await productionContext.route("**/*", async (route) => {
-    const url = new URL(route.request().url());
-    if (!url.hostname.endsWith("127.0.0.1") && url.hostname !== "localhost") {
-      blockedExternal.push(url.origin);
-      return route.abort();
-    }
-    return route.continue();
+  productionContext.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.origin !== production.url) externalRequests.push({ url: request.url(), resourceType: request.resourceType() });
   });
   const page = await productionContext.newPage();
   page.setDefaultTimeout(15000);
@@ -108,6 +104,8 @@ try {
   const firstResponse = await page.goto(production.url + "/staff/field/", { waitUntil: "load" });
   assert(firstResponse?.ok(), "Fresh production field route should load from the local preview fixture.");
   await page.getByRole("heading", { name: "Good morning, Demo staff" }).waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  assert.deepEqual(externalRequests, [], "Fresh field route attempted an off-origin request.");
   const firstLoad = await page.evaluate(() => {
     const navigation = performance.getEntriesByType("navigation")[0];
     const resources = performance.getEntriesByType("resource").filter((entry) => new URL(entry.name).origin === location.origin);
@@ -204,18 +202,15 @@ try {
   checks.push({ name: "production field shell, scope, cache isolation, and offline navigation", status: "passed", workerOnline, offlineNavigationFromWorker, offlineProbe });
 
   const demoContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: "allow" });
-  await demoContext.route("**/*", async (route) => {
-    const url = new URL(route.request().url());
-    if (!url.hostname.endsWith("127.0.0.1") && url.hostname !== "localhost") {
-      blockedExternal.push(url.origin);
-      return route.abort();
-    }
-    return route.continue();
+  demoContext.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.origin !== demo.url) externalRequests.push({ url: request.url(), resourceType: request.resourceType() });
   });
   const demoPage = await demoContext.newPage();
   demoPage.setDefaultTimeout(15000);
   await demoPage.goto(demo.url + "/staff/admin/", { waitUntil: "load" });
   await demoPage.getByRole("heading", { name: "Daily overview" }).waitFor();
+  await demoPage.evaluate(() => document.fonts.ready);
   const desktopMetrics = await demoPage.evaluate(() => ({ width: innerWidth, height: innerHeight, scrollWidth: document.documentElement.scrollWidth }));
   assert.deepEqual(desktopMetrics, { width: 1440, height: 900, scrollWidth: 1440 });
   await demoPage.screenshot({ path: join(evidenceDir, "admin-demo-1440x900.png") });
@@ -223,11 +218,13 @@ try {
   await demoPage.setViewportSize({ width: 390, height: 844 });
   await demoPage.goto(demo.url + "/staff/field/", { waitUntil: "load" });
   await demoPage.getByRole("heading", { name: "Good morning, Mele" }).waitFor();
+  await demoPage.evaluate(() => document.fonts.ready);
   const field390 = await demoPage.evaluate(() => ({ width: innerWidth, height: innerHeight, scrollWidth: document.documentElement.scrollWidth }));
   assert.deepEqual(field390, { width: 390, height: 844, scrollWidth: 390 });
   await demoPage.screenshot({ path: join(evidenceDir, "field-demo-390x844.png") });
 
   await demoPage.setViewportSize({ width: 360, height: 780 });
+  await demoPage.evaluate(() => document.fonts.ready);
   const field360 = await demoPage.evaluate(() => ({ width: innerWidth, height: innerHeight, scrollWidth: document.documentElement.scrollWidth }));
   assert.deepEqual(field360, { width: 360, height: 780, scrollWidth: 360 });
   await demoPage.screenshot({ path: join(evidenceDir, "field-demo-360x780.png") });
@@ -236,13 +233,14 @@ try {
 
   const productionFiles = await sizeOfBuild(productionRoot);
   const demoFiles = await sizeOfBuild(demoRoot);
+  assert.deepEqual(externalRequests, [], "Staff screens attempted off-origin requests.");
   const evidence = {
     date: new Date().toISOString(),
     browser: { executable: chromePath, engine: "Installed Chrome via Playwright Core", context: "new isolated headless context; no user profile or credentials" },
     servers: { production: production.url, demo: demo.url, bind: "127.0.0.1 ephemeral ports", fixtures: "fictional local HTTP only" },
-    externalRequestsBlocked: [...new Set(blockedExternal)],
+    externalRequests: { attempted: externalRequests, total: externalRequests.length },
     firstLoad,
-    firstLoadMeasurement: "Fresh browser context on the production-default build. Browser Resource Timing reports page-visible transferSize (headers plus encoded body when available) and decodedBodySize. The separate loopback request log counts the first navigation, manifest, service-worker install, and worker cache-warming body bytes, including duplicate uncached assets. The fixture sends uncompressed files. External Google Fonts requests were blocked and excluded from both totals.",
+    firstLoadMeasurement: "Fresh browser context on the production-default build. Browser Resource Timing reports page-visible transferSize (headers plus encoded body when available) and decodedBodySize. The separate loopback request log counts the first navigation, manifest, service-worker install, and worker cache-warming body bytes, including duplicate uncached assets. The fixture sends uncompressed files. No route interception is used; off-origin request events are recorded and asserted absent. These are local browser and fixture measurements; they do not estimate real mobile wire overhead or transport compression.",
     firstVisitNetwork: { requests: initialVisitServerRequests, decodedBodyBytes: initialVisitDecodedBodyBytes, headersExcluded: true },
     installManifest: { ...manifestInfo, iconFilePresent: true },
     productionBuildFiles: productionFiles,
