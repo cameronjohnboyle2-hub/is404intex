@@ -22,7 +22,7 @@ This failed at `ContentEditor` with `ReferenceError: isDemo is not defined`. The
 
 From `frontend/staff`:
 
-- `npm run test:production` — passed, 9 tests, using fictional local HTTP fixtures.
+- `npm run test:production` — passed, 13 tests, using fictional local HTTP fixtures.
 - `npm run test:demo` — passed, 2 tests, using fake IndexedDB and fictional demo content.
 - `npm run test:field-shell` — passed with local headless Chrome, explicit loopback URL and fresh contexts.
 - `npm run build` with `VITE_DEMO_MODE` unset — passed; production build remains fail-closed.
@@ -36,6 +36,14 @@ From `frontend/staff`:
 Recreate the runtime proof from `frontend/staff` with the two build commands above followed by `npm run test:field-shell`. The harness uses ephemeral loopback ports, a fresh headless Chrome context, and fictional fixtures. `npm run dev:demo` starts the labeled local demo at `http://127.0.0.1:4174`. To view the production build, run `npm run build` with `VITE_DEMO_MODE` unset, then `npm run preview -- --host 127.0.0.1 --port 4175`.
 
 Follow-up changed paths: `frontend/staff/src/styles.css`, `frontend/staff/test/field-shell.browser.mjs`, updated PNGs and `runtime-evidence.json` under `docs/staff-field-runtime/evidence/`, and this handoff.
+
+## Content publication adapter acceptance
+
+Added a separate fictional test-only content item with story consent, person consent, guardian consent, and explicit `content.read`, `content.edit`, and `content.publish` capabilities. The temporary loopback fixture can hold a PATCH response until the test releases its acknowledgment; it applies the record update only for a successful acknowledgment. No seeded manual-guide/demo consent was changed.
+
+The production adapter suite verifies Save draft, Publish, and Withdraw keep the prior service-backed state and show no success confirmation while the response is pending; after a successful acknowledgment, each refreshes the content collection and displays the confirmed state. Read counts advance exactly once per successful refresh. The preview shows only approved copy and omits fictional private person/evidence references. Failure cases verify 403 does not claim publish or withdrawal and leaves the server fixture in its prior state; a 401 on Publish clears the protected content view and does not claim success.
+
+This is mock-server acknowledgment behavior only. It does not establish deployed content routes, server-side capability enforcement, database persistence, audit logs, real consent validity, or actual public-site publication/withdrawal.
 
 Removed the shared staff stylesheet's Google Fonts import and replaced DM Sans/Manrope references with system font stacks. This removes the field route's dependency on external font services without adding font files. The production bundle measured 284,399 bytes JavaScript and 26,824 bytes CSS (plus 652-byte HTML). The demo bundle measured 288,610 bytes JavaScript and the same CSS/HTML. The unified bundle includes both staff admin and field surfaces; this is not a field-only bundle measurement.
 

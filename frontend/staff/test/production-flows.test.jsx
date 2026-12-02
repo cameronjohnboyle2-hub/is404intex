@@ -1,6 +1,6 @@
 import React from "react";
 import { beforeAll, afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../src/App.jsx";
 import { AppProvider } from "../src/context.jsx";
@@ -12,6 +12,19 @@ const setPage = (path) => window.history.replaceState({}, "", path);
 const staffSession = (capabilities) => ({
   user: { id: "fictional-staff", name: "Mele L.", email: "mele@example.invalid" },
   capabilities,
+});
+const makeConsentedContent = () => ({
+  id: "content-publish-fictional-01",
+  type: "Story",
+  title: "Fictional community garden skills day",
+  body: "A fictional story about neighbors sharing practical growing skills.",
+  status: "draft",
+  source: "editorial",
+  consent: {
+    story: true,
+    people: [{ reference: "PRIVATE-PERSON-TEST-ONLY-01", isChild: true, consent: true, guardianConsent: true }],
+  },
+  privateEvidence: [{ name: "PRIVATE-EVIDENCE-TEST-ONLY.png", blob: "fictional-private-test-bytes" }],
 });
 
 beforeAll(async () => { mock = await createMockStaffServer(); });
@@ -72,6 +85,127 @@ describe("production session, read authorization, and truthful counts", () => {
 });
 
 describe("review decision flows", () => {
+  it("waits for service acknowledgments before saving, publishing, or withdrawing eligible fictional content", async () => {
+    const original = makeConsentedContent();
+    mock.reset({
+      session: staffSession({ "content.read": true, "content.edit": true, "content.publish": true }),
+      content: [original],
+      holdNextContentPatch: true,
+    });
+    const user = userEvent.setup();
+    setPage(`/staff/admin/content/${original.id}`);
+    mount();
+
+    expect(await screen.findByRole("heading", { name: original.title })).toBeInTheDocument();
+    const contentReads = () => mock.state.calls.filter(({ method, path }) => method === "GET" && path === "/api/mock/content").length;
+    expect(contentReads()).toBe(1);
+    expect(screen.queryByText(/Guardian consent is missing/i)).not.toBeInTheDocument();
+    const copy = screen.getByLabelText("Public copy");
+    await user.clear(copy);
+    await user.type(copy, "Updated fictional copy approved for sharing.");
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+
+    await waitFor(() => expect(mock.state.pendingContentPatch?.changes.body).toBe("Updated fictional copy approved for sharing."));
+    expect(screen.getByText("Draft")).toBeInTheDocument();
+    expect(screen.queryByText("Draft saved.")).not.toBeInTheDocument();
+    expect(mock.state.content[0].body).toBe(original.body);
+    mock.releaseContentPatch(200);
+    expect(await screen.findByText("Draft saved.")).toBeInTheDocument();
+    await waitFor(() => expect(mock.state.content[0].body).toBe("Updated fictional copy approved for sharing."));
+    expect(contentReads()).toBe(2);
+
+    await user.click(screen.getByRole("button", { name: "Preview draft" }));
+    const preview = await screen.findByRole("article");
+    expect(preview).toHaveTextContent("Updated fictional copy approved for sharing.");
+    expect(preview).not.toHaveTextContent("PRIVATE-PERSON-TEST-ONLY-01");
+    expect(preview).not.toHaveTextContent("PRIVATE-EVIDENCE-TEST-ONLY.png");
+
+    mock.state.holdNextContentPatch = true;
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    await waitFor(() => expect(mock.state.pendingContentPatch?.changes.status).toBe("published"));
+    expect(screen.getByText("Draft")).toBeInTheDocument();
+    expect(mock.state.content[0].status).toBe("draft");
+    expect(screen.queryByText("Publication state updated by the content service.")).not.toBeInTheDocument();
+    mock.releaseContentPatch(200);
+    expect(await screen.findByText("Publication state updated by the content service.")).toBeInTheDocument();
+    expect(await screen.findByText("Published")).toBeInTheDocument();
+    await waitFor(() => expect(mock.state.content[0].status).toBe("published"));
+    expect(contentReads()).toBe(3);
+
+    mock.state.holdNextContentPatch = true;
+    await user.click(screen.getByRole("button", { name: "Withdraw" }));
+    await waitFor(() => expect(mock.state.pendingContentPatch?.changes.status).toBe("withdrawn"));
+    expect(screen.getByText("Published")).toBeInTheDocument();
+    expect(mock.state.content[0].status).toBe("published");
+    expect(screen.queryByText("Content withdrawal saved.")).not.toBeInTheDocument();
+    mock.releaseContentPatch(200);
+    expect(await screen.findByText("Content withdrawal saved.")).toBeInTheDocument();
+    expect(await screen.findByText("Withdrawn")).toBeInTheDocument();
+    await waitFor(() => expect(mock.state.content[0].status).toBe("withdrawn"));
+    expect(contentReads()).toBe(4);
+    expect(mock.state.contentUpdates.map(({ changes }) => changes.status)).toEqual(["draft", "published", "withdrawn"]);
+  });
+
+  it("does not claim publication when the content service denies the fictional update", async () => {
+    const original = makeConsentedContent();
+    mock.reset({
+      session: staffSession({ "content.read": true, "content.publish": true }),
+      content: [original],
+      nextContentPatchStatus: 403,
+    });
+    const user = userEvent.setup();
+    setPage(`/staff/admin/content/${original.id}`);
+    mount();
+
+    await user.click(await screen.findByRole("button", { name: "Publish" }));
+    expect(await screen.findByText(/does not have permission for this action/i)).toBeInTheDocument();
+    expect(screen.getByText("Draft")).toBeInTheDocument();
+    expect(screen.queryByText("Publication state updated by the content service.")).not.toBeInTheDocument();
+    expect(mock.state.content[0].status).toBe("draft");
+    expect(mock.state.contentPatchCalls).toHaveLength(1);
+    expect(mock.state.contentUpdates).toHaveLength(0);
+  });
+
+  it("does not claim withdrawal when the service denies it", async () => {
+    const published = { ...makeConsentedContent(), status: "published" };
+    mock.reset({
+      session: staffSession({ "content.read": true, "content.publish": true }),
+      content: [published],
+      nextContentPatchStatus: 403,
+    });
+    const user = userEvent.setup();
+    setPage(`/staff/admin/content/${published.id}`);
+    mount();
+
+    await user.click(await screen.findByRole("button", { name: "Withdraw" }));
+    expect(await screen.findByText(/does not have permission for this action/i)).toBeInTheDocument();
+    expect(screen.getByText("Published")).toBeInTheDocument();
+    expect(screen.queryByText("Content withdrawal saved.")).not.toBeInTheDocument();
+    expect(mock.state.content[0].status).toBe("published");
+    expect(mock.state.contentPatchCalls).toHaveLength(1);
+    expect(mock.state.contentUpdates).toHaveLength(0);
+  });
+
+  it("clears protected content when a publication request expires the session", async () => {
+    const original = makeConsentedContent();
+    mock.reset({
+      session: staffSession({ "content.read": true, "content.publish": true }),
+      content: [original],
+      nextContentPatchStatus: 401,
+    });
+    const user = userEvent.setup();
+    setPage(`/staff/admin/content/${original.id}`);
+    mount();
+
+    await user.click(await screen.findByRole("button", { name: "Publish" }));
+    expect(await screen.findByRole("heading", { name: "Staff services aren’t connected yet." })).toBeInTheDocument();
+    expect(screen.queryByText(original.title)).not.toBeInTheDocument();
+    expect(screen.queryByText("Publication state updated by the content service.")).not.toBeInTheDocument();
+    expect(mock.state.content[0].status).toBe("draft");
+    expect(mock.state.contentPatchCalls).toHaveLength(1);
+    expect(mock.state.contentUpdates).toHaveLength(0);
+  });
+
   it("opens and closes a private draft preview without exposing evidence or bypassing consent", async () => {
     const privateEvidence = "PRIVATE-RECEIPT-DO-NOT-RENDER.png";
     mock.reset({

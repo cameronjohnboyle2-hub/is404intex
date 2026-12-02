@@ -35,6 +35,12 @@ export async function createMockStaffServer() {
     publicResults: [],
     calls: [],
     updates: [],
+    contentPatchCalls: [],
+    contentUpdates: [],
+    nextContentPatchStatus: 0,
+    holdNextContentPatch: false,
+    pendingContentPatch: null,
+    releaseContentPatch: null,
     nextPatchStatus: 0,
     nextFieldReadStatus: 0,
   };
@@ -62,6 +68,29 @@ export async function createMockStaffServer() {
     if (url.pathname === "/api/mock/inquiries" && request.method === "GET") return json(response, 200, state.inquiries);
     if (url.pathname === "/api/mock/content" && request.method === "GET") return json(response, 200, state.content);
     if (url.pathname === "/api/mock/results" && request.method === "GET") return json(response, 200, state.publicResults);
+    if (url.pathname.startsWith("/api/mock/content/") && request.method === "PATCH") {
+      const id = decodeURIComponent(url.pathname.slice("/api/mock/content/".length));
+      const changes = await readBody();
+      state.contentPatchCalls.push({ id, changes });
+      if (state.nextContentPatchStatus) {
+        const status = state.nextContentPatchStatus;
+        state.nextContentPatchStatus = 0;
+        return json(response, status, { error: "mock content decision refused" });
+      }
+      if (state.holdNextContentPatch) {
+        state.holdNextContentPatch = false;
+        state.pendingContentPatch = { id, changes };
+        const status = await new Promise((resolve) => { state.releaseContentPatch = resolve; });
+        state.pendingContentPatch = null;
+        state.releaseContentPatch = null;
+        if (status !== 200) return json(response, status, { error: "mock content decision refused" });
+      }
+      const index = state.content.findIndex((item) => item.id === id);
+      if (index < 0) return json(response, 404, { error: "content item not found" });
+      state.content[index] = { ...state.content[index], ...changes };
+      state.contentUpdates.push({ id, changes });
+      return json(response, 200, { item: state.content[index] });
+    }
     if (url.pathname.startsWith("/api/mock/field/") && request.method === "PATCH") {
       if (state.nextPatchStatus) {
         const status = state.nextPatchStatus;
@@ -110,7 +139,7 @@ export async function createMockStaffServer() {
       });
     },
     close: () => new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve())),
-    reset({ session, fieldEntries = [], inquiries = [], content = [], nextPatchStatus = 0, nextFieldReadStatus = 0 } = {}) {
+    reset({ session, fieldEntries = [], inquiries = [], content = [], nextPatchStatus = 0, nextFieldReadStatus = 0, nextContentPatchStatus = 0, holdNextContentPatch = false } = {}) {
       state.session = session || { user: { id: "demo-staff", name: "Mele L.", email: "mele@example.invalid" }, capabilities: {} };
       state.fieldEntries = structuredClone(fieldEntries);
       state.inquiries = structuredClone(inquiries);
@@ -118,8 +147,18 @@ export async function createMockStaffServer() {
       state.publicResults = state.fieldEntries.filter((entry) => entry.status === "approved" && entry.approvedPublicly);
       state.calls.length = 0;
       state.updates.length = 0;
+      state.contentPatchCalls.length = 0;
+      state.contentUpdates.length = 0;
+      state.nextContentPatchStatus = nextContentPatchStatus;
+      state.holdNextContentPatch = holdNextContentPatch;
+      state.pendingContentPatch = null;
+      state.releaseContentPatch = null;
       state.nextPatchStatus = nextPatchStatus;
       state.nextFieldReadStatus = nextFieldReadStatus;
+    },
+    releaseContentPatch(status = 200) {
+      if (!state.releaseContentPatch) throw new Error("No held content PATCH is awaiting an acknowledgment.");
+      state.releaseContentPatch(status);
     },
   };
 }
