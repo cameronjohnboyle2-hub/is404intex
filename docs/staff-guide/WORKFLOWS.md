@@ -24,12 +24,12 @@ Use this document with [Quick start](START_HERE.md). Every workflow is condition
 ## Website content and consent
 
 1. Choose **Website content** and open an editorial page, story, or business profile. Field-derived results appear in a separate read-only panel; change their source field record instead of editing a copy.
-2. Review the title, type, and public copy. **Save draft** saves a private draft when the content service confirms the change. **Preview draft** is intended to show the public copy without private evidence or beneficiary references.
+2. Review the title, type, and public copy. For an item already in draft, **Save draft** saves the private draft when the content service confirms the change. The current editor preserves Published status when saving an item that is already published. **Preview draft** shows the entered title and public copy. Keep private details out of those fields.
 3. Before publication, confirm story/profile sharing permission, permission for each referenced person, and guardian consent for each child described or shown. If a check is incomplete, leave the item in draft and resolve consent through the organization's approved process. The UI disables Publish when its checks fail.
 4. When an authorized editor has completed consent checks, **Publish** asks the content service to update publication state. Verify its confirmation before treating the change as live.
 5. For an item that is already published, **Withdraw** asks the content service to remove it from the public site. Confirm both the staff status and the public result after the service has verified removal.
 
-**Preview status and demo limitation:** the earlier manual run against `main` at `5377db805a47ac341f8d5ba6b606b840c3e8d483` showed a blank page after clicking Preview draft. The staff frontend owner's separate PR11 candidate at `b43404cc455252ff3e5c8e1b240df49a4fef1ee6` was manually retested in its own fictional demo: preview opened, closed, and reopened with the copy visible at 1440 px and 390 px. That candidate is still unmerged; this does not establish that `main` or production is fixed or accepted. The seeded fictional draft still lacks guardian consent and Publish remains disabled. Positive publication was not attempted.
+**Local preview and consent:** [PR #11](https://github.com/cameronjohnboyle2-hub/is404intex/pull/11) fixed the earlier blank preview. Local Chrome checks opened, closed, and reopened the preview at desktop and mobile sizes. The seeded fictional draft still lacks guardian consent and Publish remains disabled. Live publication and staff acceptance are pending.
 
 ## Field app: recording and local status
 

@@ -12,7 +12,7 @@ From the repository root in PowerShell:
 
 ```powershell
 cd frontend/staff
-npm install
+npm ci
 npm run dev:demo
 ```
 
@@ -35,7 +35,7 @@ The yellow **Fictional local demo** notice means all names, inquiries, records, 
 
 1. **Review a field record:** in Admin, choose **Field submissions**, open a pending record, read its visit details and consent, and review any evidence you are allowed to see. Approve only when the required consent checks are complete. Otherwise leave it pending or choose **Reject with reason** and enter a reason. Approval refreshes the pending count. An approved record without public-sharing consent stays private.
 2. **Follow up on an inquiry:** choose **Inquiries**, open an item, and contact the person only through a separately approved communication method. After follow-up has happened, choose **Mark responded**. This button changes the tracking status; it does not send a reply. The current screen shows an owner but has no assignment control, and it does not send notifications.
-3. **Work with website content:** choose **Website content** and open an item. Use **Save draft** and wait for confirmation before treating edits as saved. Use **Preview draft** to inspect the proposed copy. Publish only after story/profile consent and any required guardian and participant permissions are confirmed. Use **Withdraw** on a published item that must be removed. The demo's seeded draft lacks guardian consent, so its Publish control is disabled. The preview was retested successfully in an unmerged frontend candidate; `main` and production remain pending that candidate and separate acceptance. See [validation notes](VALIDATION.md).
+3. **Work with website content:** choose **Website content** and open a draft. Use **Save draft** and wait for confirmation before treating edits as saved. Use **Preview draft** to inspect the proposed copy. Publish only after story/profile consent and any required guardian and participant permissions are confirmed. Use **Withdraw** on a published item that must be removed. The demo's seeded draft lacks guardian consent, so its Publish control is disabled. See [validation notes](VALIDATION.md) for the local preview checks.
 4. **Export inquiries:** an authorized Admin can choose **Download CSV** in the inquiry list. In the demo this downloads `srnc-demo-inquiries.csv` to this device and includes the visible inquiry tracking fields. It is fictional demo material. In production, access is intended to require the `inquiry.export` capability; production export behavior still needs verification.
 
 ## Sign in and sign out (production only)

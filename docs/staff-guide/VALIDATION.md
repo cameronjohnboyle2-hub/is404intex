@@ -17,7 +17,8 @@
 - **Candidate install and launch:** `npm ci --prefix frontend/staff`, then from `frontend/staff/`, `npm run dev:demo -- --port 4189 --strictPort`. Chrome opened `http://localhost:4189/staff/admin`; using `127.0.0.1` timed out in this Chrome session, so manual verification used `localhost`. The banner visibly read **Fictional local demo — No backend session or public site is connected**.
 - **Candidate preview — manually passed locally:** opened Website content → the seeded fictional draft **A community garden skills day** → **Preview draft**. The page remained rendered and displayed `PRIVATE PREVIEW · FICTIONAL DEMO`, its title, and the draft copy. Clicked **Close preview**, then **Preview draft** again; the preview rendered again. Repeated the visible-state check at 1440×900 and 390×844. At both sizes, the preview fit the viewport without document horizontal overflow. At 390 px, the consent and publication sections remained readable below the preview.
 - **Guardian-consent gate — manually confirmed, no changes made:** the same seeded draft showed guardian consent **Not confirmed**, the warning that publishing stays disabled, and a disabled **Publish** button. No consent, seed, role, or publication state was changed; no publish action was attempted.
-- These are manual checks of the fictional local demo at the unmerged candidate SHA only. No automated tests/build were run in the candidate clone for this retest. This does **not** prove the fix is in `main`, accepted by SR&C, connected to a service, or working in production. PR11 remains an unmerged draft.
+- This historical manual run used the candidate SHA above in the fictional local demo. The documentation checkout ran no automated tests or builds for that retest.
+- **Independent integration check:** the corrected PR #11 head `ec4cc73b20a219069fb74d347390c9bc1f4044d7` passed the Chrome preview open/close/reopen and missing-guardian-consent gate checks at 1440×900 and 390×844 in the local integration candidate. This used the seeded fictional draft and did not change consent or publish a story. Production verification and SR&C staff acceptance remain pending.
 
 ## Observed outcomes
 
@@ -38,4 +39,4 @@
 
 ## Source and related checks
 
-The workflow labels and routes were checked against current `frontend/staff/src/admin.jsx`, `field.jsx`, `context.jsx`, `store.js`, `api.js`, `frontend/staff/README.md`, and `server.js`, plus the separate staff worker's `OVERNIGHT_VERIFICATION.md`. That worker reports 8 production-mode UI tests and 1 local IndexedDB retry test, plus a production-mode frontend build; those are their checks, not tests run by this documentation checkout. See [maintainer handoff](HANDOFF.md) for service boundaries and owner actions.
+The documentation worker checked workflow labels and routes against the staff frontend and Express source. See the [staff verification notes](../../frontend/staff/OVERNIGHT_VERIFICATION.md) for the separate automated fixture tests and [maintainer handoff](HANDOFF.md) for service boundaries and owner actions.
