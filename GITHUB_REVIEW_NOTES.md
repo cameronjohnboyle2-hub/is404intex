@@ -26,9 +26,9 @@
 
 ## Facebook sign-in follow-up stayed on the feature branch
 
-- **Observed December 1, 2026 (Mountain Time). Status: Open.** [6a8990e](https://github.com/cameronjohnboyle2-hub/is404intex/commit/6a8990ed7a7a660034cb4217a28b2fab70439a52) changed the Facebook SDK callback after [PR #3](https://github.com/cameronjohnboyle2-hub/is404intex/pull/3) merged. The [integrated sign-in page](https://github.com/cameronjohnboyle2-hub/is404intex/blob/ca8ed52ae171c3dc47c7e6b00659c0782888d161/index.html#L285-L296) still contains the pre-fix callback, and the fix is absent from both `main` and `Website`.
-- **Impact.** The integration left out the follow-up change. Its effect on live Facebook sign-in remains unverified.
-- **Follow-up.** Confirm with Lex whether the change is still needed. Carry it forward if applicable and verify sign-in and cancellation on the configured HTTPS origin.
+- **Observed December 1, 2026 (Mountain Time). Status: Partially resolved December 1.** [6a8990e](https://github.com/cameronjohnboyle2-hub/is404intex/commit/6a8990ed7a7a660034cb4217a28b2fab70439a52) changed the Facebook SDK callback after [PR #3](https://github.com/cameronjohnboyle2-hub/is404intex/pull/3) merged. The [new `Website` login page](https://github.com/cameronjohnboyle2-hub/is404intex/blob/fe83fae03b7e36ca5c342418c5d0f4b1eb8600f1/login.html#L247-L259) now uses the same synchronous callback pattern. [`main`](https://github.com/cameronjohnboyle2-hub/is404intex/blob/5377db805a47ac341f8d5ba6b606b840c3e8d483/index.html#L285-L296) still uses the earlier async callback.
+- **Impact.** The two branches behave differently when invoking the Facebook SDK. Live sign-in and cancellation remain unverified.
+- **Follow-up.** Coordinate with Lex to carry the callback change into the branch selected for deployment and verify it on the configured HTTPS origin.
 
 ## Overnight handoff cites superseded readiness evidence
 
