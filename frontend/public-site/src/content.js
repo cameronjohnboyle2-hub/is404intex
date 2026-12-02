@@ -132,7 +132,9 @@ function approvedPublicItems(items, kind) {
  * contacts, consent records, and unapproved records.
  */
 export function normalizePublicContent(payload) {
-  if (!payload || typeof payload !== 'object') return { results: [], pillars: {} };
+  if (!payload || typeof payload !== 'object') {
+    return { results: [], pillars: {}, homepage: { stories: [], photos: [] } };
+  }
   const pillars = {};
   for (const pillar of content.pillars) {
     const source = payload.pillars?.[pillar.slug];
@@ -144,9 +146,18 @@ export function normalizePublicContent(payload) {
   return {
     results: approvedPublicItems(payload.results, 'results'),
     pillars,
+    // Optional extension for existing homepage media without a pillar association.
+    homepage: {
+      stories: approvedPublicItems(payload.homepage?.stories, 'stories'),
+      photos: approvedPublicItems(payload.homepage?.photos, 'photos'),
+    },
   };
 }
 
 export function publicContentEndpoint() {
-  return sameOriginFeedPath(import.meta.env?.VITE_PUBLIC_CONTENT_FEED_ENDPOINT, window.location.origin);
+  let endpoint = import.meta.env?.VITE_PUBLIC_CONTENT_FEED_ENDPOINT;
+  if (!endpoint && import.meta.env?.VITE_LOCAL_HOME_CONTENT === 'true') {
+    endpoint = '/api/public-content';
+  }
+  return sameOriginFeedPath(endpoint, window.location.origin);
 }

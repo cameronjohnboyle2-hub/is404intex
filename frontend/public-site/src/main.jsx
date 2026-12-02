@@ -8,6 +8,8 @@ import './styles.css';
 
 const sampleMode = import.meta.env.VITE_PUBLIC_SAMPLE_MODE === 'true';
 const content = contentForMode(sampleMode);
+const localContentMode = import.meta.env.VITE_LOCAL_HOME_CONTENT === 'true';
+const textSlotKeys = ['mission', 'vision', 'education', 'basic-needs', 'livelihoods'];
 const serverOwnedRoutes = new Set([content.links.staff]);
 
 function pathForHref(href) {
@@ -96,18 +98,19 @@ function Results({ results = content.results }) {
   </section>;
 }
 
-function HomePage({ publicContent }) {
+function HomePage({ publicContent, publicCopy, homeSections }) {
+  const homepageMedia = publicContent.homepage || { stories: [], photos: [] };
   return <>
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero-meta"><span>Solomon Islands / community rooted</span><span>Education · basic needs · livelihoods</span></div>
       <h1 id="hero-title">{content.headline.split('\n').map((line, i) => <React.Fragment key={line}>{i > 0 && <br />}{line}</React.Fragment>)}</h1>
-      <p className="mission">{content.mission}</p>
+      {publicCopy.mission && <p className="mission">{publicCopy.mission}</p>}
       {sampleMode && leadIllustration ? <figure className="lead-figure"><img src={leadIllustration} alt="Concept illustration of a community member at a shared wash station." /><figcaption><span>Practical community support, shaped by local needs.</span><span>AI-generated concept illustration · not a field photograph</span></figcaption></figure> :
         <figure className="lead-placeholder"><div aria-hidden="true">SR&amp;C</div><figcaption>Lead photograph pending client approval and documented permission.</figcaption></figure>}
     </section>
     <div className="editorial-grid">
       <section className="dispatch" aria-labelledby="story-title">
-        <p className="eyebrow">Our vision</p><h2 id="story-title">{content.vision}</h2>
+        <p className="eyebrow">Our vision</p>{publicCopy.vision && <h2 id="story-title">{publicCopy.vision}</h2>}
         <p>{content.purpose}</p>
         <AppLink className="text-link" href="/about">Meet SR&amp;C <span aria-hidden="true">↗</span></AppLink>
         <div className="pillars" id="work">
@@ -120,6 +123,30 @@ function HomePage({ publicContent }) {
       </section>
       <Results results={publicContent.results} />
     </div>
+    {homeSections.map(section => (
+      <section className="content-section" key={section.id}>
+        <p className="eyebrow">Community update</p>
+        <h2>{section.title}</h2>
+        <p>{section.body}</p>
+      </section>
+    ))}
+    {(homepageMedia.stories.length > 0 || homepageMedia.photos.length > 0) &&
+      <section className="content-section">
+        <p className="eyebrow">Fictional local test</p>
+        {homepageMedia.stories.map(story => (
+          <article key={story.id}>
+            <h2>{story.title}</h2>
+            <p>{story.summary}</p>
+          </article>
+        ))}
+        {homepageMedia.photos.map(photo => (
+          <figure key={photo.id}>
+            <img src={photo.url} alt={photo.alt} style={{ maxWidth: '100%', height: 'auto' }} />
+            <figcaption>{photo.title}</figcaption>
+          </figure>
+        ))}
+      </section>
+    }
     <section className="home-map-promo" aria-labelledby="map-title">
       <div><p className="eyebrow">Where we work</p><h2 id="map-title">Community-led work across the Solomon Islands.</h2>
       <p>Project locations and profiles will appear when details are approved for public sharing.</p></div>
@@ -139,14 +166,14 @@ function HomePage({ publicContent }) {
   </>;
 }
 
-function AboutPage() {
+function AboutPage({ publicCopy }) {
   return <div className="content-page">
     <PageIntro eyebrow="About SR&C" title="Rising together, caring forever.">
       <p>{content.purpose}</p>
     </PageIntro>
     <section className="content-section split-section">
-      <div><p className="eyebrow">Our vision</p><h2>{content.vision}</h2></div>
-      <div><p className="eyebrow">Our mission</p><p className="large-copy">{content.mission}</p></div>
+      <div><p className="eyebrow">Our vision</p>{publicCopy.vision && <h2>{publicCopy.vision}</h2>}</div>
+      <div><p className="eyebrow">Our mission</p>{publicCopy.mission && <p className="large-copy">{publicCopy.mission}</p>}</div>
     </section>
     <section className="content-section">
       <p className="eyebrow">The values that guide us</p>
@@ -163,11 +190,11 @@ function AboutPage() {
   </div>;
 }
 
-function WorkPage({ pathname, publicContent }) {
+function WorkPage({ pathname, publicContent, publicCopy }) {
   const activePillar = content.pillars.find((item) => pathname === `/work/${item.slug}`);
   if (pathname.startsWith('/work/') && !activePillar) return <UnavailablePage />;
   if (activePillar) return <div className="content-page">
-    <PageIntro eyebrow="Our work / program area" title={activePillar.title}><p>{activePillar.description}</p></PageIntro>
+    <PageIntro eyebrow="Our work / program area" title={activePillar.title}>{publicCopy[activePillar.slug] && <p>{publicCopy[activePillar.slug]}</p>}</PageIntro>
     <section className="content-section split-section"><div><p className="eyebrow">What this includes</p><h2>Support shaped around real needs.</h2></div>
       <ul className="detail-list">{activePillar.activities.map((activity) => <li key={activity}>{activity}</li>)}</ul>
     </section>
@@ -246,25 +273,69 @@ function UnavailablePage() {
   return <div className="content-page"><PageIntro eyebrow="Page unavailable" title="We couldn’t find that page."><p>Try a page in the main navigation or return to the SR&amp;C homepage.</p></PageIntro><AppLink className="nav-cta" href="/">Return home ↗</AppLink></div>;
 }
 
-function PageContent({ pathname, search, publicContent }) {
-  if (pathname === '/about') return <AboutPage />;
-  if (pathname === '/work' || pathname.startsWith('/work/')) return <WorkPage pathname={pathname} publicContent={publicContent} />;
+function PageContent({ pathname, search, publicContent, publicCopy, homeSections }) {
+  if (pathname === '/about') return <AboutPage publicCopy={publicCopy} />;
+  if (pathname === '/work' || pathname.startsWith('/work/')) return <WorkPage pathname={pathname} publicContent={publicContent} publicCopy={publicCopy} />;
   if (pathname === '/contact') return <ContactPage />;
   if (pathname === '/impact') return <div className="content-page"><ImpactMap /></div>;
   if (pathname === '/privacy') return <PrivacyPage />;
   if (pathname === '/inquire') return <InquiryPage key={search} />;
-  if (pathname === '/') return <HomePage publicContent={publicContent} />;
+  if (pathname === '/') return <HomePage publicContent={publicContent} publicCopy={publicCopy} homeSections={homeSections} />;
   return <UnavailablePage />;
 }
 
 function App() {
   const [location, setLocation] = useState(() => ({ pathname: window.location.pathname, search: window.location.search }));
   const [publicContent, setPublicContent] = useState({ results: content.results, pillars: {} });
+  // Local editable copy starts empty so withdrawn text never flashes before the API responds.
+  const [publicCopy, setPublicCopy] = useState(() => {
+    if (localContentMode) return {};
+    const copy = { mission: content.mission, vision: content.vision };
+    for (const pillar of content.pillars) copy[pillar.slug] = pillar.description;
+    return copy;
+  });
+  const [homeSections, setHomeSections] = useState([]);
   const pathname = location.pathname;
   useEffect(() => {
     const updatePath = () => setLocation({ pathname: window.location.pathname, search: window.location.search });
     window.addEventListener('popstate', updatePath);
     return () => window.removeEventListener('popstate', updatePath);
+  }, []);
+  useEffect(() => {
+    if (!localContentMode) return undefined;
+    const controller = new AbortController();
+
+    async function loadPublishedText() {
+      try {
+        const response = await fetch('/api/public/home-content', {
+          signal: controller.signal,
+          redirect: 'error',
+        });
+        if (!response.ok) throw new Error('Published text is unavailable.');
+        const payload = await response.json();
+        const copy = {};
+        for (const key of textSlotKeys) {
+          copy[key] = typeof payload.slots?.[key] === 'string' ? payload.slots[key] : '';
+        }
+        const sections = [];
+        if (Array.isArray(payload.sections)) {
+          for (const section of payload.sections) {
+            if (typeof section.id === 'string' && typeof section.title === 'string' && typeof section.body === 'string') {
+              sections.push(section);
+            }
+          }
+        }
+        setPublicCopy(copy);
+        setHomeSections(sections);
+      } catch (error) {
+        if (error.name === 'AbortError') return;
+        setPublicCopy({});
+        setHomeSections([]);
+      }
+    }
+
+    loadPublishedText();
+    return () => controller.abort();
   }, []);
   useEffect(() => {
     const endpoint = publicContentEndpoint();
@@ -284,7 +355,7 @@ function App() {
     document.title = `${pageName} | Solomon Rise & Care Association`;
   }, [pathname]);
   return <div id="top" className="page-shell"><Header pathname={pathname} />
-    <main id="main" tabIndex="-1"><PageContent pathname={pathname} search={location.search} publicContent={publicContent} /></main>
+    <main id="main" tabIndex="-1"><PageContent pathname={pathname} search={location.search} publicContent={publicContent} publicCopy={publicCopy} homeSections={homeSections} /></main>
     <Footer />
   </div>;
 }

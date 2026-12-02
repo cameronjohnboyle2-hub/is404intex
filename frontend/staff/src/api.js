@@ -46,7 +46,7 @@ const endpoints = {
   fieldSync: endpoint("VITE_STAFF_FIELD_SYNC_ENDPOINT"),
   inquiries: endpoint("VITE_STAFF_INQUIRIES_ENDPOINT"),
   content: endpoint("VITE_STAFF_CONTENT_ENDPOINT"),
-  publicResults: endpoint("VITE_STAFF_PUBLIC_RESULTS_ENDPOINT"),
+  publicResults: endpoint("VITE_STAFF_PUBLIC_RESULTS_ENDPOINT") || (import.meta.env.VITE_LOCAL_FIELD_TEST === "true" ? "/api/staff/public-results" : ""),
 };
 
 function endpointUrl(value, includeApiBase = true) {
@@ -112,7 +112,7 @@ const patchRecord = (name, id, changes) => request(recordUrl(name, id), { method
 export const productionPort = Object.freeze({
   async readSession(options) {
     const session = await request(endpointUrl(endpoints.session, false), options);
-    const user = session?.user || (session?.email ? { name: session.name || session.email, email: session.email } : null);
+    const user = session?.user || (session?.email ? { name: session.name || session.email, email: session.email, role: session.role } : null);
     if (!user) throw new ApiError("The session response is missing its authenticated user.");
     return { user, capabilities: session.capabilities || {} };
   },

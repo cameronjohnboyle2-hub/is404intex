@@ -11,12 +11,19 @@ const path = require("node:path");
 const express = require("express");
 const { OAuth2Client } = require("google-auth-library");
 
-const pagePath = path.join(__dirname, "index.html");
+const loginPagePath = path.join(__dirname, "login.html");
+const { normalizeRole, permissionsForRole } = require("./local-permissions");
 const publicDistDir = path.join(__dirname, "frontend", "public-site", "dist");
 const publicIndexPath = path.join(publicDistDir, "index.html");
 const staffDistDir = path.join(__dirname, "frontend", "staff", "dist");
 const staffIndexPath = path.join(staffDistDir, "index.html");
-const localHttps = process.env.NODE_ENV !== "production" || process.argv.includes("--https");
+// Explicit loopback-only HTTP option for development browser testing. HTTPS remains the default.
+const localHttp = process.argv.includes("--local-http");
+if (localHttp && (process.env.NODE_ENV === 'production' || process.env.ENABLE_LOCAL_STAFF_AUTH !== 'true' ||
+    (process.env.HOST && process.env.HOST !== '127.0.0.1'))) {
+  throw new Error('--local-http requires local database authentication, non-production mode, and 127.0.0.1 binding.');
+}
+const localHttps = !localHttp && (process.env.NODE_ENV !== "production" || process.argv.includes("--https"));
 const port = Number.parseInt((localHttps ? process.env.HTTPS_PORT : process.env.PORT) || "3000", 10);
 const localTlsDirectory = path.join(__dirname, ".localhost-tls");
 const localTlsKey = path.join(localTlsDirectory, "key.pem");
@@ -41,6 +48,19 @@ try {
   console.error("STAFF_PASSWORD_HASHES must be valid JSON.");
 }
 const googleClient = googleClientId ? new OAuth2Client(googleClientId) : null;
+const localStaffAuth = process.env.ENABLE_LOCAL_STAFF_AUTH === 'true';
+let localStaffPool;
+if (localStaffAuth) {
+  localStaffPool = require('./database/connection').createApplicationPool();
+}
+async function findLocalStaff(email) {
+  const result = await localStaffPool.query(
+    'SELECT staff_id, staff_first_name, staff_last_name, staff_email, staff_role FROM srca_demo.staff WHERE lower(trim(staff_email)) = $1 AND staff_access_active = true LIMIT 2',
+    [email],
+  );
+  return result.rows.length === 1 ? result.rows[0] : null;
+}
+const sessionCookieName = localHttp ? "src_staff_local_http_session" : "src_staff_session";
 const sessions = new Map();
 const passwordFailures = new Map();
 const sessionLifetimeMs = 8 * 60 * 60 * 1000;
@@ -105,15 +125,21 @@ function isSameOrigin(request, origin) {
   if (!origin || !request.headers.host) return false;
   try {
     const parsedOrigin = new URL(origin);
-    return parsedOrigin.host === request.headers.host &&
-      (parsedOrigin.protocol === "http:" || parsedOrigin.protocol === "https:");
+    return parsedOrigin.origin === `${request.socket.encrypted ? "https" : "http"}://${request.headers.host}`;
   } catch {
     return false;
   }
 }
 
-function startStaffSession(response, provider, email, name) {
-  if (!staffEmails.has(email)) {
+async function startStaffSession(response, provider, email, name) {
+  let staff = null;
+  if (localStaffAuth && provider === 'Email and password') {
+    staff = await findLocalStaff(email);
+    if (staff && !normalizeRole(staff.staff_role)) staff = null;
+  }
+  let accessAllowed = staffEmails.has(email);
+  if (localStaffAuth && provider === 'Email and password') accessAllowed = Boolean(staff);
+  if (!accessAllowed) {
     sendJson(response, 403, { error: `This ${provider} account is not on the staff access list.` });
     return;
   }
@@ -121,16 +147,17 @@ function startStaffSession(response, provider, email, name) {
   const sessionId = randomBytes(32).toString("base64url");
   sessions.set(sessionId, {
     email,
-    name,
+    name: staff ? [staff.staff_first_name, staff.staff_last_name].filter(Boolean).join(' ') : name,
+    staffId: staff?.staff_id,
     expiresAt: Date.now() + sessionLifetimeMs,
   });
-  sendJson(response, 200, { email, name }, {
-    "set-cookie": `src_staff_session=${sessionId}; HttpOnly; SameSite=Lax; Path=/; Max-Age=28800${secureCookie}`,
+  sendJson(response, 200, { email, name: staff ? [staff.staff_first_name, staff.staff_last_name].filter(Boolean).join(' ') : name }, {
+    "set-cookie": `${sessionCookieName}=${sessionId}; HttpOnly; SameSite=Lax; Path=/; Max-Age=28800${secureCookie}`,
   });
 }
 
 async function signInWithPassword(request, response) {
-  if (!staffEmails.size || !Object.keys(staffPasswordHashes).length) {
+  if ((!localStaffAuth && !staffEmails.size) || !Object.keys(staffPasswordHashes).length) {
     sendJson(response, 503, { error: "Traditional sign-in is not configured on the server." });
     return;
   }
@@ -146,7 +173,7 @@ async function signInWithPassword(request, response) {
       return;
     }
     const passwordRecord = staffPasswordHashes[email];
-    if (!email || password.length === 0 || password.length > 1024 || !passwordRecord || !staffEmails.has(email)) {
+    if (!email || password.length === 0 || password.length > 1024 || !passwordRecord || (!localStaffAuth && !staffEmails.has(email))) {
       sendJson(response, 401, { error: "Email or password is incorrect." });
       return;
     }
@@ -173,7 +200,7 @@ async function signInWithPassword(request, response) {
       return;
     }
     passwordFailures.delete(attemptKey);
-    startStaffSession(response, "Email and password", email, email);
+    await startStaffSession(response, "Email and password", email, email);
   } catch (error) {
     sendJson(response, error.statusCode || 400, { error: error.statusCode ? error.message : "Sign-in could not be completed." });
   }
@@ -228,7 +255,7 @@ async function signInWithFacebook(request, response) {
       sendJson(response, 403, { error: "Facebook must share your staff email address to sign in." });
       return;
     }
-    startStaffSession(response, "Facebook", email, profile.name || email);
+    await startStaffSession(response, "Facebook", email, profile.name || email);
   } catch (error) {
     sendJson(response, error.statusCode || 502, {
       error: error.statusCode ? error.message : "Facebook sign-in is unavailable. Please try again.",
@@ -241,6 +268,10 @@ async function handleRequest(request, response) {
   const pathname = url.pathname;
 
   if (request.method === "POST" && ["/auth/google", "/auth/facebook", "/auth/password"].includes(pathname)) {
+    if (localStaffAuth && pathname !== "/auth/password") {
+      sendJson(response, 503, { error: "Use local email and password sign-in for local database testing." });
+      return;
+    }
     if (!isSameOrigin(request, request.headers.origin)) {
       sendJson(response, 403, { error: "Sign-in request origin could not be verified." });
       return;
@@ -277,7 +308,7 @@ async function handleRequest(request, response) {
         sendJson(response, 401, { error: "Use a Google account with a verified email address." });
         return;
       }
-      startStaffSession(response, "Google", email, payload.name || email);
+      await startStaffSession(response, "Google", email, payload.name || email);
     } catch (error) {
       if (error.statusCode) {
         sendJson(response, error.statusCode, { error: error.message });
@@ -290,22 +321,47 @@ async function handleRequest(request, response) {
   }
 
   if (request.method === "GET" && pathname === "/auth/me") {
-    const sessionId = cookieValue(request, "src_staff_session");
+    const sessionId = cookieValue(request, sessionCookieName);
     const session = sessionId && sessions.get(sessionId);
     if (!session || session.expiresAt <= Date.now()) {
       if (sessionId) sessions.delete(sessionId);
       sendJson(response, 401, { error: "Not signed in." });
       return;
     }
-    sendJson(response, 200, { email: session.email, name: session.name });
+    let localStaff;
+    if (session.staffId) {
+      try {
+        const staff = await findLocalStaff(session.email);
+        if (!staff || staff.staff_id !== session.staffId) {
+          sessions.delete(sessionId);
+          sendJson(response, 401, { error: 'Staff access is no longer active.' });
+          return;
+        }
+        localStaff = staff;
+      } catch {
+        sendJson(response, 503, { error: 'Staff verification is unavailable.' });
+        return;
+      }
+    }
+    const role = normalizeRole(localStaff?.staff_role);
+    sendJson(response, 200, {
+      email: session.email,
+      name: session.name,
+      role: role || 'Unrecognized',
+      capabilities: permissionsForRole(localStaff?.staff_role),
+    });
     return;
   }
 
   if (request.method === "POST" && pathname === "/auth/logout") {
-    const sessionId = cookieValue(request, "src_staff_session");
+    if (!isSameOrigin(request, request.headers.origin)) {
+      sendJson(response, 403, { error: "Request origin could not be verified." });
+      return;
+    }
+    const sessionId = cookieValue(request, sessionCookieName);
     if (sessionId) sessions.delete(sessionId);
     sendJson(response, 200, { signedOut: true }, {
-      "set-cookie": `src_staff_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secureCookie}`,
+      "set-cookie": `${sessionCookieName}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secureCookie}`,
     });
     return;
   }
@@ -318,21 +374,108 @@ async function handleRequest(request, response) {
   }
 
   try {
-    const page = await readFile(pagePath, "utf8");
+    const page = await readFile(loginPagePath, "utf8");
     response.writeHead(200, {
       "content-type": "text/html; charset=utf-8",
       "cache-control": "no-store",
       "x-content-type-options": "nosniff",
     });
-    response.end(page.replace("__FACEBOOK_APP_ID__", facebookAppId));
+    let renderedPage = page.replace("__FACEBOOK_APP_ID__", facebookAppId);
+    renderedPage = renderedPage.replace("__LOCAL_STAFF_AUTH__", String(localStaffAuth));
+    if (localStaffAuth) {
+      renderedPage = renderedPage.replace('<script src="https://accounts.google.com/gsi/client" async defer></script>', '');
+    }
+    response.end(renderedPage);
   } catch (error) {
-    console.error("Could not read index.html:", error);
+    console.error("Could not read login.html:", error);
     response.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
     response.end("Could not load the staff sign-in page.");
   }
 }
 
 const app = express();
+// Local database mode must not contact identity providers, remote fonts, or other services.
+if (localStaffAuth) app.use((_req, res, next) => {
+  res.set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'");
+  next();
+});
+// These routes are local-only and recheck the staff record for every request.
+if (localStaffAuth) {
+  async function requireLocalStaff(req, res, next) {
+    const sessionId = cookieValue(req, sessionCookieName);
+    const session = sessionId && sessions.get(sessionId);
+    if (!session?.staffId || session.expiresAt <= Date.now()) {
+      return res.status(401).json({ error: 'Sign in required.' });
+    }
+
+    try {
+      const staff = await findLocalStaff(session.email);
+      if (!staff || staff.staff_id !== session.staffId) {
+        return res.status(401).json({ error: 'Staff access is no longer active.' });
+      }
+      if (!normalizeRole(staff.staff_role)) {
+        return res.status(403).json({ error: 'Staff access required.' });
+      }
+      req.localStaff = staff;
+      next();
+    } catch {
+      res.status(503).json({ error: 'Staff verification is unavailable.' });
+    }
+  }
+
+  // Every protected operation checks its capability on the server, not just in React.
+  function requirePermission(permission) {
+    return function checkPermission(req, res, next) {
+      requireLocalStaff(req, res, function staffVerified() {
+        const capabilities = permissionsForRole(req.localStaff.staff_role);
+        if (capabilities[permission] !== true) {
+          return res.status(403).json({ error: 'Your role cannot perform this action.' });
+        }
+        next();
+      });
+    };
+  }
+
+  const contentAccess = {
+    read: requirePermission('content.read'),
+    edit: requirePermission('content.edit'),
+    publish: requirePermission('content.publish'),
+  };
+  const fieldAccess = {
+    read: requirePermission('field.read'),
+    submit: requirePermission('field.submit'),
+    review: requirePermission('field.review'),
+    results: requirePermission('results.read'),
+  };
+
+  const contentRouter = require('./local-content')(
+    express, localStaffPool, requireLocalStaff, isSameOrigin, contentAccess,
+  );
+  const mediaRouter = require('./local-media')(
+    express, localStaffPool, requireLocalStaff, isSameOrigin, contentAccess,
+  );
+  const fieldRouter = require('./local-field')(
+    express, localStaffPool, requireLocalStaff, isSameOrigin, fieldAccess,
+  );
+  const publicContentRouter = require('./local-public-content')(
+    express, localStaffPool, mediaRouter.readPublicItem,
+  );
+  app.use('/api', contentRouter);
+  app.use('/api', mediaRouter);
+  app.use('/api', fieldRouter);
+  app.use('/api', publicContentRouter);
+  const inquiryAccess = {
+    read: requirePermission('inquiry.read'),
+    manage: requirePermission('inquiry.update'),
+    export: requirePermission('inquiry.export'),
+  };
+  app.use('/api', require('./local-staff-inquiries')(
+    express, localStaffPool, inquiryAccess, isSameOrigin,
+  ));
+}
+if (process.env.ENABLE_LOCAL_INQUIRIES === 'true') {
+  app.use('/api', require('./local-inquiries').localInquiryRouter(express, { pool: localStaffPool }));
+}
 app.disable("x-powered-by");
 
 function sendHtmlFile(response, filePath, missingMessage, cacheControl = "no-cache") {
@@ -416,7 +559,7 @@ const server = localHttps
     }, app)
   : http.createServer(app);
 
-const host = process.env.HOST || (process.env.NODE_ENV === "production" ? "0.0.0.0" : "127.0.0.1");
+const host = localHttp ? "127.0.0.1" : process.env.HOST || (process.env.NODE_ENV === "production" ? "0.0.0.0" : "127.0.0.1");
 server.listen(port, host, () => {
   console.log(`SR&C server listening at ${localHttps ? "https" : "http"}://${host}:${port}`);
   console.log("Routes: / (public), /staff/sign-in, /staff/admin, /staff/field/");
