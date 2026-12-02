@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './inquiry.css';
+import {useSiteCopy, LineBreaks} from './SiteCopy.jsx';
 import { buildInquiryPayload, inquiryEndpoint, inquiryPrefill, submitInquiry, validateInquiry } from './inquiry.js';
 
 const interestOptions = [
@@ -21,6 +22,7 @@ function initialValues() {
 }
 
 export default function InquiryPage() {
+  const copy = useSiteCopy();
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState('idle');
@@ -95,8 +97,8 @@ export default function InquiryPage() {
   return <section className="inquiry-page" aria-labelledby="inquiry-page-title" tabIndex="-1">
     <header className="inquiry-heading">
       <p className="inquiry-kicker">A note to SR&amp;C</p>
-      <h1 id="inquiry-page-title">Let’s find a way<br />to work together.</h1>
-      <p>Tell us a little about your interest. The team can follow up about education, basic needs, clean water, and community support.</p>
+      <h1 id="inquiry-page-title"><LineBreaks text={copy("inquire", "intro").title}/></h1>
+      <p>{copy("inquire", "intro").body}</p>
     </header>
 
     {!endpointAvailable && status !== 'success' && <p className="inquiry-notice" role="status">
@@ -105,8 +107,8 @@ export default function InquiryPage() {
 
     {status === 'success' ? <section className="inquiry-success" tabIndex="-1" ref={successRef} aria-labelledby="inquiry-success-title">
       <p className="inquiry-kicker">Message received</p>
-      <h2 id="inquiry-success-title">Thank you for reaching out.</h2>
-      <p>Your inquiry was sent to SR&amp;C. The team can follow up using the contact information you provided.</p>
+      <h2 id="inquiry-success-title">{copy("inquire", "success").title}</h2>
+      <p>{copy("inquire", "success").body}</p>
       <a href="/">Return to the homepage</a>
     </section> : <form className="inquiry-form" onSubmit={handleSubmit} noValidate>
       <div className="inquiry-form-intro"><span>Your details</span><span>Fields marked required are needed to send your message.</span></div>

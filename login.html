@@ -210,6 +210,11 @@
     </main>
 
     <script>
+      const localTestLogin = __LOCAL_TEST_LOGIN_PREFILL__;
+      if (localTestLogin) {
+        document.getElementById("email").value = localTestLogin.email;
+        document.getElementById("password").value = localTestLogin.password;
+      }
       const loginCard = document.querySelector(".login-card");
       const accountPage = document.getElementById("account-page");
       const accountEmail = document.getElementById("account-email");
