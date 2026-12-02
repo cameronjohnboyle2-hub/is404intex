@@ -28,8 +28,10 @@ export function AdminApp() {
     <p className="side-label">WORKSPACE</p><nav aria-label="Staff workspace navigation" className="side-nav">
       {adminNav.map(([to, label, icon]) => {
         const active = path === to || (to !== "/staff/admin" && path.startsWith(to + "/"));
-        const count = label === "Field submissions" ? snapshot.fieldEntries.filter((entry) => entry.status === "pending").length
-          : label === "Inquiries" ? snapshot.inquiries.filter((item) => item.status === "awaiting_response").length : null;
+        const fieldCountAvailable = isDemo || snapshot.available?.fieldEntries;
+        const inquiryCountAvailable = isDemo || snapshot.available?.inquiries;
+        const count = label === "Field submissions" ? (fieldCountAvailable ? snapshot.fieldEntries.filter((entry) => entry.status === "pending").length : "—")
+          : label === "Inquiries" ? (inquiryCountAvailable ? snapshot.inquiries.filter((item) => item.status === "awaiting_response").length : "—") : null;
         return <Link key={to} to={to} className={"side-link " + (active ? "active" : "")}><span className="side-icon">{icon}</span><span>{label}</span>{count !== null && <span className={"side-count " + (label === "Inquiries" ? "side-count-warm" : "")}>{count}</span>}</Link>;
       })}
     </nav><div className="sidebar-bottom"><div className="avatar">{(session?.user?.name || "S").split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</div><div><strong>{session?.user?.name || "Staff member"}</strong><small>{isDemo ? "Program coordinator · demo" : role}</small></div></div>

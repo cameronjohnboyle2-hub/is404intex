@@ -1,0 +1,125 @@
+import { createServer, request as httpRequest } from "node:http";
+
+export const makeFeeRecord = (overrides = {}) => ({
+  id: "fee-fictional-01",
+  clientId: "client-fictional-01",
+  type: "school_fee",
+  title: "Term 2 school-fee support",
+  project: "School access",
+  community: "Gizo Island",
+  site: "Gizo Community School",
+  visitDate: "2026-12-01",
+  participantReference: "STU-DEMO-01",
+  amount: 850,
+  consent: { participant: true, guardian: true, publicShare: true },
+  involvesChild: true,
+  peopleInMedia: [],
+  status: "pending",
+  syncStatus: "synced",
+  createdAt: "2026-12-01T10:00:00.000Z",
+  notes: "Fictional school visit.",
+  ...overrides,
+});
+
+const json = (response, status, value) => {
+  response.writeHead(status, { "content-type": "application/json" });
+  response.end(JSON.stringify(value));
+};
+
+export async function createMockStaffServer() {
+  const state = {
+    session: { user: { id: "demo-staff", name: "Mele L.", email: "mele@example.invalid" }, capabilities: {} },
+    fieldEntries: [],
+    inquiries: [],
+    content: [],
+    publicResults: [],
+    calls: [],
+    updates: [],
+    nextPatchStatus: 0,
+    nextFieldReadStatus: 0,
+  };
+
+  const server = createServer(async (request, response) => {
+    const url = new URL(request.url, "http://127.0.0.1");
+    state.calls.push({ method: request.method, path: url.pathname });
+    const readBody = async () => {
+      let body = "";
+      for await (const chunk of request) body += chunk;
+      return body ? JSON.parse(body) : {};
+    };
+    if (url.pathname === "/auth/me" && request.method === "GET") return json(response, 200, state.session);
+    if (url.pathname === "/auth/logout" && request.method === "POST") {
+      response.writeHead(204); response.end(); return;
+    }
+    if (url.pathname === "/api/mock/field" && request.method === "GET") {
+      if (state.nextFieldReadStatus) {
+        const status = state.nextFieldReadStatus;
+        state.nextFieldReadStatus = 0;
+        return json(response, status, { error: "mock field feed unavailable" });
+      }
+      return json(response, 200, state.fieldEntries);
+    }
+    if (url.pathname === "/api/mock/inquiries" && request.method === "GET") return json(response, 200, state.inquiries);
+    if (url.pathname === "/api/mock/content" && request.method === "GET") return json(response, 200, state.content);
+    if (url.pathname === "/api/mock/results" && request.method === "GET") return json(response, 200, state.publicResults);
+    if (url.pathname.startsWith("/api/mock/field/") && request.method === "PATCH") {
+      if (state.nextPatchStatus) {
+        const status = state.nextPatchStatus;
+        state.nextPatchStatus = 0;
+        return json(response, status, { error: "mock decision refused" });
+      }
+      const id = decodeURIComponent(url.pathname.slice("/api/mock/field/".length));
+      const changes = await readBody();
+      state.updates.push({ id, changes });
+      const index = state.fieldEntries.findIndex((entry) => entry.id === id);
+      if (index < 0) return json(response, 404, { error: "entry not found" });
+      state.fieldEntries[index] = { ...state.fieldEntries[index], ...changes };
+      state.publicResults = state.fieldEntries.filter((entry) => entry.status === "approved" && entry.approvedPublicly).map(({ privateEvidence, participantReference, ...publicFields }) => publicFields);
+      return json(response, 200, { item: state.fieldEntries[index] });
+    }
+    return json(response, 404, { error: "mock endpoint not found" });
+  });
+
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  const base = "http://127.0.0.1:" + address.port;
+  return {
+    state,
+    fetch(input, options) {
+      const raw = typeof input === "string" ? input : input.url;
+      const target = new URL(raw.startsWith("/") ? base + raw : raw);
+      return new Promise((resolve, reject) => {
+        const req = httpRequest(target, {
+          method: options?.method || "GET",
+          headers: options?.headers,
+        }, (res) => {
+          const chunks = [];
+          res.on("data", (chunk) => chunks.push(chunk));
+          res.on("end", () => {
+            const body = Buffer.concat(chunks).toString("utf8");
+            resolve({
+              status: res.statusCode || 0,
+              ok: (res.statusCode || 0) >= 200 && (res.statusCode || 0) < 300,
+              json: async () => body ? JSON.parse(body) : null,
+            });
+          });
+        });
+        req.on("error", reject);
+        if (options?.body) req.write(options.body);
+        req.end();
+      });
+    },
+    close: () => new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve())),
+    reset({ session, fieldEntries = [], inquiries = [], content = [], nextPatchStatus = 0, nextFieldReadStatus = 0 } = {}) {
+      state.session = session || { user: { id: "demo-staff", name: "Mele L.", email: "mele@example.invalid" }, capabilities: {} };
+      state.fieldEntries = structuredClone(fieldEntries);
+      state.inquiries = structuredClone(inquiries);
+      state.content = structuredClone(content);
+      state.publicResults = state.fieldEntries.filter((entry) => entry.status === "approved" && entry.approvedPublicly);
+      state.calls.length = 0;
+      state.updates.length = 0;
+      state.nextPatchStatus = nextPatchStatus;
+      state.nextFieldReadStatus = nextFieldReadStatus;
+    },
+  };
+}

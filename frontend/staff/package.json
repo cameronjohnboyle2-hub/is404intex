@@ -6,13 +6,21 @@
   "scripts": {
     "dev:demo": "vite --mode demo --host 127.0.0.1 --port 4174",
     "build": "vite build",
-    "preview:demo": "vite preview --mode demo --host 127.0.0.1 --port 4175"
+    "preview:demo": "vite preview --mode demo --host 127.0.0.1 --port 4175",
+    "test:production": "node --env-file=test/production.env ./node_modules/vitest/vitest.mjs run test/production-flows.test.jsx",
+    "test:demo": "node --env-file=test/demo.env ./node_modules/vitest/vitest.mjs run test/demo-offline.test.jsx"
   },
   "dependencies": {
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
-    "vite": "^7.2.2"
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.13",
+    "fake-indexeddb": "^6.2.8",
+    "jsdom": "^31.0.1",
+    "vite": "^7.2.2",
+    "vitest": "^5.1.2"
   }
 }

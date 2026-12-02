@@ -83,7 +83,14 @@ async function request(url, { method = "GET", body, signal } = {}) {
       if (response.ok) throw new ApiError("Staff service returned an unreadable response. Your change was not confirmed.", response.status);
     }
   }
-  if (response.status === 401) throw new ApiError("Your staff session has expired. Sign in again to continue.", 401, payload);
+  if (response.status === 401) {
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("srnc:staff-session-expired", {
+        detail: { message: "Your staff session has expired. Sign in again to continue." },
+      }));
+    }
+    throw new ApiError("Your staff session has expired. Sign in again to continue.", 401, payload);
+  }
   if (response.status === 403) throw new ApiError("Your staff account does not have permission for this action.", 403, payload);
   if (!response.ok) throw new ApiError(payload?.error || payload?.message || `Staff service returned ${response.status}.`, response.status, payload);
   return payload;
