@@ -2,7 +2,24 @@
 
 **Updated Wednesday December 2, 2026, 7:01 a.m. Mountain Time (MST, UTC−07:00).**
 **Overnight dispatch ended at 7:00 a.m. Mountain. The hourly automation has been deleted.** Sol managed/reviewed; Luna implemented. Further integration decisions remain with the team.
-[Coordination issue #1](https://github.com/cameronjohnboyle2-hub/is404intex/issues/1) · [single handoff draft PR #9](https://github.com/cameronjohnboyle2-hub/is404intex/pull/9).
+[Coordination issue #1](https://github.com/cameronjohnboyle2-hub/is404intex/issues/1) · [overnight handoff PR #9](https://github.com/cameronjohnboyle2-hub/is404intex/pull/9).
+
+## Independent integration review — December 2
+
+The review started at `main` commit `5377db805a47ac341f8d5ba6b606b840c3e8d483` and verified the exact five draft heads. The isolated integration candidate `0aeaafad6f1bf17ddf42528f91c60a444f698bc7` contained the corrected staff and public heads below, plus the original readiness, guide, and handoff heads. Subsequent changes to those three PRs were documentation only.
+
+| PR | Reviewed and merged head | Resulting main commit |
+| --- | --- | --- |
+| [#11 Staff verification](https://github.com/cameronjohnboyle2-hub/is404intex/pull/11) | `ec4cc73b20a219069fb74d347390c9bc1f4044d7` | `f30bad56e4787f45f365f31fdb495204391987d3` |
+| [#12 Public acceptance](https://github.com/cameronjohnboyle2-hub/is404intex/pull/12) | `669a2c2cab3b08940fcaa9103652efc3a1087dd5` | `b979b407420a9e7571c7b4441dd0af27d6121ba8` |
+| [#10 Demo readiness](https://github.com/cameronjohnboyle2-hub/is404intex/pull/10) | `131c970d74b1453ef0f5487ec2e4dd1a0c55695b` | `1c45a88cb4f3b25bcb5b90e9817c6992c4a1c1ea` |
+| [#13 Staff guide](https://github.com/cameronjohnboyle2-hub/is404intex/pull/13) | `d2c80c3d9b8d7eeb3067b792a9cbe9f138ce9dfd` | `0226685c2dc851f980e1adf107d5133f6c111177` |
+
+Independent local checks passed fresh locked installs at the root and in both frontends, both production-default builds, the explicit staff demo build, 18 public unit tests, 7 readiness tests, 13 staff fixture tests, 2 staff IndexedDB tests, 12 public Chrome checks, the staff Chrome field-shell and draft preview checks, and 16 anonymous Express route checks. Public browser builds stayed isolated even with conflicting fictional Vite settings. Both browser harnesses write new screenshots outside the checked-in overnight evidence.
+
+Nolan still owns the real API and committed database write/read-back, the data-backed pending metric, review/audit, and the approved-only feed. Lex still owns deployed identity and server authorization, production sync and private media, HTTPS, and AWS evidence. The local checks use fictional fixtures and cover route delivery, frontend behavior, and the offline shell. SR&C staff acceptance remains pending.
+
+The sections below record the original overnight dispatch and its evidence.
 
 ## Morning summary — 7:01 a.m. Mountain
 
@@ -14,21 +31,21 @@ Four reviewable draft PRs are ready:
 
 Worker-run combined local evidence: both production builds passed; public18 unit, readiness7 CLI, public12 browser, staff field-shell and16 anonymous route checks passed. Later reviewed staff test/docs-only delta passed13 production fixture+2demo checks in the same candidate. No actual server capabilities, committed DB write/read-back, production sync, public publication, AWS evidence, deployed acceptance or real SR&C user acceptance was established.
 
-**Nolan next:** provide authoritative IS402 artifacts and actual API contracts; prove one committed fictional application write/read-back and data-backed staff metric/review/feed. **Lex next:** confirm deployed auth/capabilities/sync and HTTPS/AWS evidence; team reviewer decides integration of drafts. Supabase test fixtures do not replace AWS RDS evidence. Main is still5377db8 and worker heads in the table remain unchanged.
+**Nolan next:** provide authoritative IS 402 artifacts and actual API contracts. Prove one committed fictional application write and read-back, a data-backed staff metric, field review, and the approved public feed. **Lex next:** confirm deployed authentication, capabilities, sync, HTTPS, and AWS evidence. At dispatch close, main was at `5377db8` and the worker heads matched the table below.
 
 No merges, deployments, access changes, shared database changes or course submissions by this sprint. No manager implementation. The automation was deleted after the final check; workers remain idle and source folders preserved.
 
-## Current decision
+## Decision at dispatch close
 
 Ready independent frontend, verification and staff-guide work is complete in **unmerged draft PRs**. Both assigned Luna developers are idle; the third is reserve. No new contract, source artifact or independently ready task appeared at this check. Do not create speculative changes merely to occupy workers. No further overnight assignments or scheduled checks remain. Both workers are idle; integration decisions are handed to the team.
 
 No merges, deployments, access changes, shared database changes or course submissions were performed. Sol made no implementation edits and did not rerun developer tests. Manager verification was read-only review of actual diffs, branch/PR metadata, reports and selected saved screenshots.
 
-## Current source and review inventory
+## Source and review inventory at dispatch close
 
-GitHub main remains **5377db805a47ac341f8d5ba6b606b840c3e8d483**. Default/reconciliation work and actual deployed code are separate concerns. All worker PRs target main and remain drafts.
+GitHub main was at **5377db805a47ac341f8d5ba6b606b840c3e8d483**. All worker PRs targeted main and were still drafts at that checkpoint.
 
-| PR / owner | Current checked head | Changed paths / result |
+| PR / owner | Head at dispatch close | Changed paths / result |
 | --- | --- | --- |
 | [#10 Demo readiness](https://github.com/cameronjohnboyle2-hub/is404intex/pull/10), Sol's Lackey Luna | 344ddc10bdcd5c7f2ff6b1f4a87202985ec8f3cf | scripts/demo-readiness.mjs; test/demo-readiness.test.mjs; docs/demo-readiness/**. GET-only CLI, sanitized reports, owner checklist, IS402 source-gap map and combined-candidate verification. |
 | [#11 Staff verification](https://github.com/cameronjohnboyle2-hub/is404intex/pull/11), Luna Sketch builder | 7a10aa3ea7fa40ad1d04ab49a5a4abe831a192bf | frontend/staff source/test/tooling, OVERNIGHT_VERIFICATION.md and docs/staff-field-runtime/**. Unavailable badges, 401 clearing, preview crash fix, system fonts, permission/review/publication and local offline/shell evidence. |
@@ -39,9 +56,9 @@ PR #2 route integration and PR #8 frontend handoff were previously merged; PR #7
 
 ## Local checkouts and worker status
 
-- **Luna Sketch builder**, chat 01a232f1-4377-7440-a7a6-863e0a8c1783, host local: C:/Users/camer/Documents/INTEX/overnight-work/staff-verification, branch feat/overnight-staff-verification. Finished/idle; head stable. Untracked dist-proof-*, dist-runtime-* and dist-fontfix-* are generated build outputs, not PR content. Preserve rather than stage or delete other work.
-- **Sol's Lackey Luna**, chat 01a2332a-edde-7802-84e8-d363dbb10c6a, host local: separate demo-readiness / public-accessibility / staff-guide checkouts under C:/Users/camer/Documents/INTEX/overnight-work/. Branches feat/overnight-demo-readiness, feat/overnight-public-accessibility, docs/overnight-staff-guide. Finished/idle.
-- Independent Mockups Luna, chat 01a232f1-29ec-7431-b63f-7e99215e5d9c: reserve; no duplicate task dispatched.
+- **Luna Sketch builder** completed staff verification in `overnight-work/staff-verification` on `feat/overnight-staff-verification`. The `dist-proof-*`, `dist-runtime-*`, and `dist-fontfix-*` folders held local build outputs.
+- **Sol's Lackey Luna** completed separate demo-readiness, public-accessibility, and staff-guide work in checkouts under `overnight-work/`.
+- Independent Mockups Luna remained in reserve.
 - Staff-guide candidate retest used its own staff-guide-validation clone, not the staff worker's checkout. Combined review candidate is a plain disposable directory, not a Git integration branch.
 
 ## Verification actually recorded
@@ -111,7 +128,7 @@ Issue#1 records Nolan's DB/review/inquiry/content/public-feed ownership and Lex'
 
 Read current main AGENTS.md, public/staff/mobile scopes, frontend integration docs/contracts, relevant actual source, PR metadata/diffs and issue comments. Shared guide deadline: ThursdayDec3 11:59p.m. Mountain; presentations FridayDec4. Requested official brief https://intex.schuetzler.net/projects/intex-f26 was unreachable in both manager and worker retrieval attempts; exact official rubric text was not newly verified tonight. Guide requirements and prior artifact audit remain clearly identified sources.
 
-No credentials, private beneficiary/media or real contact records were requested or published. Automatic review rejected some worker-to-manager status messages; workers did not retry around rejection, and manager read their chats directly.
+The overnight review used fictional fixtures and local evidence.
 
 ## Checkpoint and morning handoff plan
 
