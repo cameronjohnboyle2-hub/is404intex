@@ -1,6 +1,6 @@
 # INTEX overnight handoff
 
-Last updated: **Tuesday December 1, 2026, 11:27 p.m. Mountain Time (MST, UTC−07:00)**.
+Last updated: **Wednesday December 2, 2026, 12:06 a.m. Mountain Time (MST, UTC−07:00)**.
 Sprint ends **Wednesday December 2, 2026, 7:00 a.m. Mountain Time**.
 Manager: Sol Builder. Implementation: existing Luna chats. Context: [coordination issue #1](https://github.com/cameronjohnboyle2-hub/is404intex/issues/1). Shared review: [draft PR #9](https://github.com/cameronjohnboyle2-hub/is404intex/pull/9).
 
@@ -22,9 +22,9 @@ This is the single manager-maintained overnight handoff. Keep updates in this fi
 **Intent:** reduce Wednesday demo integration risk and verify the staff metric/queue and failure paths without taking over Nolan or Lex's backend.
 
 - Worker: **Luna Sketch builder**, chat `01a232f1-4377-7440-a7a6-863e0a8c1783`, host local.
-- Dispatch: resumed at 11:26 p.m. MST after a usage-limit failure stopped the earlier turn. The retry time has passed; current turn is active rerunning the bounded suite. Existing uncommitted work is preserved in the same checkout, not duplicated or overwritten.
+- Dispatch: primary completed after resuming usage-limit failure; clean local branch and actual PR diff/handoff reviewed at 12:04 a.m. Runtime evidence follow-up below is active in same checkout/PR.
 - Assigned checkout: `C:/Users/camer/Documents/INTEX/overnight-work/staff-verification`.
-- Verified local branch: `feat/overnight-staff-verification` at the baseline SHA. No feature commit/PR yet.
+- Verified branch: `feat/overnight-staff-verification`, current reviewed head `a7f6996c03a39038b65d26769b41479a29ecf564`, [draft PR #11](https://github.com/cameronjohnboyle2-hub/is404intex/pull/11) into main.
 - Primary owned paths: `frontend/staff/test/**` or `tests/**`, isolated staff test tooling/package files if needed, small demonstrated fixes in `frontend/staff/src/**`, and `frontend/staff/OVERNIGHT_VERIFICATION.md`.
 - Entry points: `src/api.js` productionPort, `context.jsx` AppProvider/can, `admin.jsx` pending metric/review, `field.jsx`, `store.js`.
 - Build order: inspect current main → reproducible production adapter/browser fixtures → capability/read denial and session expiry checks → metric/queue consistency and approved/rejected decisions → only demonstrated frontend fixes → focused tests + production staff build + 1440px admin / 390px field visual review → draft PR into main.
@@ -33,6 +33,8 @@ This is the single manager-maintained overnight handoff. Keep updates in this fi
 - Compatible follow-up: existing IndexedDB demo persistence across reload; stable client ID on retries; failed sync retention; concurrent retry behavior; guardian/media consent validation. Fix only proven frontend/device defects.
 - Stop boundary: no root server/auth/schema/shared API/deployment/sync-protocol changes. For backend mismatches document owner and exact next action, then continue independent tests.
 - Earlier worker progress at 7:37 p.m. MST: reports local fictional-HTTP production UI checks 7/7, fake IndexedDB offline retry check 1/1, and default demo=false production build passing. Reports browser review at 1440x900 admin and 390x844 field with no field horizontal overflow. Two frontend fixes reported: truthful unavailable sidebar counts and clearing staff data on 401. Inquiry/content coverage and documentation/commit/draft PR still in progress. These are provisional worker-reported outcomes; no final diff or proof files reviewed and no tests rerun by manager. No real backend/identity/capability/DB metric/production sync proof.
+
+- Final primary worker-reported verification: production UI tests 8/8 (fictional localhost HTTP), demo offline test 1/1 (fake IndexedDB), production build with demo unset, visual demo admin1440x900 and field390x844. Inline screenshots were not saved; this evidence gap is explicitly assigned next. Manager reviewed actual admin.jsx/api.js/context.jsx/vite config diffs and OVERNIGHT_VERIFICATION.md, not rerunning tests. Changes are unavailable sidebar badges and 401 API-expiry event clearing the session/snapshot. No actual server permission, database or production sync proof.
 
 ### B. Non-destructive demo-readiness evidence package
 
@@ -59,17 +61,37 @@ This is the single manager-maintained overnight handoff. Keep updates in this fi
 **Intent:** client must-have #90 browser proof and narrowly evidenced frontend fixes, independent of staff/backend work.
 
 - Worker: Sol's Lackey Luna, same authorized chat as B. Accepted and active at 11:27 p.m. MST.
-- Assigned NEW isolated checkout: `C:/Users/camer/Documents/INTEX/overnight-work/public-accessibility`; branch `feat/overnight-public-accessibility` from refreshed main (currently unchanged at `5377db805a47ac341f8d5ba6b606b840c3e8d483`). Actual branch/commit/PR confirmation pending. PR #10 stays untouched.
+- Verified checkout: `C:/Users/camer/Documents/INTEX/overnight-work/public-accessibility`; branch `feat/overnight-public-accessibility`, reviewed head `73aebc1ef63d5d04d626a6c50f8f977cf8b38bba`, [draft PR #12](https://github.com/cameronjohnboyle2-hub/is404intex/pull/12) into main from baseline5377db8. PR #10 stays untouched.
 - Owned: public-site tests/e2e, necessary isolated test tooling/package/config, small proven public source fixes, `docs/public-accessibility/**`. Staff, root server/packages, auth/schema/deployment are excluded.
 - Entry points: `frontend/public-site/src/InquiryPage.jsx`, `inquiry.js`, `main.jsx`, `styles.css`, `inquiry.css` and `INQUIRY_API.md`; follow current AGENTS/public scope.
 - Build order: inspect source/contracts → real-browser acceptance at 1440/390px → prove skip-link/tab/focus/menu behavior and hidden-link handling → donor/university/business prefills and /staff/sign-in destination without login → labeled/associated required errors, explicit consent, failed mock submit retaining values, unset endpoint never POST/success → fix only evidenced frontend defects → current public tests and focused browser checks + production build → proof and draft PR into main.
 - Use local fictional mock HTTP only for POST success/failure cases; no shared or deployed writes. Do not redesign Field Desk or invent privacy/contact approval.
 - Compatible follow-up: inspect production sample-mode-off bundle for unintended fictional data/artwork shipping or misleading exposure; address only demonstrated issue while preserving explicitly enabled local samples.
-- Stop API/auth/schema/policy changes at Nolan/Lex/client owner; no merges/deploys/submissions. Actual outcomes are pending, no comprehensive WCAG certification claimed.
+- Stop API/auth/schema/policy changes at Nolan/Lex/client owner; no merges/deploys/submissions. Worker reports18 existing tests,8 Playwright checks at1440x1000/390x844, production builds, error associations and production-only sample-artifact exclusion. Manager read actual source/config/runner/handoff and opened desktop homepage and unconfigured mobile inquiry proof. Mock POST is local fictional only. No comprehensive WCAG certification.
+- **Visual review correction pending:** saved full-page desktop shows pillar descriptions and yellow support labels squeezed into roughly40px columns despite available width; footer staff label also narrow. Overflow checks missed it. Manager directed Luna to prioritize a bounded CSS/DOM correction in SAME PR12, add readable-width regression, regenerate desktop/mobile proof and visually inspect all sections before proceeding to guide. No manager code edits.
 
 ## Check-in record — Tuesday 11:27 p.m. MST
 
 Current main is unchanged at dispatch SHA; GitHub lists draft PRs #9 (manager docs) and #10 (readiness) and no new owner API agreement in issue #1. Reviewed current PR #10 follow-up/head and worker evidence. Staff worker had stopped on usage limit; resumed existing work successfully, now rerunning tests. Public worker accepted the independent accessibility task. Third chat remains reserve; no duplicate staff checkout/task was dispatched. No manager implementation edits, database operations, auth/access changes, merges or deployments. Remaining production and coursework evidence gaps below are unchanged.
+
+### D. Field-shell runtime / load-budget evidence — active
+
+- Worker: Luna Sketch builder; same staff-verification checkout/branch and PR #11; accepted and active.
+- Owned extension: `frontend/staff/public/field/sw.js` / manifest only for demonstrated shell defects, staff e2e/test tooling, `docs/staff-field-runtime/**`. No backend or production sync implementation.
+- Order: inspect SW/registration → isolated production and explicit demo outputs → real-browser390/360 field registration and offline cached navigation → verify public/admin outside worker control and API/auth not cached → measure fresh-load bytes toward under1MB, honestly including unified admin assets → save missing1440 admin/390 field screenshots plus cache/offline/size proof → focused tests/build/handoff in same PR11.
+- Follow-up: local shell-update/cache-version behavior, only fixing reproduced bugs. Offline shell is not proof of authenticated offline data or production sync. No Android certification, credential/private cache or shared data work.
+
+### E. Staff operating guide — accepted, queued behind public layout correction
+
+- Worker: Sol's Lackey Luna; assigned NEW checkout `C:/Users/camer/Documents/INTEX/overnight-work/staff-guide`, branch `docs/overnight-staff-guide` from main, owns ONLY `docs/staff-guide/**`. Existing PR10/12 preserved.
+- Read current staff source/README/scope and PR11 handoff. Write concise exact-label workflow guide for review/rejection/evidence-consent, draft/preview/publish/withdraw, inquiry follow-up and supported Admin export, sign-in/out owner requirements.
+- Separate production readiness prerequisites (identity-only session, missing capabilities/APIs) from explicit local fictional demo walkthrough. Validate steps in own isolated browser/store; no shared DB or real identities. Mark unsupported actions pending rather than invent buttons. Record no real client-user acceptance yet.
+- Follow-up: maintainer recovery/ownership/backup/restore/revocation and client acceptance checklist; MFA recovery pending because MFA is not implemented. No new operational policy, access changes, submissions or source edits.
+- Expected outputs: guide/quick-start, VALIDATION.md with actual observations and HANDOFF.md, draft docs-only PR into main linked#1/#9. Public layout correction takes priority.
+
+## Check-in record — Wednesday 12:06 a.m. MST
+
+Main unchanged at5377db8; no new owner API agreement on issue#1. PR11 and PR12 now exist as drafts; manager reviewed their actual diffs/handoffs read-only. PR11 test/build results remain worker-run; saved browser proof assigned next. PR12 tests passed but manager full-page screenshot review found a genuine desktop readability defect; returned to developer with specific reproduction and regression request. Staff worker accepted runtime/load evidence task; public worker accepted guide but is redirected to fix PR12 first. Both active, third reserved. No implementation by manager, merge/deploy/access or database changes.
 
 ### Reserve
 
