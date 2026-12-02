@@ -204,3 +204,81 @@ test('local fixture success is isolated and only illustrates the frontend respon
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
   await page.screenshot({ path: resolve(screenshots, 'mobile-inquiry-local-success-390.png'), fullPage: true });
 });
+
+test('production impact map stays empty and keyboard-usable at desktop and mobile widths', async ({ page }) => {
+  const external = await recordExternalRequests(page, 'http://127.0.0.1:4185');
+  for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/impact');
+    await expect(page.getByRole('heading', { name: 'A closer look at where work is happening.' })).toBeVisible();
+    await expect(page.getByRole('status')).toContainText('after the approved project feed is connected');
+    await expect(page.locator('.impact-map__marker, .impact-map__location, .impact-map__plot')).toHaveCount(0);
+    await expect(page.getByText(/LOCAL QA ONLY|PRIVATE QA RECORD|fictional/i)).toHaveCount(0);
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.skip-link')).toBeFocused();
+    if (viewport.width === 390) {
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+      await expect(page.locator('.menu-toggle')).toBeFocused();
+      await page.locator('.menu-toggle').press('Space');
+      await expect(page.locator('.menu-toggle')).toHaveAttribute('aria-expanded', 'true');
+    } else {
+      await page.keyboard.press('Enter');
+      await expect(page.locator('#main')).toBeFocused();
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+  }
+  expect(external).toEqual([]);
+});
+
+test('local impact fixture filters to valid public items and keeps map, list, detail and links aligned', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('http://127.0.0.1:4187/impact');
+  const map = page.locator('.impact-map');
+  await expect(map.getByRole('heading', { name: 'LOCAL QA ONLY: Education support' })).toBeVisible();
+  await expect(map.getByRole('heading', { name: 'LOCAL QA ONLY: Community garden' })).toHaveCount(0);
+  await expect(map.locator('.impact-map__marker')).toHaveCount(2);
+  await expect(map.locator('.impact-map__location')).toHaveCount(2);
+  await expect(map.getByText(/PRIVATE QA RECORD|UNAPPROVED QA RECORD|OUTSIDE QA RECORD|UNKNOWN QA RECORD|DUPLICATE QA RECORD/)).toHaveCount(0);
+  await expect(map.locator('.impact-map__detail a')).toHaveAttribute('href', '/work/education');
+
+  await map.locator('.impact-map__marker').nth(1).focus();
+  await map.locator('.impact-map__marker').nth(1).press('Space');
+  await expect(map.getByRole('heading', { name: 'LOCAL QA ONLY: Community garden' })).toBeVisible();
+  await expect(map.locator('.impact-map__detail img')).toHaveAttribute('alt', 'Fictional illustration used to verify the local map image slot.');
+  await expect(map.locator('.impact-map__detail img')).toHaveAttribute('src', '/__fixture/local-illustration.svg');
+  await expect(map.locator('.impact-map__marker').nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await map.getByRole('button', { name: 'Projects' }).click();
+  await expect(map.locator('.impact-map__marker')).toHaveCount(1);
+  await expect(map.locator('.impact-map__location')).toHaveCount(1);
+  await expect(map.getByRole('heading', { name: 'LOCAL QA ONLY: Education support' })).toBeVisible();
+  await map.getByRole('button', { name: 'Businesses' }).click();
+  await expect(map.locator('.impact-map__marker')).toHaveCount(1);
+  await expect(map.getByRole('heading', { name: 'LOCAL QA ONLY: Community garden' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+  await page.screenshot({ path: resolve(screenshots, 'impact-fixture-desktop-1440.png'), fullPage: true });
+  await page.reload();
+  await expect(map.getByRole('heading', { name: 'LOCAL QA ONLY: Education support' })).toBeVisible();
+  await expect(map.locator('.impact-map__marker')).toHaveCount(2);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+  await page.screenshot({ path: resolve(screenshots, 'impact-fixture-mobile-390.png'), fullPage: true });
+});
+
+test('impact map separates empty-feed state from failed and malformed feed states without fallback', async ({ page }) => {
+  for (const [outcome, state, message] of [
+    ['empty', 'status', 'No locations have been approved for public sharing yet'],
+    ['error', 'alert', 'temporarily unavailable'],
+    ['malformed', 'alert', 'temporarily unavailable'],
+  ]) {
+    const configured = await page.request.get(`http://127.0.0.1:4187/__fixture/set?outcome=${outcome}`);
+    expect(configured.ok()).toBeTruthy();
+    await page.goto('http://127.0.0.1:4187/impact');
+    const announcement = page.getByRole(state);
+    await expect(announcement).toContainText(message);
+    await expect(page.locator('.impact-map__marker, .impact-map__location, .impact-map__plot')).toHaveCount(0);
+    await expect(page.getByText(/LOCAL QA ONLY|PRIVATE QA RECORD|fictional/i)).toHaveCount(0);
+  }
+});

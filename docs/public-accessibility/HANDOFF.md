@@ -28,7 +28,7 @@ Browser used: Google Chrome `158.0.8127.89`; Node `v24.16.0`; npm `11.13.0`.
 
 - Public-site Node tests: **18 passed**.
 - `npm run build`: public and staff production builds passed with `VITE_PUBLIC_SAMPLE_MODE`, `VITE_INQUIRY_ENDPOINT`, and `VITE_DEMO_MODE` unset.
-- Playwright browser checks: **9 passed** at desktop 1440×1000 and mobile 390×844. They cover skip-link focus, visible keyboard focus and nav order, wide-screen work/support/footer text widths, mobile menu expanded state and focus after close/navigation, hidden menu items, donor/university/business inquiry prefills, the real unified-server `/staff/sign-in` route (no login attempted), and horizontal overflow.
+- Playwright browser checks: **12 passed** at desktop 1440×1000 and mobile 390×844. They cover skip-link focus, visible keyboard focus and nav order, wide-screen work/support/footer text widths, mobile menu expanded state and focus after close/navigation, hidden menu items, donor/university/business inquiry prefills, the real unified-server `/staff/sign-in` route (no login attempted), horizontal overflow, and the impact map's unconfigured, filtered fixture, keyboard selection, optional-media/link, empty-feed, error and malformed-feed states. See [impact map verification](IMPACT_MAP_VERIFICATION.md).
 - Inquiry browser checks: required name, email, support-interest group, message and consent have visible/associated validation errors; with endpoint unset, a valid fictional form attempt produces no POST and no saved-success view; local fixture 503 failure retains fields and announces an error; local fixture 204 success demonstrates the success view.
 - Default-bundle scan: no dispatch lead image file and no fictional sample result IDs in production JavaScript. Before the fix, the normal public build emitted the unused `dispatch-lead` PNG at **2,695,246 bytes** and included both fictional result IDs in its JS bundle. Build-time aliasing now keeps those sample-only pieces out of production while the explicit review-sample build retains them.
 - External-request observation: no off-origin requests from the default homepage or unconfigured inquiry page. The only browser POSTs in the suite target `http://127.0.0.1:4186/__fixture/inquiry` with fictional values.
@@ -45,6 +45,8 @@ The 1440 px review screenshot exposed stale grid tracks after the homepage marku
 - [Unconfigured inquiry on mobile, 390 px](screenshots/mobile-inquiry-unconfigured-390.png)
 - [Failed local mock inquiry on desktop, 1440 px](screenshots/desktop-inquiry-failure-1440.png)
 - [Successful local mock inquiry on mobile, 390 px](screenshots/mobile-inquiry-local-success-390.png) — this is local fixture UI evidence, not a real submitted inquiry.
+- [Impact map local fixture, desktop 1440 px](screenshots/impact-fixture-desktop-1440.png) — fictional browser fixture only.
+- [Impact map local fixture, mobile 390 px](screenshots/impact-fixture-mobile-390.png) — fictional browser fixture only.
 
 ## Integration boundary and remaining owners
 

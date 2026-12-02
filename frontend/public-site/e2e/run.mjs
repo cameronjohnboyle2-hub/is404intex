@@ -16,6 +16,7 @@ function inspectBundle(directory) {
 
 delete process.env.VITE_INQUIRY_ENDPOINT;
 delete process.env.VITE_PUBLIC_SAMPLE_MODE;
+delete process.env.VITE_PUBLIC_IMPACT_FEED_URL;
 await build({ mode: 'production', base: '/' });
 const production = inspectBundle(productionDir);
 if (production.files.some((name) => name.includes('dispatch-lead')) || production.javascript.includes('fictional-wash-station-example') || production.javascript.includes('fictional-education-example')) {
@@ -33,6 +34,8 @@ if (!reviewSample.files.some((name) => name.includes('dispatch-lead')) || !revie
 }
 process.stdout.write('Explicit review sample boundary passed: fictional artwork and results remain available only in that build.\n');
 delete process.env.VITE_PUBLIC_SAMPLE_MODE;
+
+await import('./build-impact-map.mjs');
 
 const playwrightCli = fileURLToPath(new URL('../node_modules/@playwright/test/cli.js', import.meta.url));
 const result = spawnSync(process.execPath, [playwrightCli, 'test'], { stdio: 'inherit', env: process.env, windowsHide: true });

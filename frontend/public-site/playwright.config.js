@@ -32,6 +32,12 @@ export default defineConfig({
       timeout: 20_000,
     },
     {
+      command: 'npm run preview -- --config e2e/vite-impact-preview.config.js --host 127.0.0.1 --port 4187',
+      url: 'http://127.0.0.1:4187/impact',
+      reuseExistingServer: false,
+      timeout: 20_000,
+    },
+    {
       command: 'npm start',
       url: 'http://127.0.0.1:3088/staff/sign-in',
       cwd: '../..',
