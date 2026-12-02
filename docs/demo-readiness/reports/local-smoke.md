@@ -1,8 +1,10 @@
 # Demo readiness evidence
 
-- Generated: 2026-12-02T02:29:57.187Z
+- Generated: 2026-12-02T02:35:31.622Z
 - Tested origin: http://127.0.0.1:3086
-- Code commit: 9e6d20f3a2404bc1e562b3af7bfde02c2a6fbdeb
+- Runner commit: 1b75af34409d4390d72e809aca7177a93dfa2369
+- Tested target commit: 5377db805a47ac341f8d5ba6b606b840c3e8d483
+- Target commit evidence: Explicitly supplied by the operator; this CLI does not independently validate target-code provenance.
 - Mode: read-only; anonymous GET requests only; no cookies, credentials, form submissions, or writes
 
 | Check | Result | HTTP | Content type | Expected | Note |
