@@ -1,6 +1,6 @@
 # Demo acceptance checklist for Nolan and Lex
 
-This is a manual acceptance path for the first real end-to-end record. Use a team-approved isolated development environment and fictional values only. The read-only smoke CLI never submits or changes records. The response shape examples in the frontend READMEs describe adapter proposals; they do not establish that server endpoints or their payload contracts exist.
+**Follow [What Lex and Nolan still need to do](../LEX_NOLAN_DEADLINE_HANDOFF.md) for Thursday.** The local inquiry, field, role, and public-feed steps below now exist on `main` and were exercised in local and Supabase laptop tests. The live AWS run of those steps is still open. Use fictional values only. The read-only smoke CLI never submits or changes records.
 
 ## Nolan — inquiry and field data path
 
@@ -30,8 +30,8 @@ This is a manual acceptance path for the first real end-to-end record. Use a tea
 
 | Step | Owner | Evidence location | Status |
 |---|---|---|---|
-| API and data contract confirmed | Nolan | Link from issue #1 / PR | Pending |
-| Fictional write committed and read back | Nolan | Approved team-only evidence location | Pending |
-| Staff pending metric comes from committed records | Nolan + Lex | Deployed demo evidence | Pending |
-| Review/audit and approved-only public result verified | Nolan + Lex | Deployed demo evidence | Pending |
-| Deployed HTTPS/auth and AWS evidence complete | Lex | Course handoff artifacts | Pending |
+| API and data contract confirmed | Nolan | `main` after [PR #15](https://github.com/cameronjohnboyle2-hub/is404intex/pull/15) | Done locally |
+| Fictional write committed and read back | Nolan | Local and Supabase laptop tests | Done on the laptop. Repeat on AWS. |
+| Staff pending metric comes from committed records | Nolan + Lex | Live AWS walkthrough | Still to do on AWS |
+| Review/audit and approved-only public result verified | Nolan + Lex | Live AWS walkthrough | Done locally. Repeat on AWS. |
+| Deployed HTTPS/auth and AWS evidence complete | Lex | Course handoff artifacts | Still to do. [PR #15](https://github.com/cameronjohnboyle2-hub/is404intex/pull/15) covers the merged-PR link only. |
