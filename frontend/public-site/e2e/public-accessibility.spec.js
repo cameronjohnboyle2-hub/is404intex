@@ -15,7 +15,7 @@ async function recordExternalRequests(page, origin) {
 }
 
 async function resetMock(page, outcome) {
-  const response = await page.request.get(`http://127.0.0.1:4176/__fixture/reset?outcome=${outcome}`);
+  const response = await page.request.get(`http://127.0.0.1:4186/__fixture/reset?outcome=${outcome}`);
   expect(response.ok()).toBeTruthy();
 }
 
@@ -27,7 +27,7 @@ async function fillValidInquiry(page, email) {
 }
 
 test('desktop: skip link, keyboard order and visible focus; no external requests or overflow', async ({ page }) => {
-  const external = await recordExternalRequests(page, 'http://127.0.0.1:4175');
+  const external = await recordExternalRequests(page, 'http://127.0.0.1:4185');
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/');
   await expect(page).toHaveTitle(/Solomon Rise & Care Association/);
@@ -58,9 +58,27 @@ test('desktop: skip link, keyboard order and visible focus; no external requests
   expect(external).toEqual([]);
 });
 
+test('wide desktop: homepage work, support, and footer labels retain readable width', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/');
+  const dimensions = await page.evaluate(() => {
+    const width = (selector) => document.querySelector(selector)?.getBoundingClientRect().width ?? 0;
+    return {
+      pillar: width('.pillars article div'),
+      support: width('.support-path strong'),
+      staff: width('.site-footer nav a[href="/staff/sign-in"]'),
+    };
+  });
+  expect(dimensions.pillar).toBeGreaterThan(500);
+  expect(dimensions.support).toBeGreaterThan(500);
+  expect(dimensions.staff).toBeGreaterThan(50);
+  await expect(page.locator('.site-footer nav a[href="/staff/sign-in"]')).toHaveCSS('white-space', 'nowrap');
+});
+
 test('mobile: menu announces state, closes with stable focus and selected link reaches main', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
+  await page.screenshot({ path: resolve(screenshots, 'mobile-home-390.png'), fullPage: true });
   const menu = page.locator('.menu-toggle');
   const nav = page.locator('#primary-nav');
   await expect(menu).toHaveAttribute('aria-expanded', 'false');
@@ -104,16 +122,16 @@ test('support links open the three correctly prefilled inquiry paths', async ({ 
 });
 
 test('staff link reaches the unified sign-in route without login attempt', async ({ page }) => {
-  await page.goto('http://127.0.0.1:3087/');
+  await page.goto('http://127.0.0.1:3088/');
   const signIn = page.locator('.site-header').getByRole('link', { name: 'Staff sign in' });
   await expect(signIn).toHaveAttribute('href', '/staff/sign-in');
   await signIn.click();
-  await expect(page).toHaveURL('http://127.0.0.1:3087/staff/sign-in');
+  await expect(page).toHaveURL('http://127.0.0.1:3088/staff/sign-in');
   await expect(page.locator('form')).toBeVisible();
 });
 
 test('mobile inquiry layout has no horizontal overflow and unset endpoint never posts', async ({ page }) => {
-  const external = await recordExternalRequests(page, 'http://127.0.0.1:4175');
+  const external = await recordExternalRequests(page, 'http://127.0.0.1:4185');
   const postRequests = [];
   page.on('request', (request) => { if (request.method() === 'POST') postRequests.push(request.url()); });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -134,7 +152,7 @@ test('mobile inquiry layout has no horizontal overflow and unset endpoint never 
 
 test('required inquiry errors are connected to their controls', async ({ page }) => {
   await resetMock(page, 'success');
-  await page.goto('http://127.0.0.1:4176/inquire');
+  await page.goto('http://127.0.0.1:4186/inquire');
   await page.getByRole('button', { name: 'Send inquiry' }).click();
   const associations = [
     ['#inquiry-name', 'error-name'],
@@ -160,7 +178,7 @@ test('required inquiry errors are connected to their controls', async ({ page })
 test('local fixture failure preserves values and never shows saved success', async ({ page }) => {
   await resetMock(page, 'failure');
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('http://127.0.0.1:4176/inquire?type=business');
+  await page.goto('http://127.0.0.1:4186/inquire?type=business');
   await fillValidInquiry(page, 'failure@example.invalid');
   await page.getByRole('button', { name: 'Send inquiry' }).click();
   await expect(page.getByRole('alert')).toContainText('We could not send your inquiry');
@@ -169,7 +187,7 @@ test('local fixture failure preserves values and never shows saved success', asy
   await expect(page.locator('#interest-business')).toBeChecked();
   await expect(page.getByRole('heading', { name: 'Thank you for reaching out.' })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
-  const fixtureState = await (await page.request.get('http://127.0.0.1:4176/__fixture/status')).json();
+  const fixtureState = await (await page.request.get('http://127.0.0.1:4186/__fixture/status')).json();
   expect(fixtureState).toEqual({ outcome: 'failure', postCount: 1 });
   await page.screenshot({ path: resolve(screenshots, 'desktop-inquiry-failure-1440.png'), fullPage: true });
 });
@@ -177,11 +195,11 @@ test('local fixture failure preserves values and never shows saved success', asy
 test('local fixture success is isolated and only illustrates the frontend response state', async ({ page }) => {
   await resetMock(page, 'success');
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('http://127.0.0.1:4176/inquire?type=university');
+  await page.goto('http://127.0.0.1:4186/inquire?type=university');
   await fillValidInquiry(page, 'success@example.invalid');
   await page.getByRole('button', { name: 'Send inquiry' }).click();
   await expect(page.getByRole('heading', { name: 'Thank you for reaching out.' })).toBeVisible();
-  const fixtureState = await (await page.request.get('http://127.0.0.1:4176/__fixture/status')).json();
+  const fixtureState = await (await page.request.get('http://127.0.0.1:4186/__fixture/status')).json();
   expect(fixtureState).toEqual({ outcome: 'success', postCount: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
   await page.screenshot({ path: resolve(screenshots, 'mobile-inquiry-local-success-390.png'), fullPage: true });

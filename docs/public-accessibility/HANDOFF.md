@@ -20,7 +20,7 @@ npm run build
 npm run test:e2e --prefix frontend/public-site
 ```
 
-`test:e2e` is self-contained: it builds the normal public production bundle with sample mode and inquiry endpoint unset, verifies that bundle omits the sample illustration and fictional result IDs, builds a local inquiry-mock variant, builds an explicitly enabled sample-review variant to ensure its fixtures remain available, then runs Playwright in installed Google Chrome. It starts and stops local services on ports 4175 (public production preview), 4176 (fictional inquiry fixture), and 3087 (this checkout's Express app for the staff sign-in destination). It uses one worker and keeps Playwright reports/caches under ignored `node_modules/.cache/`.
+`test:e2e` is self-contained: it builds the normal public production bundle with sample mode and inquiry endpoint unset, verifies that bundle omits the sample illustration and fictional result IDs, builds a local inquiry-mock variant, builds an explicitly enabled sample-review variant to ensure its fixtures remain available, then runs Playwright in installed Google Chrome. It starts and stops local services on ports 4185 (public production preview), 4186 (fictional inquiry fixture), and 3088 (this checkout's Express app for the staff sign-in destination). It uses one worker and keeps Playwright reports/caches under ignored `node_modules/.cache/`.
 
 Browser used: Google Chrome `158.0.8127.89`; Node `v24.16.0`; npm `11.13.0`.
 
@@ -28,16 +28,19 @@ Browser used: Google Chrome `158.0.8127.89`; Node `v24.16.0`; npm `11.13.0`.
 
 - Public-site Node tests: **18 passed**.
 - `npm run build`: public and staff production builds passed with `VITE_PUBLIC_SAMPLE_MODE`, `VITE_INQUIRY_ENDPOINT`, and `VITE_DEMO_MODE` unset.
-- Playwright browser checks: **8 passed** at desktop 1440×1000 and mobile 390×844. They cover skip-link focus, visible keyboard focus and nav order, mobile menu expanded state and focus after close/navigation, hidden menu items, donor/university/business inquiry prefills, the real unified-server `/staff/sign-in` route (no login attempted), and horizontal overflow.
+- Playwright browser checks: **9 passed** at desktop 1440×1000 and mobile 390×844. They cover skip-link focus, visible keyboard focus and nav order, wide-screen work/support/footer text widths, mobile menu expanded state and focus after close/navigation, hidden menu items, donor/university/business inquiry prefills, the real unified-server `/staff/sign-in` route (no login attempted), and horizontal overflow.
 - Inquiry browser checks: required name, email, support-interest group, message and consent have visible/associated validation errors; with endpoint unset, a valid fictional form attempt produces no POST and no saved-success view; local fixture 503 failure retains fields and announces an error; local fixture 204 success demonstrates the success view.
 - Default-bundle scan: no dispatch lead image file and no fictional sample result IDs in production JavaScript. Before the fix, the normal public build emitted the unused `dispatch-lead` PNG at **2,695,246 bytes** and included both fictional result IDs in its JS bundle. Build-time aliasing now keeps those sample-only pieces out of production while the explicit review-sample build retains them.
-- External-request observation: no off-origin requests from the default homepage or unconfigured inquiry page. The only browser POSTs in the suite target `http://127.0.0.1:4176/__fixture/inquiry` with fictional values.
+- External-request observation: no off-origin requests from the default homepage or unconfigured inquiry page. The only browser POSTs in the suite target `http://127.0.0.1:4186/__fixture/inquiry` with fictional values.
 
 These are focused browser checks for the listed behaviors, not a complete WCAG audit or legal accessibility certification.
+
+The 1440 px review screenshot exposed stale grid tracks after the homepage markup stopped rendering its old number/span columns. Work-area descriptions were confined to a 44 px track, support labels to a 30 px track, and footer navigation labels could shrink and wrap. The CSS now matches the current markup, and a browser assertion checks the work/support text widths and single-line footer staff link at 1440 px. Refreshed desktop and mobile full-page screenshots were visually reviewed after the fix.
 
 ## Evidence files
 
 - [Desktop homepage, 1440 px](screenshots/desktop-home-1440.png)
+- [Mobile homepage, 390 px](screenshots/mobile-home-390.png)
 - [Mobile menu open, 390 px](screenshots/mobile-menu-open-390.png)
 - [Unconfigured inquiry on mobile, 390 px](screenshots/mobile-inquiry-unconfigured-390.png)
 - [Failed local mock inquiry on desktop, 1440 px](screenshots/desktop-inquiry-failure-1440.png)

@@ -63,4 +63,4 @@ const server = createServer(async (request, response) => {
   createReadStream(filePath).pipe(response);
 });
 
-server.listen(4176, '127.0.0.1', () => process.stdout.write('Fictional inquiry fixture listening on 127.0.0.1:4176\n'));
+server.listen(4186, '127.0.0.1', () => process.stdout.write('Fictional inquiry fixture listening on 127.0.0.1:4186\n'));

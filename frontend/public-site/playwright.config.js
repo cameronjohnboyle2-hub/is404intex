@@ -11,7 +11,7 @@ export default defineConfig({
   reporter: 'list',
   use: {
     browserName: 'chromium',
-    baseURL: 'http://127.0.0.1:4175',
+    baseURL: 'http://127.0.0.1:4185',
     headless: true,
     launchOptions: { channel: 'chrome' },
     viewport: { width: 1440, height: 1000 },
@@ -20,22 +20,22 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'npm run preview -- --host 127.0.0.1 --port 4175',
-      url: 'http://127.0.0.1:4175',
+      command: 'npm run preview -- --host 127.0.0.1 --port 4185',
+      url: 'http://127.0.0.1:4185',
       reuseExistingServer: false,
       timeout: 20_000,
     },
     {
       command: 'node e2e/fixture-server.mjs',
-      url: 'http://127.0.0.1:4176/__fixture/status',
+      url: 'http://127.0.0.1:4186/__fixture/status',
       reuseExistingServer: false,
       timeout: 20_000,
     },
     {
       command: 'npm start',
-      url: 'http://127.0.0.1:3087/staff/sign-in',
+      url: 'http://127.0.0.1:3088/staff/sign-in',
       cwd: '../..',
-      env: { NODE_ENV: 'production', HOST: '127.0.0.1', PORT: '3087' },
+      env: { NODE_ENV: 'production', HOST: '127.0.0.1', PORT: '3088' },
       reuseExistingServer: false,
       timeout: 20_000,
     },
