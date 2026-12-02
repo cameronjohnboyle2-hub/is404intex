@@ -5,13 +5,10 @@ import { existsSync } from "node:fs";
 import { extname, join, relative, resolve } from "node:path";
 import { chromium } from "playwright-core";
 
-const project = resolve(process.cwd(), "../..");
 const staffRoot = process.cwd();
-const productionRoot = resolve(staffRoot, "dist-fontfix-production");
-const demoRoot = resolve(staffRoot, "dist-fontfix-demo");
-const evidenceDir = join(project, "docs", "staff-field-runtime", "evidence");
-const chromePath = "C:/Program Files/Google/Chrome/Application/chrome.exe";
-assert(existsSync(chromePath), `Installed Chrome not found at ${chromePath}`);
+const productionRoot = resolve(staffRoot, "dist");
+const demoRoot = resolve(staffRoot, "node_modules/.cache/staff-demo-dist");
+const evidenceDir = resolve(staffRoot, "node_modules/.cache/staff-field-runtime");
 for (const path of [productionRoot, demoRoot]) assert(existsSync(join(path, "index.html")), `Build output missing: ${path}`);
 await mkdir(evidenceDir, { recursive: true });
 
@@ -85,7 +82,7 @@ const demo = await makeServer(demoRoot, "fictional demo build");
 let browser;
 const checks = [];
 try {
-  browser = await chromium.launch({ headless: true, executablePath: chromePath });
+  browser = await chromium.launch({ headless: true, channel: "chrome" });
   const externalRequests = [];
   const productionContext = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "allow" });
   productionContext.on("request", (request) => {
@@ -215,6 +212,19 @@ try {
   assert.deepEqual(desktopMetrics, { width: 1440, height: 900, scrollWidth: 1440 });
   await demoPage.screenshot({ path: join(evidenceDir, "admin-demo-1440x900.png") });
 
+  await demoPage.getByRole("link", { name: "Website content" }).first().click();
+  await demoPage.getByRole("link", { name: /A community garden skills day/ }).click();
+  const preview = demoPage.getByText("PRIVATE PREVIEW · FICTIONAL DEMO");
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await demoPage.setViewportSize(viewport);
+    await demoPage.getByRole("button", { name: "Preview draft" }).click();
+    await preview.waitFor();
+    assert.equal(await demoPage.getByRole("button", { name: "Publish", exact: true }).isDisabled(), true);
+    await demoPage.getByRole("button", { name: "Close preview" }).click();
+    await preview.waitFor({ state: "hidden" });
+  }
+  checks.push({ name: "fictional draft preview opens, closes, and reopens; missing guardian consent blocks Publish", status: "passed" });
+
   await demoPage.setViewportSize({ width: 390, height: 844 });
   await demoPage.goto(demo.url + "/staff/field/", { waitUntil: "load" });
   await demoPage.getByRole("heading", { name: "Good morning, Mele" }).waitFor();
@@ -236,7 +246,7 @@ try {
   assert.deepEqual(externalRequests, [], "Staff screens attempted off-origin requests.");
   const evidence = {
     date: new Date().toISOString(),
-    browser: { executable: chromePath, engine: "Installed Chrome via Playwright Core", context: "new isolated headless context; no user profile or credentials" },
+    browser: { version: browser.version(), engine: "Installed Chrome via Playwright Core", context: "new isolated headless context; no user profile or credentials" },
     servers: { production: production.url, demo: demo.url, bind: "127.0.0.1 ephemeral ports", fixtures: "fictional local HTTP only" },
     externalRequests: { attempted: externalRequests, total: externalRequests.length },
     firstLoad,
