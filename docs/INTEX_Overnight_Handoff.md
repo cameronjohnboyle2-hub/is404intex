@@ -1,6 +1,6 @@
 # INTEX overnight handoff
 
-Last updated: **Wednesday December 2, 2026, 2:58 a.m. Mountain Time (MST, UTC−07:00)**.
+Last updated: **Wednesday December 2, 2026, 4:03 a.m. Mountain Time (MST, UTC−07:00)**.
 Sprint ends **Wednesday December 2, 2026, 7:00 a.m. Mountain Time**.
 Manager: Sol Builder. Implementation: existing Luna chats. Context: [coordination issue #1](https://github.com/cameronjohnboyle2-hub/is404intex/issues/1). Shared review: [draft PR #9](https://github.com/cameronjohnboyle2-hub/is404intex/pull/9).
 
@@ -24,7 +24,7 @@ This is the single manager-maintained overnight handoff. Keep updates in this fi
 - Worker: **Luna Sketch builder**, chat `01a232f1-4377-7440-a7a6-863e0a8c1783`, host local.
 - Dispatch: primary completed after resuming usage-limit failure; clean local branch and actual PR diff/handoff reviewed at 12:04 a.m. Runtime evidence follow-up below is active in same checkout/PR.
 - Assigned checkout: `C:/Users/camer/Documents/INTEX/overnight-work/staff-verification`.
-- Verified branch: `feat/overnight-staff-verification`, current reviewed head `79ddf4e75a09d22487a3c36982f4072fc379a473`, [draft PR #11](https://github.com/cameronjohnboyle2-hub/is404intex/pull/11) into main.
+- Verified branch: `feat/overnight-staff-verification`, current reviewed head `7a10aa3ea7fa40ad1d04ab49a5a4abe831a192bf`, [draft PR #11](https://github.com/cameronjohnboyle2-hub/is404intex/pull/11) into main.
 - Primary owned paths: `frontend/staff/test/**` or `tests/**`, isolated staff test tooling/package files if needed, small demonstrated fixes in `frontend/staff/src/**`, and `frontend/staff/OVERNIGHT_VERIFICATION.md`.
 - Entry points: `src/api.js` productionPort, `context.jsx` AppProvider/can, `admin.jsx` pending metric/review, `field.jsx`, `store.js`.
 - Build order: inspect current main → reproducible production adapter/browser fixtures → capability/read denial and session expiry checks → metric/queue consistency and approved/rejected decisions → only demonstrated frontend fixes → focused tests + production staff build + 1440px admin / 390px field visual review → draft PR into main.
@@ -50,7 +50,7 @@ This is the single manager-maintained overnight handoff. Keep updates in this fi
 - Checks: public pages, sign-in, nested staff refresh, field manifest/service-worker availability, API/auth error rather than SPA fallback. HTTP200 shell is not proof of staff access, meaningful metric, DB write or sync. Runner must have configurable timeouts, sanitized PASS/FAIL/UNVERIFIED results and useful failure exit codes.
 - Runner defaults to no writes. No login attempts, real inquiry submissions, shared database mutation, credential/session dumps or unconfirmed deployed origin. Fictional local fixture tests only. Production flags false/unset.
 - Compatible follow-up: additive IS402 source/evidence gap map using only actual authoritative schema/workbook/SQL sources. Preserve submitted originals; do not infer unknown types or fabricate seed/normalization evidence.
-- Reviewed handoff: [draft PR #10](https://github.com/cameronjohnboyle2-hub/is404intex/pull/10), current head `d0546613a5d34fba588e6194ebce2e19288a5c02`, based on dispatch main. Only six owned files changed: `scripts/demo-readiness.mjs`, `test/demo-readiness.test.mjs`, `docs/demo-readiness/HANDOFF.md`, `OWNER_CHECKLIST.md`, `IS402_GAPS.md`, and `reports/local-smoke.md`.
+- Reviewed handoff: [draft PR #10](https://github.com/cameronjohnboyle2-hub/is404intex/pull/10), current head `c63fe1cc54e19eafe428470e7e5d7875bec210da`, based on dispatch main. Only six owned files changed: `scripts/demo-readiness.mjs`, `test/demo-readiness.test.mjs`, `docs/demo-readiness/HANDOFF.md`, `OWNER_CHECKLIST.md`, `IS402_GAPS.md`, and `reports/local-smoke.md`.
 - Worker-reported checks, supported by committed local smoke report: both frontend production builds passed with sample/demo false; public tests 18/18; CLI fixture tests initially 5/5, now worker-reported 7/7 after the review fixes; local Express origin localhost:3086 passed 16/16 anonymous GET route checks. Browser showed production staff service-unavailable state without fixture fallback. These checks were not rerun by manager.
 - Manager reviewed the actual script, tests, checklist, report, source-gap map and handoff read-only; verified clean local branch/head and remote draft PR metadata. No code edits by manager.
 - Review follow-up resolved: actual reviewed diff now separates runnerCommit from testedTargetCommit (unknown by default; operator-supplied SHA explicitly not independently verified), adds remote-provenance and CLI bad-argument/unreachable/failed-response exit-code checks, and distinguishes requested brief URL from extra /submission attempt. Manager read the updated script/tests/handoff; did not rerun tests. PR remains draft; no merge/deployment.
@@ -133,6 +133,17 @@ Main remains5377db8. PR11 b43404 and PR12 b82ada2 reviewed read-only, no manager
 ## Check-in record — Wednesday2:58 a.m. MST
 
 All four worker PRs remain draft/unmerged. Manager reviewed actual font and guide diffs/handoffs, not rerunning tests or editing code. No new backend/auth/sync/DB/AWS evidence; owners remain unchanged. Public/site/client review peerPM scopes untouched. New ready work is combined-candidate verification plus the specific missing publication-response test, not new client scope or speculative refactors. Both workers active; third reserve not needed.
+
+### I. Reviewed combined candidate / publication tests at4:03 a.m. MST
+
+- **PR10** current reviewed head `c63fe1cc54e19eafe428470e7e5d7875bec210da`: manager read `docs/demo-readiness/COMBINED_CANDIDATE.md`, sanitized `reports/combined-candidate-smoke.md` and diff. Only those two docs were added. Disposable candidate export/overlay used exact base5377db8 plus PR10d054661, PR1179ddf4e, PR12b82ada2, PR13e130787; no Git merge/cherry-pick/rebase/conflict resolution or combined-code push. Worker-reported both builds passed, public18/readiness7/staff9production+2demo/public12browser/field-shell and16 local anonymous route checks passed. Candidate is plain directory with no single SHA; report keeps runner/target unknown. Initial restricted loopback failures and successful permitted reruns documented. No deployed service/DB/auth proof.
+- **PR11** current reviewed head `7a10aa3ea7fa40ad1d04ab49a5a4abe831a192bf`: delta from79ddf4e is ONLY test/mock-staff-server.js, test/production-flows.test.jsx, OVERNIGHT_VERIFICATION.md and runtime HANDOFF.md. Four additional acknowledgment cases use explicitly fictional eligible content, no demo seed/consent alterations. Worker reports13production+2demo passing: no save/publish/withdraw success before acknowledgment, refresh once on success, denial preserves state and401 clears protected view. No source/config changed, so no redundant build. Manager reviewed changed paths and coverage record; tests not rerun by manager.
+- **Final delta check active:** public/guide worker to overlay only reviewed PR11 test/docs delta into same disposable candidate and run ONLY13production+2demo there. No repeat of unchanged builds/public/browser/smoke required. Update SAME PR10 report with original manifest plus exact later delta provenance/results; no candidate implementation publish. Pending result at this timestamp.
+- **Staff worker is finished/idle** with head stable and no new implementation assigned. Third chat reserve. Main unchanged5377db8; PR12b82ada2 and PR13e130787 unchanged.
+
+## Scheduling decision — Wednesday4:03 a.m. MST
+
+The ready independent frontend tasks are complete. Only the small combined-candidate test delta remains ready; no second unrelated implementation stream is justified without Nolan/Lex contracts, actual IS402 source artifacts or new demonstrated defects. Do not manufacture tests/refactors to occupy workers. Preserve owner boundaries, keep allPRs draft and wait for fresh dependency evidence at subsequent checks. Issue#1 updated with candidate/local evidence and owner next actions; no user action requested overnight. Manager did no implementation or new test execution, merges/deployments/access/shared database changes.
 
 ### Reserve
 
