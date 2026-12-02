@@ -1,0 +1,48 @@
+# Staff verification handoff
+
+## Scope and revision
+
+- Checkout: `C:/Users/camer/Documents/INTEX/overnight-work/staff-verification`
+- Branch: `feat/overnight-staff-verification`
+- Base: `main` at `5377db805a47ac341f8d5ba6b606b840c3e8d483`
+- Verification and implementation commit: `d39d336dbfe87b2042af5469d0ba328b8494e938`
+- Draft PR: to be linked here after creation; targets `main` and references issue #1 and manager handoff PR #9.
+- Owners remain unchanged: Lex owns auth/capabilities, production field sync/media and deployment; Nolan owns database writes, review/inquiries/content and the approved public feed.
+
+## Changed paths
+
+- `frontend/staff/src/admin.jsx`: sidebar pending counts render an em dash when their source collection is unavailable; actual zero is shown only after an available feed reports zero.
+- `frontend/staff/src/api.js` and `frontend/staff/src/context.jsx`: a 401 from an API request, including a review mutation, broadcasts session expiry and clears the current snapshot/session before the expiry screen is shown.
+- `frontend/staff/vite.config.js`, `frontend/staff/package.json`, and `frontend/staff/package-lock.json`: Vitest/jsdom setup and reproducible test scripts/dependencies.
+- `frontend/staff/test/**`: fictional local HTTP contract fixtures, production UI permission/review tests, and the demo IndexedDB offline retry regression.
+- `frontend/staff/OVERNIGHT_VERIFICATION.md`: this handoff. This documentation commit follows the code commit above; the final branch HEAD is the last commit listed in the linked PR.
+
+## Checks run
+
+Run from `frontend/staff`:
+
+- `npm run test:production` — passed, 8 tests. The test process creates a temporary HTTP server on loopback with fictional records and injected 401/403 responses.
+- `npm run test:demo` — passed, 1 test using fake IndexedDB.
+- With `VITE_DEMO_MODE` explicitly unset: `npm run build` — passed.
+- `git diff --check` — passed before committing.
+
+Coverage includes identity-only sessions (no protected collection reads and no inferred rights), authorized field reads versus denied/unavailable reads, shared field-feed metric/queue counts, review disabled without permission, consent gating and reason-required rejection, approval refresh, 403 non-success, 401 data clearing, inquiry export permissions, child-consent publication blocking, and no protected mutation request when denied. Offline demo coverage saves a fictional school-fee entry, checks participant/guardian/public-sharing consent, reloads from IndexedDB with the same client ID, retains a failed local record, serializes a duplicate retry, and then displays sync completion.
+
+## Browser review
+
+Visually reviewed the explicitly labeled local demo in the browser at 1440×900 for `/staff/admin` and 390×844 for `/staff/field/`. The admin overview and phone home were legible and fit without horizontal overflow at those viewport widths. The field preview visibly labels local-only saved work and demo sync. The browser returned screenshots inline for inspection; no screenshot files were saved, so there are no screenshot paths to link.
+
+## What this verifies
+
+- Production-mode build output was generated with `VITE_DEMO_MODE` unset. This confirms the frontend bundles in its fail-closed configuration.
+- Production UI tests exercised the frontend adapter against an isolated, temporary fictional HTTP server using same-origin `VITE_STAFF_*` endpoint paths. They verify frontend behavior for supplied session capabilities, collection payloads, decisions, and HTTP failures. They are mocked proof only: they do not contact Express, PostgreSQL, or real staff accounts and do not validate server-side authorization or write semantics.
+- The offline regression uses the frontend's local demo IndexedDB and simulated sync. It verifies the local demo store/UI only; it does not prove production delivery, server deduplication, media upload, or device-level Android offline behavior.
+- Browser viewport checks used fictional demo records, not production staff data.
+
+## Open production dependencies
+
+- **Lex:** confirm the live `GET /auth/me` session shape and capability names; production field sync contract, retry/idempotency behavior and queue visibility; secure private media upload/authorization; field service worker/cache behavior on inexpensive Android devices. The current identity-only `{email,name}` response grants no UI rights, intentionally.
+- **Nolan:** confirm the actual field collection/read and review write contract, including response shape, audit-history fields and public-sharing decision; inquiry read/update/export routes; content read/edit/publish/withdraw routes; and the approved-only public results feed. UI endpoint seams are configurable but are not asserted to be agreed live routes.
+- After those owners publish/confirm contracts, add an integration run against their non-production service and replace mocked contract examples as needed. Do not infer production counts, decisions or sync success from these local fixtures.
+
+No server, schema, shared auth/session policy, public frontend, deployment, shared database, or other owner's checkout was changed. No course submission or live data mutation was performed.
