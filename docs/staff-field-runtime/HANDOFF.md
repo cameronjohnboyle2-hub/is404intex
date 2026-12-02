@@ -2,7 +2,8 @@
 
 - Checkout: `C:/Users/camer/Documents/INTEX/overnight-work/staff-verification`
 - Branch: `feat/overnight-staff-verification`
-- Preview/runtime verification commit: `08d35ac902e7fe70fa35c4597a25df7c2d02b70f`; subsequent font/runtime follow-up is on the same branch.
+- Preview regression commit: `08d35ac902e7fe70fa35c4597a25df7c2d02b70f`.
+- System-font and fresh-runtime follow-up commit: `013a8021b9020b593da88c098b215e444f4dfd5d`.
 - Draft PR: [#11](https://github.com/cameronjohnboyle2-hub/is404intex/pull/11), into `main`, related to #1 and PR #9.
 
 ## Preview regression
