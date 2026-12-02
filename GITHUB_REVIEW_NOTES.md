@@ -29,3 +29,9 @@
 - **Observed December 1, 2026 (Mountain Time). Status: Open.** [6a8990e](https://github.com/cameronjohnboyle2-hub/is404intex/commit/6a8990ed7a7a660034cb4217a28b2fab70439a52) changed the Facebook SDK callback after [PR #3](https://github.com/cameronjohnboyle2-hub/is404intex/pull/3) merged. The [integrated sign-in page](https://github.com/cameronjohnboyle2-hub/is404intex/blob/ca8ed52ae171c3dc47c7e6b00659c0782888d161/index.html#L285-L296) still contains the pre-fix callback, and the fix is absent from both `main` and `Website`.
 - **Impact.** The integration left out the follow-up change. Its effect on live Facebook sign-in remains unverified.
 - **Follow-up.** Confirm with Lex whether the change is still needed. Carry it forward if applicable and verify sign-in and cancellation on the configured HTTPS origin.
+
+## Overnight handoff cites superseded readiness evidence
+
+- **Observed December 1, 2026 (Mountain Time). Status: Open.** The [overnight handoff](https://github.com/cameronjohnboyle2-hub/is404intex/blob/d4f51fd229fa5ff981da155b2481ea5f108b1034/docs/INTEX_Overnight_Handoff.md#L51-L55) records PR #10 at `ed2d65f` with five CLI tests and describes the target/runner attribution change as pending. [PR #10](https://github.com/cameronjohnboyle2-hub/is404intex/pull/10) is now at `d054661`, includes the attribution change, and has seven CLI tests. All seven passed during review.
+- **Impact.** The handoff currently points owners to an earlier review snapshot and can prompt duplicate work on an already addressed item.
+- **Follow-up.** The coordinating agent should preserve `ed2d65f` as the previously reviewed revision, add the current PR head and test count, and keep deployed target provenance and live acceptance results marked unverified.
