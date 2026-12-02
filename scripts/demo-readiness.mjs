@@ -94,14 +94,18 @@ function getCommit() {
   catch { return null; }
 }
 
-export async function buildReport({ baseUrl, timeoutMs = 5000, fetchImpl = requestCheck, commit = getCommit(), now = new Date() }) {
+export async function buildReport({ baseUrl, timeoutMs = 5000, fetchImpl = requestCheck, runnerCommit = getCommit(), testedTargetCommit = null, now = new Date() }) {
   const results = [];
   for (const check of checksForOrigin()) results.push(await fetchImpl(baseUrl, check, timeoutMs));
   return {
     reportVersion: 1,
     generatedAt: now.toISOString(),
     testedOrigin: redactOrigin(baseUrl),
-    codeCommit: commit,
+    runnerCommit,
+    testedTargetCommit,
+    targetCommitEvidence: testedTargetCommit
+      ? "Explicitly supplied by the operator; this CLI does not independently validate target-code provenance."
+      : "Unknown/unverified; target code is never inferred from the runner checkout.",
     mode: "read-only; anonymous GET requests only; no cookies, credentials, form submissions, or writes",
     checks: results,
     limits: [
@@ -117,7 +121,9 @@ function markdown(report) {
     "# Demo readiness evidence", "",
     `- Generated: ${report.generatedAt}`,
     `- Tested origin: ${report.testedOrigin}`,
-    `- Code commit: ${report.codeCommit || "unavailable"}`,
+    `- Runner commit: ${report.runnerCommit || "unavailable"}`,
+    `- Tested target commit: ${report.testedTargetCommit || "unknown / unverified"}`,
+    `- Target commit evidence: ${report.targetCommitEvidence}`,
     `- Mode: ${report.mode}`, "",
     "| Check | Result | HTTP | Content type | Expected | Note |", "|---|---|---:|---|---|---|",
   ];
@@ -131,7 +137,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--help" || arg === "-h") options.help = true;
-    else if (["--base-url", "--timeout-ms", "--out", "--format"].includes(arg)) options[arg.slice(2)] = argv[++i];
+    else if (["--base-url", "--timeout-ms", "--out", "--format", "--target-commit"].includes(arg)) options[arg.slice(2)] = argv[++i];
     else throw new Error(`Unknown option: ${arg}`);
   }
   if (!options.help && !options["base-url"]) throw new Error("--base-url is required; no origin is assumed.");
@@ -144,6 +150,8 @@ function parseArgs(argv) {
   if (!Number.isInteger(options.timeoutMs) || options.timeoutMs < 100 || options.timeoutMs > 60000) throw new Error("--timeout-ms must be an integer from 100 to 60000.");
   options.format = options.format || "markdown";
   if (!["markdown", "json"].includes(options.format)) throw new Error("--format must be markdown or json.");
+  if (options["target-commit"] && !/^[0-9a-f]{7,40}$/i.test(options["target-commit"])) throw new Error("--target-commit must be a 7–40 character hexadecimal Git SHA.");
+  options.testedTargetCommit = options["target-commit"] || null;
   return options;
 }
 
@@ -152,10 +160,10 @@ async function main() {
   try { options = parseArgs(process.argv.slice(2)); }
   catch (error) { console.error(error.message); process.exitCode = 2; return; }
   if (options.help) {
-    console.log("Usage: node scripts/demo-readiness.mjs --base-url http://127.0.0.1:3086 [--timeout-ms 5000] [--format markdown|json] [--out report.md]");
+    console.log("Usage: node scripts/demo-readiness.mjs --base-url http://127.0.0.1:3086 [--target-commit <verified-sha>] [--timeout-ms 5000] [--format markdown|json] [--out report.md]");
     return;
   }
-  const report = await buildReport({ baseUrl: options.baseUrl, timeoutMs: options.timeoutMs });
+  const report = await buildReport({ baseUrl: options.baseUrl, timeoutMs: options.timeoutMs, testedTargetCommit: options.testedTargetCommit });
   const output = options.format === "json" ? `${JSON.stringify(report, null, 2)}\n` : markdown(report);
   if (options.out) await writeFile(options.out, output, "utf8");
   else process.stdout.write(output);

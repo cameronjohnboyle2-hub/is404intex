@@ -1,7 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { assessResponse, buildReport, redactOrigin } from "../scripts/demo-readiness.mjs";
+
+const cliPath = fileURLToPath(new URL("../scripts/demo-readiness.mjs", import.meta.url));
+const repoRoot = fileURLToPath(new URL("..", import.meta.url));
+
+function runCli(args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [cliPath, ...args], { cwd: repoRoot, windowsHide: true });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8").on("data", (chunk) => { stdout += chunk; });
+    child.stderr.setEncoding("utf8").on("data", (chunk) => { stderr += chunk; });
+    child.once("error", reject);
+    child.once("close", (code) => resolve({ code, stdout, stderr }));
+  });
+}
 
 test("classifies SPA HTML fallback and enforces the expected route content", () => {
   const html = assessResponse({ name: "API error", path: "/api/nope", status: 404, contentType: "not-html" }, { status: 200, headers: new Headers() }, "text/html; charset=utf-8");
@@ -26,16 +43,30 @@ test("checks service-worker maximum scope against its script directory", () => {
 
 test("read-only report handles an unreachable origin without exposing response data", async () => {
   const report = await buildReport({
-    baseUrl: "http://127.0.0.1:1/private-path?secret=never-report",
-    commit: "fixture-commit",
+    baseUrl: "https://unavailable.invalid/private-path?secret=never-report",
+    runnerCommit: "local-runner-sha",
     now: new Date("2026-12-01T12:00:00.000Z"),
     fetchImpl: async (_base, check) => ({ name: check.name, path: check.path, status: "UNVERIFIED", actualStatus: null, actualContentType: "(unavailable)", expected: "200", note: "Origin could not be reached; response details were omitted." }),
   });
   const serialized = JSON.stringify(report);
-  assert.equal(report.testedOrigin, "http://127.0.0.1:1");
+  assert.equal(report.testedOrigin, "https://unavailable.invalid");
+  assert.equal(report.runnerCommit, "local-runner-sha");
+  assert.equal(report.testedTargetCommit, null);
+  assert.match(report.targetCommitEvidence, /never inferred from the runner checkout/);
   assert.ok(report.checks.every((check) => check.status === "UNVERIFIED"));
   assert.doesNotMatch(serialized, /never-report|private-path|secret/i);
   assert.equal(redactOrigin("https://user:password@example.org/path?q=secret"), "https://example.org");
+});
+
+test("a remote report never attributes runner HEAD to target code", async () => {
+  const report = await buildReport({
+    baseUrl: "https://deployed.example",
+    runnerCommit: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    fetchImpl: async (_base, check) => ({ name: check.name, path: check.path, status: "UNVERIFIED", actualStatus: null, actualContentType: "(unavailable)", expected: "unknown", note: "fixture" }),
+  });
+  assert.equal(report.runnerCommit, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+  assert.equal(report.testedTargetCommit, null);
+  assert.match(report.targetCommitEvidence, /unknown\/unverified/i);
 });
 
 test("HTTP fixture proves GET-only behavior and sanitized status reporting", async (t) => {
@@ -53,11 +84,35 @@ test("HTTP fixture proves GET-only behavior and sanitized status reporting", asy
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => server.close());
   const { port } = server.address();
-  const report = await buildReport({ baseUrl: `http://127.0.0.1:${port}`, commit: null });
+  const report = await buildReport({ baseUrl: `http://127.0.0.1:${port}`, runnerCommit: null });
   assert.deepEqual(new Set(methods), new Set(["GET"]));
   const publicRoot = report.checks.find((item) => item.path === "/");
   assert.equal(publicRoot.status, "PASS");
   const api = report.checks.find((item) => item.path === "/api/demo-readiness-nonexistent");
   assert.equal(api.status, "PASS");
   assert.doesNotMatch(JSON.stringify(report), /private fixture response|fixture only/);
+});
+
+test("CLI exits nonzero for bad arguments, unreachable origins, and failed checks", async (t) => {
+  const invalid = await runCli(["--not-a-real-option"]);
+  assert.equal(invalid.code, 2);
+  assert.match(invalid.stderr, /Unknown option/);
+  const invalidTarget = await runCli(["--base-url", "https://example.test", "--target-commit", "runner-is-not-a-sha"]);
+  assert.equal(invalidTarget.code, 2);
+  assert.match(invalidTarget.stderr, /hexadecimal Git SHA/);
+
+  const unreachable = await runCli(["--base-url", "http://127.0.0.1:1", "--timeout-ms", "100"]);
+  assert.equal(unreachable.code, 1);
+  assert.match(unreachable.stdout, /UNVERIFIED/);
+
+  const server = createServer((_request, response) => {
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    response.end("fixture HTML response");
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  const { port } = server.address();
+  const failedCheck = await runCli(["--base-url", `http://127.0.0.1:${port}`, "--timeout-ms", "100"]);
+  assert.equal(failedCheck.code, 1);
+  assert.match(failedCheck.stdout, /FAIL/);
 });

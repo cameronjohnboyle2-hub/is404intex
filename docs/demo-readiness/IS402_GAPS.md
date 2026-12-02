@@ -5,7 +5,7 @@
 - Repository `AGENTS.md` IS 402 rubric: normalization through 3NF in Excel, one step per tab; surrogate keys in a separate tab; ERD with fields/types, relationships, cardinality and optionality; PostgreSQL create **and seed** script; application reads and writes the database.
 - Repository `README.md` and frontend handoff documents: executive-level data/API context only. These are not a field-level approved schema source.
 - Repository file inventory searched for `.sql`, `.xlsx`, `.xls`, `.drawio`, `.erd`, `.mwb`, schema/seed/normalization/IS402-named files. No detailed schema workbook, field-level ERD, create-and-seed SQL, or authoritative field/type source was present in this checkout.
-- The requested course brief at `https://intex.schuetzler.net/projects/intex-f26/submission` was not accessible in the read-only research tool during this run. Its contents remain unverified here.
+- The requested course brief URL `https://intex.schuetzler.net/projects/intex-f26` was not accessible in the read-only research tool. An additional attempt at `https://intex.schuetzler.net/projects/intex-f26/submission` also failed. No content at either path was verified here.
 
 No schema, field types, relationships, seed values, or database behavior are inferred from the executive ERD or frontend proposal contracts. No SQL was executed and no database was read or changed.
 
