@@ -97,9 +97,11 @@ test('local HTTPS server: authentication, inquiry follow-up, permissions and dat
       const list = await request('/api/staff/inquiries', { cookie: staffCookie });
       assert.ok(list.json.items.some(item => item.id === inquiryId && item.status === 'awaiting_response'));
     });
-    await t.test('Admin assignment, response, CSV and audit persist; Staff cannot mutate or export', async () => {
+    await t.test('Admin inquiry workflow persists; Editors cannot mutate unassigned inquiries', async () => {
+      const scopedExport = await request('/api/staff/inquiries-export', { cookie: staffCookie });
+      assert.equal(scopedExport.status, 200); assert.ok(!scopedExport.text.includes(email));
+      assert.equal((await request('/api/staff/assignable-staff', { cookie: staffCookie })).status, 200);
       for (const [route, method, body] of [
-        ['/api/staff/inquiries-export', 'GET'], ['/api/staff/assignable-staff', 'GET'],
         [`/api/staff/inquiries/${inquiryId}/assign`, 'POST', { staffId: staff.staff_id }],
         [`/api/staff/inquiries/${inquiryId}`, 'PATCH', { status: 'responded' }],
       ]) assert.equal((await request(route, { method, body, cookie: staffCookie })).status, 403);

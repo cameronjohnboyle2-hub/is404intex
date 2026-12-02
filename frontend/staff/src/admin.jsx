@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { appPort } from "./api.js";
 import { Link, useApp } from "./context.jsx";
+import { StaffManagement } from "./StaffManagement.jsx";
 
 const adminNav = [
   ["/staff/admin", "Overview", "OV"],
@@ -8,6 +9,7 @@ const adminNav = [
   ["/staff/admin/results", "Public results", "PR"],
   ["/staff/admin/inquiries", "Inquiries", "IN"],
   ["/staff/admin/content", "Website content", "WC"],
+  ["/staff/admin/staff", "Staff management", "SM"],
 ];
 
 export function AdminApp() {
@@ -19,6 +21,7 @@ export function AdminApp() {
   else if (path === "/staff/admin/results") content = <PublicResults />;
   else if (path === "/staff/admin/inquiries" || path === "/staff/admin/inquiries/") content = <Inquiries />;
   else if (path.startsWith("/staff/admin/inquiries/")) content = <InquiryDetail id={path.split("/").at(-1)} />;
+  else if (path === "/staff/admin/staff") content = !isDemo && can("staff.manage") ? <StaffManagement /> : <PermissionNotice />;
   else if (path === "/staff/admin/content" || path === "/staff/admin/content/") content = <ContentLibrary />;
   else if (path.startsWith("/staff/admin/content/")) {
     const contentId = path.split("/").at(-1);
@@ -33,7 +36,7 @@ export function AdminApp() {
   return <div className="admin-shell"><aside className="admin-sidebar">
     <div className="brand-lockup"><span className="brand-mark">S</span><div><strong>SR&amp;C</strong><small>SOLOMON RISE &amp; CARE</small></div></div>
     <p className="side-label">WORKSPACE</p><nav aria-label="Staff workspace navigation" className="side-nav">
-      {adminNav.map(([to, label, icon]) => {
+      {adminNav.filter(([to]) => to !== "/staff/admin/staff" || (!isDemo && can("staff.manage"))).map(([to, label, icon]) => {
         const active = path === to || (to !== "/staff/admin" && path.startsWith(to + "/"));
         let count = null;
         if (label === "Field submissions") {
@@ -173,12 +176,12 @@ function Inquiries() {
   const [filter, setFilter] = useState("awaiting_response");
   const rows = snapshot.inquiries.filter((item) => (filter === "all" || item.status === filter) && (item.kind + " " + item.subject + " " + item.organization + " " + item.location + " " + item.owner).toLowerCase().includes(search.toLowerCase()));
   const exportCsv = async () => {
-    if (isDemo ? role !== "Admin" : !can("inquiry.export")) { notify("Your account cannot export inquiries."); return; }
+    if (isDemo ? role !== "Admin" : !(can("inquiry.export") || can("inquiry.owned.export"))) { notify("Your account cannot export inquiries."); return; }
     if (!isDemo) {
       try {
         const response = await fetch("/api/staff/inquiries-export", {credentials:"same-origin",redirect:"error"});
         if (!response.ok || !(response.headers.get("content-type") || "").startsWith("text/csv")) throw new Error("Could not export inquiries.");
-        const link = document.createElement("a"); link.href = URL.createObjectURL(await response.blob()); link.download = "local-inquiries.csv"; link.click(); URL.revokeObjectURL(link.href); notify("All local inquiries exported.");
+        const link = document.createElement("a"); link.href = URL.createObjectURL(await response.blob()); link.download = "local-inquiries.csv"; link.click(); URL.revokeObjectURL(link.href); notify(can("inquiry.export") ? "All inquiries exported." : "Your assigned inquiries exported.");
       } catch (error) { notify(error.message); }
       return;
     }
@@ -192,8 +195,8 @@ function Inquiries() {
     notify("Fictional demo CSV downloaded on this device.");
   };
   const filters = [["awaiting_response", "Awaiting response"], ["responded", "Responded"], ["all", "All inquiries"]];
-  const canExport = isDemo ? role === "Admin" : can("inquiry.export");
-  return <section className="page-content"><PageHeader eyebrow="PARTNERSHIPS" title="Inquiries" description="Keep replies moving and see who owns the next step." action={<button className="button button-secondary" onClick={exportCsv} disabled={!canExport}>Download CSV</button>} />{!isDemo && !snapshot.available?.inquiries && <FeedUnavailable name="Inquiries" detail={snapshot.errors?.inquiries} />}<div className="toolbar"><div className="filter-tabs" role="tablist" aria-label="Filter inquiries">{filters.map(([value, label]) => <button key={value} role="tab" aria-selected={filter === value} className={filter === value ? "selected" : ""} onClick={() => setFilter(value)}>{label}</button>)}</div><span className="toolbar-caption">{isDemo || snapshot.available?.inquiries ? `${rows.length} ${rows.length === 1 ? "inquiry" : "inquiries"}` : "Inquiries unavailable"}</span></div><div className="record-list">{rows.map((item) => <Link to={"/staff/admin/inquiries/" + item.id} key={item.id} className="inquiry-row"><span className="inquiry-avatar">{item.organization.split(/\s+/).slice(0, 2).map((part) => part[0]).join("")}</span><span className="record-summary"><span className="record-title-line"><strong>{item.subject}</strong><Status value={item.status === "responded" ? "approved" : "pending"} /></span><span className="record-subline">{item.organization} · {item.kind}</span><span className="record-meta"><span>{item.pillar}</span><span>{item.location}</span><span>Owner: {item.owner}</span></span></span><span className="inquiry-age">{item.status === "awaiting_response" && businessDaysBetween(item.createdAt) > 5 ? <span className="overdue-label">Overdue · {businessDaysBetween(item.createdAt)} business days</span> : <span>Received {new Date(item.createdAt).toLocaleDateString("en", { month: "short", day: "numeric" })}</span>}<small>{isDemo ? "Reply target: 5 business days · demo rule" : ""}</small></span><span className="row-chevron">›</span></Link>)}{!rows.length && (isDemo || snapshot.available?.inquiries) && <EmptyState title="No inquiries match" detail="Try another status filter or search term." />}</div></section>;
+  const canExport = isDemo ? role === "Admin" : can("inquiry.export") || can("inquiry.owned.export");
+  return <section className="page-content"><PageHeader eyebrow="PARTNERSHIPS" title="Inquiries" description="Keep replies moving and see who owns the next step." action={<button className="button button-secondary" onClick={exportCsv} disabled={!canExport}>{!isDemo && !can("inquiry.export") && can("inquiry.owned.export") ? "Download my CSV" : "Download CSV"}</button>} />{!isDemo && !snapshot.available?.inquiries && <FeedUnavailable name="Inquiries" detail={snapshot.errors?.inquiries} />}<div className="toolbar"><div className="filter-tabs" role="tablist" aria-label="Filter inquiries">{filters.map(([value, label]) => <button key={value} role="tab" aria-selected={filter === value} className={filter === value ? "selected" : ""} onClick={() => setFilter(value)}>{label}</button>)}</div><span className="toolbar-caption">{isDemo || snapshot.available?.inquiries ? `${rows.length} ${rows.length === 1 ? "inquiry" : "inquiries"}` : "Inquiries unavailable"}</span></div><div className="record-list">{rows.map((item) => <Link to={"/staff/admin/inquiries/" + item.id} key={item.id} className="inquiry-row"><span className="inquiry-avatar">{item.organization.split(/\s+/).slice(0, 2).map((part) => part[0]).join("")}</span><span className="record-summary"><span className="record-title-line"><strong>{item.subject}</strong><Status value={item.status === "responded" ? "approved" : "pending"} /></span><span className="record-subline">{item.organization} · {item.kind}</span><span className="record-meta"><span>{item.pillar}</span><span>{item.location}</span><span>Owner: {item.owner}</span></span></span><span className="inquiry-age">{item.status === "awaiting_response" && businessDaysBetween(item.createdAt) > 5 ? <span className="overdue-label">Overdue · {businessDaysBetween(item.createdAt)} business days</span> : <span>Received {new Date(item.createdAt).toLocaleDateString("en", { month: "short", day: "numeric" })}</span>}<small>{isDemo ? "Reply target: 5 business days · demo rule" : ""}</small></span><span className="row-chevron">›</span></Link>)}{!rows.length && (isDemo || snapshot.available?.inquiries) && <EmptyState title="No inquiries match" detail="Try another status filter or search term." />}</div></section>;
 }
 
 function LocalAssignment({ inquiry, refresh, notify }) {
@@ -238,10 +241,11 @@ function LocalAssignment({ inquiry, refresh, notify }) {
 }
 
 function InquiryDetail({ id: inquiryId }) {
-  const { snapshot, role, refresh, notify, navigate, can, isDemo } = useApp();
+  const { snapshot, role, refresh, notify, navigate, can, isDemo, session } = useApp();
   const inquiry = snapshot.inquiries.find((item) => item.id === inquiryId);
   const [busy, setBusy] = useState(false);
   if (!inquiry) return <NotFound label="Inquiry" back="/staff/admin/inquiries" />;
+  const canManage = can("inquiry.update") || (can("inquiry.owned.update") && Boolean(session?.user?.id) && inquiry.ownerId === session.user.id);
   const respond = async () => {
     setBusy(true);
     try {
@@ -252,7 +256,7 @@ function InquiryDetail({ id: inquiryId }) {
     } catch (error) { notify(error.message); }
     finally { setBusy(false); }
   };
-  return <section className="page-content detail-page"><div className="back-row"><Link to="/staff/admin/inquiries">← Back to inquiries</Link><Status value={inquiry.status === "responded" ? "approved" : "pending"} /></div><PageHeader eyebrow={inquiry.kind.toUpperCase()} title={inquiry.subject} description={inquiry.organization} /><div className="detail-layout"><div className="detail-main"><section className="panel detail-card"><h2>Inquiry details</h2><div className="detail-grid"><Info label="Email" value={inquiry.email || "Not provided"} /><Info label="Phone" value={inquiry.phone || "Not provided"} /><Info label="Support interest" value={inquiry.kind} /><Info label="Program area" value={inquiry.pillar} /><Info label="Location" value={inquiry.location} /><Info label="Assigned owner" value={inquiry.owner} /><Info label="Received" value={new Date(inquiry.createdAt).toLocaleString("en", { dateStyle: "long", timeStyle: "short" })} /><Info label="Reply target" value="5 business days after receipt · demo rule" /><Info label="Message" value={inquiry.message} wide /></div></section></div><aside className="detail-aside"><section className="panel action-card"><h2>Follow-up</h2><p>Mark responded after staff follow-up has happened.</p>{inquiry.status === "awaiting_response" ? <button className="button button-primary full" disabled={!can("inquiry.update") || busy} onClick={respond}>{busy ? "Saving…" : "Mark responded"}</button> : <div className="inline-alert alert-good">Marked responded on {new Date(inquiry.respondedAt || Date.now()).toLocaleDateString("en", { dateStyle: "medium" })}.</div>}{!can("inquiry.update") && <small className="muted">Your account cannot update inquiry status.</small>}{isDemo && <p className="demo-disclaimer">Assignment and notifications are not connected. No email or other message was sent.</p>}</section>{!isDemo && can("inquiry.update") && <LocalAssignment inquiry={inquiry} refresh={refresh} notify={notify} />}</aside></div></section>;
+  return <section className="page-content detail-page"><div className="back-row"><Link to="/staff/admin/inquiries">← Back to inquiries</Link><Status value={inquiry.status === "responded" ? "approved" : "pending"} /></div><PageHeader eyebrow={inquiry.kind.toUpperCase()} title={inquiry.subject} description={inquiry.organization} /><div className="detail-layout"><div className="detail-main"><section className="panel detail-card"><h2>Inquiry details</h2><div className="detail-grid"><Info label="Email" value={inquiry.email || "Not provided"} /><Info label="Phone" value={inquiry.phone || "Not provided"} /><Info label="Support interest" value={inquiry.kind} /><Info label="Program area" value={inquiry.pillar} /><Info label="Location" value={inquiry.location} /><Info label="Assigned owner" value={inquiry.owner} /><Info label="Received" value={new Date(inquiry.createdAt).toLocaleString("en", { dateStyle: "long", timeStyle: "short" })} /><Info label="Reply target" value="5 business days after receipt · demo rule" /><Info label="Message" value={inquiry.message} wide /></div></section></div><aside className="detail-aside"><section className="panel action-card"><h2>Follow-up</h2><p>Mark responded after staff follow-up has happened.</p>{inquiry.status === "awaiting_response" ? <button className="button button-primary full" disabled={!canManage || busy} onClick={respond}>{busy ? "Saving…" : "Mark responded"}</button> : <div className="inline-alert alert-good">Marked responded on {new Date(inquiry.respondedAt || Date.now()).toLocaleDateString("en", { dateStyle: "medium" })}.</div>}{!canManage && <small className="muted">Your account cannot update inquiry status.</small>}{isDemo && <p className="demo-disclaimer">Assignment and notifications are not connected. No email or other message was sent.</p>}</section>{!isDemo && canManage && <LocalAssignment inquiry={inquiry} refresh={refresh} notify={notify} />}</aside></div></section>;
 }
 
 function LocalMediaReview() {

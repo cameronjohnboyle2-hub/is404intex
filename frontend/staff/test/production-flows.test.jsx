@@ -359,3 +359,56 @@ describe("review decision flows", () => {
     expect(screen.queryByText("Term 2 school-fee support")).not.toBeInTheDocument();
   });
 });
+
+describe('Admin staff management and assigned inquiry controls', () => {
+  it('shows the Admin form and submits required staff details', async () => {
+    mock.reset({ session: staffSession({ 'staff.manage': true }) });
+    const people = []; const writes = [];
+    vi.stubGlobal('fetch', async (url, options = {}) => {
+      if (url === '/api/staff/users') {
+        if (options.method === 'POST') {
+          const body = JSON.parse(options.body); writes.push(body);
+          people.push({ ...body, id: 'ST101', password: undefined });
+          return { ok: true, status: 201, json: async () => ({ id: 'ST101' }) };
+        }
+        return { ok: true, status: 200, json: async () => ({ items: people }) };
+      }
+      return mock.fetch(url, options);
+    });
+    setPage('/staff/admin/staff'); const user = userEvent.setup(); mount();
+    expect(await screen.findByRole('heading', { name: 'Staff management' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Password *')).toBeRequired();
+    await user.type(screen.getByLabelText('First name *'), 'Fictional');
+    await user.type(screen.getByLabelText('Last name'), 'Officer');
+    await user.type(screen.getByLabelText('Email *'), 'officer@example.invalid');
+    await user.selectOptions(screen.getByLabelText('Role *'), 'Editor');
+    await user.type(screen.getByLabelText('Password *'), 'Fictional-test-password-123');
+    await user.click(screen.getByRole('button', { name: 'Create staff member', exact: true }));
+    expect(await screen.findByText('Staff member created. ID: ST101')).toBeInTheDocument();
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({ firstName: 'Fictional', email: 'officer@example.invalid', role: 'Editor', active: true });
+    expect(screen.getByLabelText('Password *')).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: 'Edit Fictional Officer' }));
+    expect(screen.getByLabelText('New password (leave blank to keep current password)')).not.toBeRequired();
+    expect(screen.getByText('Staff ID: ST101')).toBeInTheDocument();
+  });
+
+  it('hides staff management and blocks its direct route for an Editor', async () => {
+    mock.reset({ session: staffSession({ 'inquiry.read': true, 'inquiry.owned.update': true }) });
+    setPage('/staff/admin/staff'); mount();
+    expect(await screen.findByText('Access unavailable.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Staff management/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Password *')).not.toBeInTheDocument();
+    expect(mock.state.calls.some(call => call.path === '/api/staff/users')).toBe(false);
+  });
+
+  it.each([['fictional-staff', true], ['another-staff', false]])('allows follow-up only when the Editor owns the inquiry (%s)', async (ownerId, allowed) => {
+    mock.reset({ session: staffSession({ 'inquiry.read': true, 'inquiry.owned.update': true, 'inquiry.owned.export': true }),
+      inquiries: [{ id: 'owned-check', ownerId, subject: 'Fictional inquiry', organization: 'Fictional partner',
+        kind: 'Volunteer', owner: 'Fictional owner', status: 'awaiting_response', createdAt: '2026-12-02T10:00:00Z',
+        message: 'Fictional test message', location: 'Fictional location', pillar: 'Education' }] });
+    setPage('/staff/admin/inquiries/owned-check'); mount();
+    const button = await screen.findByRole('button', { name: 'Mark responded' });
+    if (allowed) expect(button).toBeEnabled(); else expect(button).toBeDisabled();
+  });
+});

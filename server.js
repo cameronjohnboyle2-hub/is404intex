@@ -4,8 +4,7 @@ const http = require("node:http");
 const https = require("node:https");
 const { existsSync, mkdirSync, readFileSync } = require("node:fs");
 const { execFileSync } = require("node:child_process");
-const { createHmac, randomBytes, scrypt, timingSafeEqual } = require("node:crypto");
-const { promisify } = require("node:util");
+const { createHmac, randomBytes } = require("node:crypto");
 const { readFile } = require("node:fs/promises");
 const path = require("node:path");
 const express = require("express");
@@ -13,6 +12,7 @@ const { OAuth2Client } = require("google-auth-library");
 
 const loginPagePath = path.join(__dirname, "login.html");
 const { normalizeRole, permissionsForRole } = require("./local-permissions");
+const staffPasswords = require('./staff-passwords');
 const publicDistDir = path.join(__dirname, "frontend", "public-site", "dist");
 const publicIndexPath = path.join(publicDistDir, "index.html");
 const staffDistDir = path.join(__dirname, "frontend", "staff", "dist");
@@ -31,7 +31,6 @@ const localTlsCertificate = path.join(localTlsDirectory, "cert.pem");
 const facebookAppId = /^\d+$/.test(process.env.FACEBOOK_APP_ID || "") ? process.env.FACEBOOK_APP_ID : "";
 const facebookAppSecret = process.env.FACEBOOK_APP_SECRET;
 const googleClientId = process.env.GOOGLE_CLIENT_ID;
-const scryptAsync = promisify(scrypt);
 const staffEmails = new Set(
   (process.env.STAFF_EMAILS || "")
     .split(",")
@@ -157,7 +156,7 @@ async function startStaffSession(response, provider, email, name) {
 }
 
 async function signInWithPassword(request, response) {
-  if ((!localStaffAuth && !staffEmails.size) || !Object.keys(staffPasswordHashes).length) {
+  if (!localStaffAuth && (!staffEmails.size || !Object.keys(staffPasswordHashes).length)) {
     sendJson(response, 503, { error: "Traditional sign-in is not configured on the server." });
     return;
   }
@@ -172,21 +171,18 @@ async function signInWithPassword(request, response) {
       sendJson(response, 429, { error: "Too many sign-in attempts. Try again in 15 minutes." });
       return;
     }
-    const passwordRecord = staffPasswordHashes[email];
+    let passwordRecord = staffPasswordHashes[email];
+    if (localStaffAuth && email && email.length <= 254) {
+      // Database credentials override legacy .env hashes after an Admin resets a password.
+      const storedPassword = await staffPasswords.findPassword(localStaffPool, email);
+      if (storedPassword) passwordRecord = storedPassword;
+    }
     if (!email || password.length === 0 || password.length > 1024 || !passwordRecord || (!localStaffAuth && !staffEmails.has(email))) {
       sendJson(response, 401, { error: "Email or password is incorrect." });
       return;
     }
 
-    const salt = Buffer.from(passwordRecord.salt || "", "hex");
-    const expectedHash = Buffer.from(passwordRecord.hash || "", "hex");
-    if (salt.length !== 16 || expectedHash.length !== 64) {
-      sendJson(response, 503, { error: "Traditional sign-in credentials are not configured correctly." });
-      return;
-    }
-
-    const actualHash = await scryptAsync(password, salt, expectedHash.length);
-    if (!timingSafeEqual(Buffer.from(actualHash), expectedHash)) {
+    if (!await staffPasswords.verifyPassword(password, passwordRecord)) {
       const failureCount = (priorFailures?.count || 0) + 1;
       passwordFailures.set(attemptKey, {
         count: failureCount,
@@ -347,6 +343,7 @@ async function handleRequest(request, response) {
     sendJson(response, 200, {
       email: session.email,
       name: session.name,
+      staffId: localStaff?.staff_id,
       role: role || 'Unrecognized',
       capabilities: permissionsForRole(localStaff?.staff_role),
     });
@@ -436,6 +433,23 @@ if (localStaffAuth) {
     };
   }
 
+  function requireInquiryPermission(globalPermission, ownedPermission) {
+    return function checkInquiryPermission(req, res, next) {
+      requireLocalStaff(req, res, () => {
+        const capabilities = permissionsForRole(req.localStaff.staff_role);
+        if (capabilities[globalPermission] || capabilities[ownedPermission]) return next();
+        res.status(403).json({ error: 'Your role cannot perform this action.' });
+      });
+    };
+  }
+
+  app.use('/api', require('./staff-management')(
+    express, localStaffPool, requirePermission('staff.manage'), isSameOrigin,
+    staffId => {
+      for (const [id, session] of sessions) if (session.staffId === staffId) sessions.delete(id);
+    },
+  ));
+
   const contentAccess = {
     read: requirePermission('content.read'),
     edit: requirePermission('content.edit'),
@@ -466,8 +480,8 @@ if (localStaffAuth) {
   app.use('/api', publicContentRouter);
   const inquiryAccess = {
     read: requirePermission('inquiry.read'),
-    manage: requirePermission('inquiry.update'),
-    export: requirePermission('inquiry.export'),
+    manage: requireInquiryPermission('inquiry.update', 'inquiry.owned.update'),
+    export: requireInquiryPermission('inquiry.export', 'inquiry.owned.export'),
   };
   app.use('/api', require('./local-staff-inquiries')(
     express, localStaffPool, inquiryAccess, isSameOrigin,

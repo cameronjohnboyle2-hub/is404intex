@@ -1,5 +1,6 @@
 // Staff inquiry workflows use the authenticated staff identity supplied by access middleware.
 const { randomBytes } = require('node:crypto');
+const { normalizeRole } = require('./local-permissions');
 
 function fullName(firstName, lastName) {
   return [firstName, lastName].filter(Boolean).join(' ');
@@ -54,6 +55,21 @@ function inquiryCsvRow(inquiry) {
 module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin) {
   const router = express.Router();
 
+  function isAdmin(req) {
+    return normalizeRole(req.localStaff?.staff_role) === 'Admin';
+  }
+
+  async function checkOwnership(client, req, lock = true) {
+    const result = await client.query(`
+      SELECT inquiry_owner_staff_id FROM srca_demo.inquiry WHERE inquiry_id=$1
+      ${lock ? 'FOR UPDATE' : ''}
+    `, [req.params.id]);
+    if (!result.rowCount) throw Object.assign(new Error('Inquiry not found.'), { statusCode: 404 });
+    if (!isAdmin(req) && result.rows[0].inquiry_owner_staff_id !== req.localStaff.staff_id) {
+      throw Object.assign(new Error('You can only manage inquiries assigned to you.'), { statusCode: 403 });
+    }
+  }
+
   async function listInquiries(_req, res) {
     try {
       const { rows } = await pool.query(`
@@ -75,7 +91,7 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
     }
   }
 
-  async function exportInquiries(_req, res) {
+  async function exportInquiries(req, res) {
     try {
       const { rows } = await pool.query(`
         SELECT i.first_name, i.last_name, i.inquiry_email, i.inquiry_phone,
@@ -84,8 +100,9 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
           s.staff_first_name, s.staff_last_name
         FROM srca_demo.inquiry i
         LEFT JOIN srca_demo.staff s ON s.staff_id = i.inquiry_owner_staff_id
+        WHERE ($1::text IS NULL OR i.inquiry_owner_staff_id = $1)
         ORDER BY i.inquiry_submitted_at DESC
-      `);
+      `, [isAdmin(req) ? null : req.localStaff.staff_id]);
       const header = ['Name', 'Email', 'Phone', 'Organization', 'Region', 'Country', 'Program', 'Message', 'Received', 'Responded', 'Owner'];
       const lines = [header, ...rows.map(inquiryCsvRow)];
       const csv = lines.map(line => line.map(escapeCsvCell).join(',')).join('\r\n');
@@ -121,14 +138,20 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
 
   async function listNotificationPreviews(req, res) {
     try {
+      await checkOwnership(pool, req, false);
       const { rows } = await pool.query(`
         SELECT kind, recipient, subject, body, created_at
         FROM srca_demo.local_notification_outbox
-        WHERE inquiry_id = $1 ORDER BY created_at DESC
-      `, [req.params.id]);
+        WHERE inquiry_id = $1
+          AND ($2::text IS NULL OR EXISTS (
+            SELECT 1 FROM srca_demo.inquiry i
+            WHERE i.inquiry_id=$1 AND i.inquiry_owner_staff_id=$2
+          ))
+        ORDER BY created_at DESC
+      `, [req.params.id, isAdmin(req) ? null : req.localStaff.staff_id]);
       res.set('Cache-Control', 'no-store').json({ items: rows, delivery: 'local_preview_only' });
-    } catch {
-      res.status(503).json({ error: 'Notification previews unavailable.' });
+    } catch (error) {
+      res.status(error.statusCode || 503).json({ error: error.statusCode ? error.message : 'Notification previews unavailable.' });
     }
   }
 
@@ -144,6 +167,7 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
     try {
       client = await pool.connect();
       await client.query('BEGIN');
+      await checkOwnership(client, req);
       // Lock eligibility while assignment, audit and local notification preview are saved together.
       const staff = await client.query(`
         SELECT staff_first_name, staff_email FROM srca_demo.staff
@@ -186,7 +210,7 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
     } catch (error) {
       if (client) await client.query('ROLLBACK').catch(() => {});
       console.error('Local assignment failed:', error.message);
-      res.status(503).json({ error: 'Assignment could not be saved.' });
+      res.status(error.statusCode || 503).json({ error: error.statusCode ? error.message : 'Assignment could not be saved.' });
     } finally {
       client?.release();
     }
@@ -201,6 +225,7 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
     try {
       client = await pool.connect();
       await client.query('BEGIN');
+      await checkOwnership(client, req);
       const updated = await client.query(`
         UPDATE srca_demo.inquiry
         SET inquiry_responded_at = now(), inquiry_responded_by_staff_id = $2
@@ -221,7 +246,7 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
     } catch (error) {
       if (client) await client.query('ROLLBACK').catch(() => {});
       console.error('Local inquiry update failed:', error.message);
-      res.status(503).json({ error: 'Inquiry update failed.' });
+      res.status(error.statusCode || 503).json({ error: error.statusCode ? error.message : 'Inquiry update failed.' });
     } finally {
       client?.release();
     }

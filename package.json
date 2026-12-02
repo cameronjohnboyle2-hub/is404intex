@@ -9,7 +9,7 @@
     "build:public": "npm --prefix frontend/public-site run build",
     "build:staff": "npm --prefix frontend/staff run build",
     "build": "npm run build:public && npm run build:staff",
-    "test:local": "DATABASE_TARGET=local FIELD_PROJECT_ID=LOCAL-MAP-DEMO-001 node --test test/inquiries.integration.test.js tests/database-connection.test.js tests/local-*.test.js && DATABASE_TARGET=local FIELD_PROJECT_ID=LOCAL-MAP-DEMO-001 node scripts/test-local-content.js",
+    "test:local": "DATABASE_TARGET=local FIELD_PROJECT_ID=LOCAL-MAP-DEMO-001 node --test test/inquiries.integration.test.js tests/database-connection.test.js tests/staff-management.test.js tests/local-*.test.js && DATABASE_TARGET=local FIELD_PROJECT_ID=LOCAL-MAP-DEMO-001 node scripts/test-local-content.js",
     "start:local-http": "node server.js --local-http",
     "check:database": "node scripts/check-database-schema.js"
   },

@@ -13,12 +13,15 @@ const editorPermissions = {
   'field.review': true,
   'content.edit': true,
   'content.publish': true,
+  'inquiry.owned.update': true,
+  'inquiry.owned.export': true,
 };
 
 const adminPermissions = {
   ...editorPermissions,
   'inquiry.update': true,
   'inquiry.export': true,
+  'staff.manage': true,
 };
 
 function normalizeRole(databaseRole) {
