@@ -1,11 +1,13 @@
+const { sendError, databaseError } = require('./api-errors');
 // Limited to two fictional records. No real images are uploaded or published.
 const { randomUUID, createHash } = require('node:crypto');
 const path = require('node:path');
+const { normalizeRole } = require('./local-permissions');
 
 module.exports = function localMedia(express, pool, requireStaff, sameOrigin, permissions = {}) {
   const router = express.Router();
   const canRead = permissions.read || requireStaff;
-  const canEdit = permissions.edit || requireStaff;
+  const canReview = permissions.review || requireStaff;
   const canPublish = permissions.publish || requireStaff;
   const ids = { story: 'LOCAL-STORY-001', photo: 'LOCAL-PHOTO-001' };
 
@@ -41,25 +43,32 @@ module.exports = function localMedia(express, pool, requireStaff, sameOrigin, pe
     };
   }
 
-  router.get('/staff/media', canRead, async (_req, res) => {
+  router.get('/staff/media', canRead, async (req, res) => {
     try {
       const items = (await Promise.all(Object.keys(ids).map(kind => inspect(pool, kind)))).filter(Boolean);
-      res.set('Cache-Control', 'no-store').json({ items });
-    } catch { res.status(503).json({ error: 'Media review unavailable.' }); }
+      const visible = normalizeRole(req.localStaff?.staff_role) === 'Viewer'
+        ? items.filter(item => item.status === 'published' && !item.withdrawn && item.reviewed)
+          .map(({ kind,id,title,body,alt,status }) => ({ kind,id,title,body,alt,status }))
+        : items;
+      res.set('Cache-Control', 'no-store').json({ items: visible });
+    } catch { sendError(res, 503, 'Media review unavailable.'); }
   });
 
   function authorizeAction(req, res, next) {
-    return (req.params.action === 'review' ? canEdit : canPublish)(req, res, next);
+    return (req.params.action === 'review' ? canReview : canPublish)(req, res, next);
   }
 
   router.post('/staff/media/:kind/:action', authorizeAction, express.json({ limit: '4kb' }), async (req, res) => {
-    if (!sameOrigin(req, req.headers.origin)) return res.status(403).json({ error: 'Request origin could not be verified.' });
+    if (!sameOrigin(req, req.headers.origin)) return sendError(res, 403, 'Request origin could not be verified.');
     const { kind, action } = req.params;
     if (!Object.hasOwn(ids, kind) || !['review', 'publish', 'withdraw'].includes(action)) {
-      return res.status(404).json({ error: 'Not found.' });
+      return sendError(res, 404, 'Not found.');
+    }
+    if (action === 'review' && normalizeRole(req.localStaff?.staff_role) !== 'Admin') {
+      return sendError(res, 403, 'An Admin must verify consent.');
     }
     if (action === 'review' && req.body?.confirmed !== true) {
-      return res.status(400).json({ error: 'Confirm the fictional consent review.' });
+      return sendError(res, 400, 'Confirm the fictional consent review.');
     }
     const table = kind === 'story' ? 'story' : 'photo';
     let client;
@@ -74,22 +83,22 @@ module.exports = function localMedia(express, pool, requireStaff, sameOrigin, pe
           (parent.rows[0].content_publication_state !== 'published' || parent.rows[0].content_withdrawn_at);
         if (parentWithdrawn) {
           await client.query('ROLLBACK');
-          return res.status(409).json({ error: 'Publish the linked homepage content before publishing this item.' });
+          return sendError(res, 409, 'Publish the linked homepage content before publishing this item.');
         }
       }
       await client.query(`SELECT ${kind}_id FROM srca_demo.${table} WHERE ${kind}_id = $1 FOR UPDATE`, [ids[kind]]);
       const item = await inspect(client, kind);
       if (!item) {
         await client.query('ROLLBACK');
-        return res.status(404).json({ error: 'Not found.' });
+        return sendError(res, 404, 'Not found.');
       }
       if (action === 'review' && !item.validConsent) {
         await client.query('ROLLBACK');
-        return res.status(409).json({ error: 'A valid consent record is required.' });
+        return sendError(res, 409, 'A valid consent record is required.');
       }
       if (action === 'publish' && (!item.reviewed || (kind === 'photo' && !item.alt?.trim()))) {
         await client.query('ROLLBACK');
-        return res.status(409).json({ error: 'Review valid consent and provide photo alt text before publishing.' });
+        return sendError(res, 409, 'Review valid consent and provide photo alt text before publishing.');
       }
       if (action === 'review') {
         await client.query(`
@@ -120,8 +129,8 @@ module.exports = function localMedia(express, pool, requireStaff, sameOrigin, pe
       res.status(204).end();
     } catch (error) {
       if (client) await client.query('ROLLBACK').catch(() => {});
-      console.error('Local media error:', error.message);
-      res.status(503).json({ error: 'Media update failed.' });
+      console.error('Local media error:', error.code || 'DATABASE_ERROR');
+      databaseError(res, error, 'Media update failed. Please try again.');
     } finally { client?.release(); }
   });
 
@@ -146,7 +155,7 @@ module.exports = function localMedia(express, pool, requireStaff, sameOrigin, pe
         story: story ? { title: story.title, body: story.body } : null,
         photo: photo ? { title: photo.title, alt: photo.alt, url: '/api/public/local-photo' } : null,
       });
-    } catch { res.status(503).json({ error: 'Public media unavailable.' }); }
+    } catch { sendError(res, 503, 'Public media unavailable.'); }
   });
   router.get('/public/local-photo', async (_req, res) => {
     try {

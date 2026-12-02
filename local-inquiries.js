@@ -1,6 +1,8 @@
+const { sendError, databaseError } = require('./api-errors');
 // Local-only proof of the inquiry-to-PostgreSQL workflow.
 const { createApplicationPool, applicationConnectionOptions } = require('./database/connection');
-const { randomUUID } = require('node:crypto');
+const { randomUUID, createHash } = require('node:crypto');
+const validation = require('./validation');
 
 const interests = new Set(['donation', 'university', 'business', 'volunteer', 'mentor', 'other']);
 const programs = new Set(['', 'education', 'basic-needs', 'housing', 'water', 'humanitarian', 'livelihoods']);
@@ -19,7 +21,7 @@ function localInquiryRouter(express, { pool: injectedPool } = {}) {
     let origin;
     try { origin = new URL(req.get('origin')); } catch {}
     if (!origin || origin.origin !== `${req.protocol}://${req.get('host')}`) {
-      return res.status(403).json({ error: 'Request origin could not be verified.' });
+      return sendError(res, 403, 'Request origin could not be verified.');
     }
     const now = Date.now();
     for (const [address, window] of submissionWindows) {
@@ -29,13 +31,12 @@ function localInquiryRouter(express, { pool: injectedPool } = {}) {
     let window = submissionWindows.get(address);
     if (!window) {
       // Bound memory even if this local prototype receives many distinct clients.
-      if (submissionWindows.size >= 1000) return res.status(429).set('Retry-After', '900').json({ error: 'Please try again later.' });
+      if (submissionWindows.size >= 1000) return sendError(res.set('Retry-After', '900'), 429, 'Please try again later.');
       window = { count: 0, expiresAt: now + 15 * 60 * 1000 };
       submissionWindows.set(address, window);
     }
     if (++window.count > 10) {
-      return res.status(429).set('Retry-After', String(Math.ceil((window.expiresAt - now) / 1000)))
-        .json({ error: 'Too many inquiries. Please try again later.' });
+      return sendError(res.set('Retry-After', String(Math.ceil((window.expiresAt - now) / 1000))), 429, 'Too many inquiries. Please try again later.');
     }
     next();
   }
@@ -54,24 +55,30 @@ function localInquiryRouter(express, { pool: injectedPool } = {}) {
         location: { label: row.map_location_name, latitude: Number(row.map_latitude), longitude: Number(row.map_longitude) },
       })) });
     } catch (error) {
-      console.error('Local impact feed failed:', error.message);
-      res.status(503).json({ error: 'Impact feed unavailable.' });
+      console.error('Local impact feed failed:', error.code || 'DATABASE_ERROR');
+      sendError(res, 503, 'Impact feed unavailable.');
     }
   });
   router.post('/inquiries', protectSubmission, express.json({ limit: '16kb' }), async (req, res) => {
     const body = req.body;
-    const text = (value, max) => typeof value === 'string' && value.trim().length <= max;
-    if (!body || !body.contact || !text(body.contact.name, 200) || !body.contact.name.trim() ||
-        !text(body.contact.email, 254) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.contact.email.trim()) ||
-        !text(body.contact.phone, 100) || !text(body.organization, 200) || !text(body.location, 200) ||
-        !text(body.message, 10000) || !body.message.trim() || body.consentToContact !== true ||
-        !Array.isArray(body.supportInterests) || !body.supportInterests.length ||
+    const fields = {};
+    if (!validation.text(body?.contact?.name, 200, true)) fields.name = 'Enter your name (maximum 200 characters).';
+    if (!validation.email(body?.contact?.email)) fields.email = 'Enter a valid email address.';
+    if (!validation.text(body?.contact?.phone, 100)) fields.phone = 'Use at most 100 characters for the phone number.';
+    if (!validation.text(body?.organization, 200)) fields.organization = 'Use at most 200 characters for the organization.';
+    if (!validation.text(body?.location, 200)) fields.location = 'Use at most 200 characters for the location.';
+    if (!validation.text(body?.message, 10000, true)) fields.message = 'Enter a message (maximum 10000 characters).';
+    if (body?.consentToContact !== true) fields.consentToContact = 'Confirm that SR&C may contact you.';
+    if (!Array.isArray(body?.supportInterests) || !body.supportInterests.length ||
         body.supportInterests.length > interests.size || new Set(body.supportInterests).size !== body.supportInterests.length ||
-        !body.supportInterests.every((value) => interests.has(value)) || !programs.has(body.program) ||
-        !Object.hasOwn(ranges, body.givingRange)) {
-      return res.status(400).json({ error: 'Invalid inquiry.' });
-    }
-    const id = randomUUID();
+        !body.supportInterests.every(value => interests.has(value))) fields.supportInterests = 'Choose one or more valid support interests.';
+    if (!programs.has(body?.program)) fields.program = 'Choose a valid program.';
+    if (!Object.hasOwn(ranges, body?.givingRange)) fields.givingRange = 'Choose a valid giving range.';
+    if (body?.requestId !== undefined && (typeof body.requestId !== 'string' ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.requestId))) fields.requestId = 'Reload the form to start a new submission.';
+    if (Object.keys(fields).length) return sendError(res, 400, 'Please correct the highlighted inquiry fields.', fields);
+    const id = body.requestId || randomUUID();
+    const requestHash = createHash('sha256').update(JSON.stringify({ ...body, requestId: undefined })).digest('hex');
     const [min, max] = ranges[body.givingRange];
     const message = body.givingRange === 'discuss'
       ? `${body.message.trim()}\n\nGiving range: prefers to discuss.` : body.message.trim();
@@ -79,6 +86,20 @@ function localInquiryRouter(express, { pool: injectedPool } = {}) {
     try {
       client = await pool.connect();
       await client.query('BEGIN');
+      if (body.requestId) {
+        // Serialize retries; the audit stores a hash, never another copy of the message.
+        await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [id]);
+        const existing = await client.query('SELECT inquiry_id FROM srca_demo.inquiry WHERE inquiry_id=$1', [id]);
+        if (existing.rowCount) {
+          const matching = await client.query(`
+            SELECT audit_id FROM srca_demo.audit_log
+            WHERE entity_type='inquiry' AND entity_id=$1 AND action='inquiry_submission' AND details=$2
+          `, [id, requestHash]);
+          await client.query('ROLLBACK');
+          if (matching.rowCount) return res.status(201).json({ id });
+          return sendError(res, 409, 'This inquiry was already submitted with different details. Reload the form to start a new inquiry.');
+        }
+      }
       await client.query(`INSERT INTO srca_demo.inquiry
         (inquiry_id, inquiry_submitted_at, first_name, inquiry_email, inquiry_phone,
          inquiry_organization, inquiry_region, inquiry_giving_min, inquiry_giving_max,
@@ -95,12 +116,16 @@ function localInquiryRouter(express, { pool: injectedPool } = {}) {
         VALUES ($1, $2, 'acknowledgment', $3, $4, $5)`,
         [randomUUID(), id, body.contact.email.trim(), 'We received your inquiry',
          `Thank you for contacting Solomon Rise & Care. Your inquiry has been received and will be reviewed by our team.`]);
+      if (body.requestId) await client.query(`
+        INSERT INTO srca_demo.audit_log(audit_id,action,entity_type,entity_id,occurred_at,details)
+        VALUES ($1,'inquiry_submission','inquiry',$2,now(),$3)
+      `, [randomUUID(),id,requestHash]);
       await client.query('COMMIT');
       return res.status(201).json({ id });
     } catch (error) {
       if (client) await client.query('ROLLBACK').catch(() => {});
-      console.error('Local inquiry save failed:', error.message);
-      return res.status(503).json({ error: 'Inquiry could not be saved.' });
+      console.error('Local inquiry save failed:', error.code || 'DATABASE_ERROR');
+      return databaseError(res, error, 'Inquiry could not be saved. Please try again.');
     } finally {
       client?.release();
     }
