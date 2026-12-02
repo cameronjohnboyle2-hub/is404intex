@@ -1,6 +1,22 @@
 # Database readiness and integration handoff
 
-The local database is PostgreSQL 18.6 (`srca_database_test`). A read-only inspection found 25 tables in `srca_demo`. The saved Supabase baseline (`../Database script/SRCA_Supabase_schema_only.sql`) defines 22 tables. Local has three additional prototype tables: `local_field_test_detail`, `local_media_review`, and `local_notification_outbox`. Live Supabase parity has not yet been verified: no Supabase PostgreSQL URI is configured locally. Do not run the reset/setup scripts against the shared project.
+## Applied update — December 2, 2026
+
+The user explicitly authorized updating the shared Supabase test schema. Migration `database/migrations/20261202_add_workflow_support.sql` added the three missing support tables in one verified transaction. Supabase now has 25 application tables. Existing columns, constraints, indexes, sequences, views, functions and triggers match the local schema (ignoring PostgreSQL 18's separate NOT NULL catalog entries). RLS remains enabled on all 25 hosted tables. Existing tables, policies and grants were preserved; no existing application rows were modified or local rows imported.
+
+The new tables deny PUBLIC, anon and authenticated access. The existing backend `service_role` receives SELECT/INSERT on field details and notification previews, and SELECT/INSERT/UPDATE on media reviews. This is preparation for the existing workflows, not a new direct-browser API or email delivery system.
+
+Verified TLS uses the supplied CA through the ignored `DATABASE_CA_FILE` setting; the certificate is stored in the ignored `.localhost-tls` directory. Passwords remain in the ignored backend `.env`. The local server's database target and local-only authentication guards were not changed.
+
+Run `node scripts/migrate-supabase-support.js` only against the original 22-table baseline for a rollback dry run; `--apply` commits after validation. The migration intentionally refuses reruns or unexpected schema drift. Do not rerun it on the already updated database. Before applying, the runner saves catalog-only evidence in ignored `.local-backups`; this is not a backup of application data.
+
+## Verification of the applied migration
+
+- Rollback dry run passed before applying; schema and effective role checks passed again before commit.
+- A fresh connection confirmed 25 tables and matching columns, non-NOT-NULL constraints, indexes, sequences, views, functions and triggers.
+- RLS is enabled on every hosted application table. Existing policies and grants were unchanged. anon/authenticated SELECT checks were denied on all three new tables; service_role SELECT checks passed.
+- An isolated service_role media INSERT/UPDATE/read test passed. Its transaction was rolled back and the test row's absence was confirmed. All three new tables remained empty.
+- Database connection unit tests: 5/5 passed. This does not establish hosted frontend end-to-end readiness; authentication, backend deployment and fixture coupling remain as described below.
 
 ## Compare the live databases
 
@@ -19,7 +35,7 @@ At this review, `server.js` creates the staff pool through this helper with `{ l
 
 GitHub Pages serves the React static frontend; it cannot run Express or hold PostgreSQL credentials. Deploy the Express backend to a Node-capable service and point it to Supabase PostgreSQL. The frontend must use that backend's HTTPS URL. The current same-origin checks and cookie sessions require a deliberate cross-origin/session configuration or a same-origin proxy; simply pointing Pages at this backend is insufficient. Local upload storage, in-memory sessions, notification previews and prototype consent handling also need deployment decisions. Keep private uploads private.
 
-Later, a finalized backend using `createPool()` can select `DATABASE_TARGET=aws` and an AWS RDS/Aurora PostgreSQL URI supplied through Secrets Manager. No shared Supabase schema/data was modified by this preparation. A concrete migration must be reviewed and explicitly approved before changing the shared schema. Do not run a hosted comparison until the intended project credentials have been configured and the connection check is authorized.
+Later, a finalized backend using `createPool()` can select `DATABASE_TARGET=aws` and an AWS RDS/Aurora PostgreSQL URI supplied through Secrets Manager. The additive support-table migration above was approved and applied. Further shared schema changes still require authorization. Existing local-only routes still reject hosted operation; do not remove those boundaries as a database configuration shortcut.
 
 ## Local verification
 
