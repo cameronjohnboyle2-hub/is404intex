@@ -55,3 +55,7 @@ For local development, copy the root and both frontend `.env.example` files to i
 Run `npm --prefix frontend/public-site test`, `npm run test:local`, and `npm run build`. `npm start` uses local HTTPS; `PORT=3001 npm run start:local-http` explicitly enables loopback-only development HTTP without changing system certificate trust.
 
 See [contract alignment](local-setup/CONTRACT_ALIGNMENT_REPORT.md), [browser workflow checks](local-setup/BROWSER_E2E_CHECKLIST.md), and [Supabase readiness](database/SUPABASE_READINESS.md). The project URL identifies Supabase but does not provide a PostgreSQL login. Hosted connection setup and catalog comparison are separate from approval to change shared schema or seed data. Current prototype routes remain local-only until a hosted integration is reviewed.
+
+## Local staff management
+
+Admin-only staff creation, editing, role assignment, password reset, deactivation, and protected deletion are implemented locally. Editors can manage and export only their assigned inquiries. See [staff management setup and verification](local-setup/STAFF_MANAGEMENT.md). The new migration has not been applied to Supabase.

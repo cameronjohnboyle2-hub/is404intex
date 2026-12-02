@@ -67,7 +67,7 @@ test('submission disables redirects and treats a redirect as a failed request', 
       requestOptions = options;
       throw new TypeError('redirect mode error');
     }, '/api/inquiries'),
-    /could not send your inquiry/,
+    /could not confirm your inquiry/,
   );
   assert.equal(requestOptions.redirect, 'error');
 });
@@ -88,4 +88,19 @@ test('a JSON 2xx response or explicit 204 is accepted', async () => {
   assert.equal(await submitInquiry(buildInquiryPayload(completeInquiry), async () => jsonResponse, '/api/inquiries'), jsonResponse);
   const noContentResponse = { ok: true, status: 204, headers: new Headers() };
   assert.equal(await submitInquiry(buildInquiryPayload(completeInquiry), async () => noContentResponse, '/api/inquiries'), noContentResponse);
+});
+
+test('server validation preserves field errors while database failures stay generic', async () => {
+  const payload = buildInquiryPayload(completeInquiry);
+  const invalid = async () => ({ok:false,status:400,json:async()=>({error:'Check the inquiry fields.',fields:{email:'Enter a valid email address.'}})});
+  await assert.rejects(submitInquiry(payload, invalid, '/api/inquiries'), error => error.fields.email === 'Enter a valid email address.');
+  const failed = async () => ({ok:false,status:503,json:async()=>({error:'PRIVATE SQL PASSWORD'})});
+  await assert.rejects(submitInquiry(payload, failed, '/api/inquiries'), error => !error.message.includes('PRIVATE') && !error.fields);
+  const limited = async () => ({ok:false,status:429,json:async()=>({})});
+  await assert.rejects(submitInquiry(payload, limited, '/api/inquiries'), /Please wait/);
+});
+
+test('inquiry form validates the same text limits as the database endpoint', () => {
+  const errors = validateInquiry({...completeInquiry,name:'x'.repeat(201),message:'x'.repeat(10001)});
+  assert(errors.name); assert(errors.message);
 });

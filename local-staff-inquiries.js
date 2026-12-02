@@ -1,5 +1,7 @@
+const { sendError, databaseError, recordId } = require('./api-errors');
 // Staff inquiry workflows use the authenticated staff identity supplied by access middleware.
 const { randomBytes } = require('node:crypto');
+const { normalizeRole } = require('./local-permissions');
 
 function fullName(firstName, lastName) {
   return [firstName, lastName].filter(Boolean).join(' ');
@@ -25,6 +27,7 @@ function serializeInquiry(inquiry) {
     givingMax: inquiry.inquiry_giving_max,
     currency: inquiry.inquiry_giving_currency,
     consent: inquiry.inquiry_contact_consent,
+    removalRequestedAt: inquiry.removal_requested_at || null,
   };
 }
 
@@ -54,10 +57,28 @@ function inquiryCsvRow(inquiry) {
 module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin) {
   const router = express.Router();
 
-  async function listInquiries(_req, res) {
+  function isAdmin(req) {
+    return normalizeRole(req.localStaff?.staff_role) === 'Admin';
+  }
+
+  async function checkOwnership(client, req, lock = true) {
+    const result = await client.query(`
+      SELECT inquiry_owner_staff_id FROM srca_demo.inquiry WHERE inquiry_id=$1
+      ${lock ? 'FOR UPDATE' : ''}
+    `, [req.params.id]);
+    if (!result.rowCount) throw Object.assign(new Error('Inquiry not found.'), { statusCode: 404 });
+    if (!isAdmin(req) && result.rows[0].inquiry_owner_staff_id !== req.localStaff.staff_id) {
+      throw Object.assign(new Error('You can only manage inquiries assigned to you.'), { statusCode: 403 });
+    }
+  }
+
+  async function listInquiries(req, res) {
     try {
       const { rows } = await pool.query(`
         SELECT i.*, s.staff_first_name AS owner_first, s.staff_last_name AS owner_last,
+          (SELECT requested_at FROM srca_demo.inquiry_removal_request r
+            WHERE r.inquiry_id=i.inquiry_id AND r.staff_id=i.inquiry_owner_staff_id
+              AND r.status='pending' LIMIT 1) AS removal_requested_at,
           ARRAY(
             SELECT interest.inquiry_support_interest
             FROM srca_demo.inquiry_support_interest interest
@@ -66,16 +87,22 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
           ) AS interests
         FROM srca_demo.inquiry i
         LEFT JOIN srca_demo.staff s ON s.staff_id = i.inquiry_owner_staff_id
+        WHERE ($1::boolean OR i.inquiry_owner_staff_id=$2)
         ORDER BY i.inquiry_submitted_at DESC
-      `);
-      res.set('Cache-Control', 'no-store').json({ items: rows.map(serializeInquiry) });
+      `, [isAdmin(req), normalizeRole(req.localStaff.staff_role) === 'Editor' ? req.localStaff.staff_id : null]);
+      const summary = (await pool.query(`
+        SELECT count(*)::int AS total,
+          count(*) FILTER (WHERE inquiry_responded_at IS NULL)::int AS "awaitingResponse"
+        FROM srca_demo.inquiry
+      `)).rows[0];
+      res.set('Cache-Control', 'no-store').json({ items: rows.map(serializeInquiry), summary });
     } catch (error) {
-      console.error('Local inquiry read failed:', error.message);
-      res.status(503).json({ error: 'Inquiries unavailable.' });
+      console.error('Local inquiry read failed:', error.code || 'DATABASE_ERROR');
+      sendError(res, 503, 'Inquiries unavailable.');
     }
   }
 
-  async function exportInquiries(_req, res) {
+  async function exportInquiries(req, res) {
     try {
       const { rows } = await pool.query(`
         SELECT i.first_name, i.last_name, i.inquiry_email, i.inquiry_phone,
@@ -84,8 +111,9 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
           s.staff_first_name, s.staff_last_name
         FROM srca_demo.inquiry i
         LEFT JOIN srca_demo.staff s ON s.staff_id = i.inquiry_owner_staff_id
+        WHERE ($1::text IS NULL OR i.inquiry_owner_staff_id = $1)
         ORDER BY i.inquiry_submitted_at DESC
-      `);
+      `, [isAdmin(req) ? null : req.localStaff.staff_id]);
       const header = ['Name', 'Email', 'Phone', 'Organization', 'Region', 'Country', 'Program', 'Message', 'Received', 'Responded', 'Owner'];
       const lines = [header, ...rows.map(inquiryCsvRow)];
       const csv = lines.map(line => line.map(escapeCsvCell).join(',')).join('\r\n');
@@ -95,8 +123,8 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
         'X-Content-Type-Options': 'nosniff',
       }).type('text/csv').send(csv);
     } catch (error) {
-      console.error('Local inquiry export failed:', error.message);
-      res.status(503).json({ error: 'Export unavailable.' });
+      console.error('Local inquiry export failed:', error.code || 'DATABASE_ERROR');
+      sendError(res, 503, 'Export unavailable.');
     }
   }
 
@@ -115,64 +143,78 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
       }));
       res.set('Cache-Control', 'no-store').json({ items });
     } catch {
-      res.status(503).json({ error: 'Staff list unavailable.' });
+      sendError(res, 503, 'Staff list unavailable.');
     }
   }
 
   async function listNotificationPreviews(req, res) {
     try {
+      await checkOwnership(pool, req, false);
       const { rows } = await pool.query(`
         SELECT kind, recipient, subject, body, created_at
         FROM srca_demo.local_notification_outbox
-        WHERE inquiry_id = $1 ORDER BY created_at DESC
-      `, [req.params.id]);
+        WHERE inquiry_id = $1
+          AND ($2::text IS NULL OR EXISTS (
+            SELECT 1 FROM srca_demo.inquiry i
+            WHERE i.inquiry_id=$1 AND i.inquiry_owner_staff_id=$2
+          ))
+        ORDER BY created_at DESC
+      `, [req.params.id, isAdmin(req) ? null : req.localStaff.staff_id]);
       res.set('Cache-Control', 'no-store').json({ items: rows, delivery: 'local_preview_only' });
-    } catch {
-      res.status(503).json({ error: 'Notification previews unavailable.' });
+    } catch (error) {
+      sendError(res, error.statusCode || 503, error.statusCode ? error.message : 'Notification previews unavailable.');
     }
   }
 
   async function assignInquiry(req, res) {
     if (!isSameOrigin(req, req.headers.origin)) {
-      return res.status(403).json({ error: 'Request origin could not be verified.' });
+      return sendError(res, 403, 'Request origin could not be verified.');
     }
     const staffId = req.body?.staffId;
-    if (typeof staffId !== 'string' || !staffId || staffId.length > 200) {
-      return res.status(400).json({ error: 'Choose a staff member.' });
+    if (staffId !== null && (typeof staffId !== 'string' || !staffId || staffId.length > 200)) {
+      return sendError(res, 400, 'Choose a staff member.');
     }
     let client;
     try {
       client = await pool.connect();
       await client.query('BEGIN');
+      await checkOwnership(client, req);
       // Lock eligibility while assignment, audit and local notification preview are saved together.
-      const staff = await client.query(`
+      const staff = staffId === null ? null : await client.query(`
         SELECT staff_first_name, staff_email FROM srca_demo.staff
         WHERE staff_id = $1 AND staff_access_active = true
           AND lower(trim(staff_role)) IN ('admin', 'editor', 'staff')
           AND staff_email IS NOT NULL AND trim(staff_email) <> ''
         FOR SHARE
       `, [staffId]);
-      if (!staff.rowCount) {
+      if (staff && !staff.rowCount) {
         await client.query('ROLLBACK');
-        return res.status(400).json({ error: 'That staff member is unavailable.' });
+        return sendError(res, 400, 'That staff member is unavailable.');
       }
       const updated = await client.query(`
         UPDATE srca_demo.inquiry
-        SET inquiry_owner_staff_id = $2, inquiry_assigned_at = now(), inquiry_owner_notified_at = NULL
+        SET inquiry_owner_staff_id = $2,
+          inquiry_assigned_at = CASE WHEN $2::text IS NULL THEN NULL ELSE now() END,
+          inquiry_owner_notified_at = NULL
         WHERE inquiry_id = $1 AND inquiry_owner_staff_id IS DISTINCT FROM $2
         RETURNING inquiry_id
       `, [req.params.id, staffId]);
       if (!updated.rowCount) {
         await client.query('ROLLBACK');
-        return res.status(409).json({ error: 'Inquiry not found or already assigned to this staff member.' });
+        return sendError(res, 409, 'Inquiry not found or already assigned to this staff member.');
       }
       await client.query(`
         INSERT INTO srca_demo.audit_log
           (audit_id, actor_staff_id, action, entity_type, entity_id, occurred_at, details)
-        VALUES ($1, $2, 'assigned', 'inquiry', $3, now(), $4)
-      `, [randomBytes(16).toString('hex'), req.localStaff.staff_id, req.params.id, `Assigned staff ID: ${staffId}`]);
-      // Local preview only: do not mark a notification sent or contact any email provider.
+        VALUES ($1, $2, $3, 'inquiry', $4, now(), $5)
+      `, [randomBytes(16).toString('hex'), req.localStaff.staff_id, staffId === null ? 'unassigned' : 'assigned',
+        req.params.id, staffId === null ? 'Owner removed by Admin' : `Assigned staff ID: ${staffId}`]);
       await client.query(`
+        UPDATE srca_demo.inquiry_removal_request SET status='resolved',resolved_at=now(),resolved_by_staff_id=$2
+        WHERE inquiry_id=$1 AND status='pending'
+      `, [req.params.id, req.localStaff.staff_id]);
+      // Local preview only: do not mark a notification sent or contact any email provider.
+      if (staff) await client.query(`
         INSERT INTO srca_demo.local_notification_outbox
           (notification_id, inquiry_id, kind, recipient, subject, body)
         VALUES ($1, $2, 'assignment', $3, $4, $5)
@@ -185,22 +227,81 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
       res.status(204).end();
     } catch (error) {
       if (client) await client.query('ROLLBACK').catch(() => {});
-      console.error('Local assignment failed:', error.message);
-      res.status(503).json({ error: 'Assignment could not be saved.' });
+      console.error('Local assignment failed:', error.code || 'DATABASE_ERROR');
+      if (error.statusCode) return sendError(res, error.statusCode, error.message);
+      databaseError(res, error, 'Assignment could not be saved. Please try again.');
     } finally {
       client?.release();
     }
   }
 
+  async function requestRemoval(req, res) {
+    if (!isSameOrigin(req, req.headers.origin)) return sendError(res, 403, 'Request origin could not be verified.');
+    if (normalizeRole(req.localStaff.staff_role) !== 'Editor') return sendError(res, 403, 'Only an assigned Editor can request removal.');
+    const reason = req.body?.reason ?? '';
+    if (typeof reason !== 'string' || reason.length > 1000) return sendError(res, 400, 'Keep the reason under 1000 characters.');
+    let client;
+    try {
+      client = await pool.connect(); await client.query('BEGIN');
+      await checkOwnership(client, req);
+      await client.query(`
+        INSERT INTO srca_demo.inquiry_removal_request(request_id,inquiry_id,staff_id,reason)
+        VALUES ($1,$2,$3,$4)
+      `, [randomBytes(16).toString('hex'), req.params.id, req.localStaff.staff_id, reason.trim()]);
+      await client.query(`
+        INSERT INTO srca_demo.audit_log(audit_id,actor_staff_id,action,entity_type,entity_id,occurred_at)
+        VALUES ($1,$2,'assignment_removal_requested','inquiry',$3,now())
+      `, [randomBytes(16).toString('hex'), req.localStaff.staff_id, req.params.id]);
+      await client.query('COMMIT'); res.status(201).json({ requested: true });
+    } catch (error) {
+      if (client) await client.query('ROLLBACK').catch(() => {});
+      const status = error.statusCode || (error.code === '23505' ? 409 : 503);
+      sendError(res, status, error.statusCode ? error.message : error.code === '23505' ? 'A removal request is already pending.' : 'Removal request could not be saved.');
+    } finally { if (client) client.release(); }
+  }
+
+  async function listRemovalRequests(req, res) {
+    try {
+      const result = await pool.query(`
+        SELECT request_id AS id,staff_id AS "staffId",reason,requested_at AS "requestedAt"
+        FROM srca_demo.inquiry_removal_request WHERE inquiry_id=$1 AND status='pending'
+        ORDER BY requested_at
+      `, [req.params.id]);
+      res.set('Cache-Control','no-store').json({ items: result.rows });
+    } catch { sendError(res, 503, 'Removal requests unavailable.'); }
+  }
+
+  async function declineRemoval(req, res) {
+    if (!isSameOrigin(req, req.headers.origin)) return sendError(res, 403, 'Request origin could not be verified.');
+    let client;
+    try {
+      client = await pool.connect(); await client.query('BEGIN'); await checkOwnership(client, req);
+      const updated = await client.query(`
+        UPDATE srca_demo.inquiry_removal_request SET status='denied',resolved_at=now(),resolved_by_staff_id=$3
+        WHERE inquiry_id=$1 AND request_id=$2 AND status='pending' RETURNING request_id
+      `, [req.params.id,req.params.requestId,req.localStaff.staff_id]);
+      if (!updated.rowCount) { await client.query('ROLLBACK'); return sendError(res, 404, 'Pending request not found.'); }
+      await client.query(`
+        INSERT INTO srca_demo.audit_log(audit_id,actor_staff_id,action,entity_type,entity_id,occurred_at)
+        VALUES ($1,$2,'assignment_removal_declined','inquiry',$3,now())
+      `, [randomBytes(16).toString('hex'),req.localStaff.staff_id,req.params.id]);
+      await client.query('COMMIT'); res.status(204).end();
+    } catch (error) {
+      if (client) await client.query('ROLLBACK').catch(() => {});
+      sendError(res, error.statusCode || 503, error.statusCode ? error.message : 'Request could not be declined.');
+    } finally { if (client) client.release(); }
+  }
+
   async function markResponded(req, res) {
     if (!isSameOrigin(req, req.headers.origin)) {
-      return res.status(403).json({ error: 'Request origin could not be verified.' });
+      return sendError(res, 403, 'Request origin could not be verified.');
     }
-    if (req.body?.status !== 'responded') return res.status(400).json({ error: 'Invalid update.' });
+    if (req.body?.status !== 'responded') return sendError(res, 400, 'Invalid update.');
     let client;
     try {
       client = await pool.connect();
       await client.query('BEGIN');
+      await checkOwnership(client, req);
       const updated = await client.query(`
         UPDATE srca_demo.inquiry
         SET inquiry_responded_at = now(), inquiry_responded_by_staff_id = $2
@@ -209,7 +310,7 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
       `, [req.params.id, req.localStaff.staff_id]);
       if (!updated.rowCount) {
         await client.query('ROLLBACK');
-        return res.status(404).json({ error: 'Inquiry not found or already marked responded.' });
+        return sendError(res, 404, 'Inquiry not found or already marked responded.');
       }
       await client.query(`
         INSERT INTO srca_demo.audit_log
@@ -220,8 +321,9 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
       res.status(204).end();
     } catch (error) {
       if (client) await client.query('ROLLBACK').catch(() => {});
-      console.error('Local inquiry update failed:', error.message);
-      res.status(503).json({ error: 'Inquiry update failed.' });
+      console.error('Local inquiry update failed:', error.code || 'DATABASE_ERROR');
+      if (error.statusCode) return sendError(res, error.statusCode, error.message);
+      databaseError(res, error, 'Inquiry update failed. Please try again.');
     } finally {
       client?.release();
     }
@@ -229,9 +331,12 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
 
   router.get('/staff/inquiries', access.read, listInquiries);
   router.get('/staff/inquiries-export', access.export, exportInquiries);
-  router.get('/staff/assignable-staff', access.manage, listAssignableStaff);
-  router.get('/staff/inquiries/:id/notifications', access.manage, listNotificationPreviews);
-  router.post('/staff/inquiries/:id/assign', access.manage, express.json({ limit: '4kb' }), assignInquiry);
-  router.patch('/staff/inquiries/:id', access.manage, express.json({ limit: '4kb' }), markResponded);
+  router.get('/staff/assignable-staff', access.assign, listAssignableStaff);
+  router.get('/staff/inquiries/:id/notifications', access.manage, recordId(), listNotificationPreviews);
+  router.post('/staff/inquiries/:id/assign', access.assign, recordId(), express.json({ limit: '4kb' }), assignInquiry);
+  router.post('/staff/inquiries/:id/removal-request', access.requestRemoval, recordId(), express.json({ limit: '4kb' }), requestRemoval);
+  router.get('/staff/inquiries/:id/removal-requests', access.assign, recordId(), listRemovalRequests);
+  router.post('/staff/inquiries/:id/removal-requests/:requestId/decline', access.assign, recordId(), recordId('requestId'), declineRemoval);
+  router.patch('/staff/inquiries/:id', access.manage, recordId(), express.json({ limit: '4kb' }), markResponded);
   return router;
 };
