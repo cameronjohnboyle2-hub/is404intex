@@ -5,3 +5,6 @@ dist/
 .env.*.local
 .localhost-tls/
 *.log
+
+# Local copies of pre-alignment files; never ship as application source.
+.local-backups/

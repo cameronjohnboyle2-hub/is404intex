@@ -45,3 +45,13 @@ erDiagram
 ```
 
 Each consent record applies to either a story or a photo. The complete design and decisions are in the SRCA Database Revised Tables workbook. This overview does not replace the detailed ERD with fields and types required for the database deliverable.
+
+## Local API integration candidate
+
+The public and staff React builds share the Express server. Supported local workflows use PostgreSQL schema `srca_demo`: inquiries and follow-up, field submission/review, approved-only public results, and six existing text sections with draft/publish/withdraw. The two media fixtures are fictional; general creation/upload and production offline sync remain unavailable.
+
+For local development, copy the root and both frontend `.env.example` files to ignored `.env` / `.env.local` files. Set `LOCAL_DATABASE_URL` to your existing local database, opt in with `ENABLE_LOCAL_STAFF_AUTH=true` and `ENABLE_LOCAL_INQUIRIES=true`, and configure password hashes for active fictional staff. Never commit credentials. The frontend local-test flags are opt-in and require rebuilding when changed. Existing data/schema must be preserved; do not run local setup SQL on the shared database.
+
+Run `npm --prefix frontend/public-site test`, `npm run test:local`, and `npm run build`. `npm start` uses local HTTPS; `PORT=3001 npm run start:local-http` explicitly enables loopback-only development HTTP without changing system certificate trust.
+
+See [contract alignment](local-setup/CONTRACT_ALIGNMENT_REPORT.md), [browser workflow checks](local-setup/BROWSER_E2E_CHECKLIST.md), and [Supabase readiness](database/SUPABASE_READINESS.md). The project URL identifies Supabase but does not provide a PostgreSQL login. Hosted connection setup and catalog comparison are separate from approval to change shared schema or seed data. Current prototype routes remain local-only until a hosted integration is reviewed.

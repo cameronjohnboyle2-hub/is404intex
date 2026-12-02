@@ -198,6 +198,7 @@
         <h2 id="account-title">Your account</h2>
         <p>You’re signed in to the staff portal.</p>
         <div class="account-email"><span>Signed in as</span><strong id="account-email"></strong></div>
+        <p><a href="/staff/admin">Open staff admin</a></p>
         <button class="logout" id="logout-button" type="button">Log out</button>
         <p class="notice" id="account-notice" role="status" aria-live="polite"></p>
       </section>
@@ -279,6 +280,7 @@
         }
       });
 
+      const localStaffAuth = __LOCAL_STAFF_AUTH__;
       const facebookAppId = "__FACEBOOK_APP_ID__";
       let facebookReady = false;
 
@@ -287,36 +289,43 @@
           showNotice("Facebook sign-in is unavailable. Check the app configuration and try again.");
           return;
         }
-        FB.login(async ({ authResponse }) => {
-          if (!authResponse) {
-            showNotice("Facebook sign-in was canceled.");
-            return;
-          }
-          try {
-            const response = await fetch("/auth/facebook", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ accessToken: authResponse.accessToken }),
-            });
-            const result = await response.json();
-            if (!response.ok) throw new Error(result.error || "Facebook sign-in failed.");
-            showAccount(result);
-          } catch (error) {
-            showNotice(error.message);
-          }
+        // Facebook's SDK requires a regular callback; keep async requests in a helper.
+        FB.login((result) => {
+          handleFacebookLogin(result);
         }, { scope: "public_profile,email" });
       });
 
+      async function handleFacebookLogin({ authResponse }) {
+        if (!authResponse) {
+          showNotice("Facebook sign-in was canceled.");
+          return;
+        }
+        try {
+          const response = await fetch("/auth/facebook", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ accessToken: authResponse.accessToken }),
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || "Facebook sign-in failed.");
+          showAccount(result);
+        } catch (error) {
+          showNotice(error.message);
+        }
+      }
       window.fbAsyncInit = function () {
         if (!/^\d+$/.test(facebookAppId)) return;
         FB.init({ appId: facebookAppId, cookie: true, xfbml: false, version: "v25.0" });
         facebookReady = true;
       };
-      const facebookSdk = document.createElement("script");
-      facebookSdk.src = "https://connect.facebook.net/en_US/sdk.js";
-      facebookSdk.async = true;
-      facebookSdk.defer = true;
-      document.head.appendChild(facebookSdk);
+      // Local database testing never loads external identity-provider scripts.
+      if (!localStaffAuth) {
+        const facebookSdk = document.createElement("script");
+        facebookSdk.src = "https://connect.facebook.net/en_US/sdk.js";
+        facebookSdk.async = true;
+        facebookSdk.defer = true;
+        document.head.appendChild(facebookSdk);
+      }
 
       function initializeGoogleSignIn() {
         if (!window.google?.accounts?.id) return;

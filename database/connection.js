@@ -1,0 +1,74 @@
+const fs = require('node:fs');
+const { Pool } = require('pg');
+
+const SUPABASE_PROJECT = 'lverszixphezoppnqipl';
+const loopbackHosts = ['localhost', '127.0.0.1', '[::1]'];
+const connectionVariables = {
+  local: 'LOCAL_DATABASE_URL',
+  supabase: 'SUPABASE_DATABASE_URL',
+  aws: 'AWS_DATABASE_URL',
+};
+
+function parseDatabaseUrl(value) {
+  try {
+    const url = new URL(value);
+    if (!['postgres:', 'postgresql:'].includes(url.protocol)) throw new Error();
+    return url;
+  } catch {
+    // URL parser errors can include the input. Never expose a connection URI in an error.
+    throw new Error('A valid PostgreSQL connection URL is required.');
+  }
+}
+
+function validateSupabaseProject(url) {
+  const directHost = `db.${SUPABASE_PROJECT}.supabase.co`;
+  let username;
+  try { username = decodeURIComponent(url.username); }
+  catch { throw new Error('Invalid database username encoding.'); }
+  const expectedPooler = url.hostname.endsWith('.pooler.supabase.com')
+    && username === `postgres.${SUPABASE_PROJECT}`;
+  if (url.hostname !== directHost && !expectedPooler) {
+    throw new Error('Supabase connection must select the approved project.');
+  }
+}
+
+// Backend only: never import database credentials into React.
+function connectionOptions({ target = process.env.DATABASE_TARGET || 'local', localOnly = false } = {}) {
+  if (!Object.hasOwn(connectionVariables, target)) throw new Error('Invalid DATABASE_TARGET.');
+  if (localOnly && target !== 'local') throw new Error('Local-only routes cannot use a hosted database.');
+  if (localOnly && process.env.NODE_ENV === 'production') throw new Error('Local-only routes cannot run in production.');
+
+  const connectionString = process.env[connectionVariables[target]];
+  if (!connectionString) throw new Error(`Missing database URL for ${target}.`);
+  const url = parseDatabaseUrl(connectionString);
+  // pg accepts query parameters that override URI host/user fields. Reject them so the
+  // validated local host or Supabase project cannot be replaced during parsing.
+  for (const key of ['host', 'hostaddr', 'user', 'password', 'port', 'database', 'service']) {
+    if (url.searchParams.has(key)) throw new Error('Database routing overrides are not supported in URL query parameters.');
+  }
+  const isLoopback = loopbackHosts.includes(url.hostname);
+  if (target === 'local' && !isLoopback) throw new Error('Local database must use localhost.');
+  if (target !== 'local' && isLoopback) throw new Error('Hosted database must use a remote host.');
+  if (target === 'supabase') validateSupabaseProject(url);
+
+  const options = { connectionTimeoutMillis: 10000 };
+  if (target !== 'local') {
+    // pg's URL SSL settings replace its ssl object. Remove every such setting so
+    // neither sslmode=no-verify nor ssl=false can disable certificate verification.
+    for (const key of ['ssl', 'sslmode', 'sslcert', 'sslkey', 'sslrootcert', 'sslnegotiation', 'uselibpqcompat']) {
+      url.searchParams.delete(key);
+    }
+    options.ssl = { rejectUnauthorized: true };
+    if (process.env.DATABASE_CA_FILE) {
+      options.ssl.ca = fs.readFileSync(process.env.DATABASE_CA_FILE, 'utf8');
+    }
+  }
+  options.connectionString = url.toString();
+  return options;
+}
+
+function createPool(options) {
+  return new Pool(connectionOptions(options));
+}
+
+module.exports = { connectionOptions, createPool };

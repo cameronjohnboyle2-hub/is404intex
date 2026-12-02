@@ -1,0 +1,200 @@
+// Fictional local-only online entries. These flags do not establish real consent or offline sync.
+const { randomUUID, createHash } = require('node:crypto');
+
+function boundedText(value, max) {
+  return typeof value === 'string' && value.trim().length > 0 && value.length <= max;
+}
+
+function validDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value && value.slice(0, 4) !== '0000';
+}
+
+function validEntry(entry) {
+  if (!entry) return false;
+  const validMedia = Array.isArray(entry.peopleInMedia) && entry.peopleInMedia.length <= 1 &&
+    entry.peopleInMedia.every(person => person && person.consent === true &&
+      typeof person.isChild === 'boolean' && (!person.isChild || person.guardianConsent === true));
+  const validConsent = entry.consent?.participant === true && typeof entry.involvesChild === 'boolean' &&
+    typeof entry.consent?.guardian === 'boolean' && typeof entry.consent?.publicShare === 'boolean' &&
+    (!entry.involvesChild || entry.consent.guardian);
+  const validAmount = entry.amount === null || (typeof entry.amount === 'number' &&
+    Number.isFinite(entry.amount) && entry.amount >= 0 && entry.amount <= 999999999999);
+  return boundedText(entry.clientId, 100) && ['school_fee', 'wash_station'].includes(entry.type) &&
+    boundedText(entry.title, 200) && boundedText(entry.community, 200) && boundedText(entry.site, 200) &&
+    validDate(entry.visitDate) && validConsent && validMedia && !(entry.privateEvidence?.length > 0) &&
+    typeof entry.notes === 'string' && entry.notes.length <= 5000 &&
+    typeof entry.participantReference === 'string' && entry.participantReference.length <= 200 && validAmount;
+}
+
+function staffEntry(row) {
+  return {
+    id: String(row.field_entry_id), clientId: row.client_id, type: row.entry_type, title: row.title,
+    project: 'Fictional Community Learning Project', community: row.community, site: row.site,
+    visitDate: row.activity_on, participantReference: row.participant_reference || 'Not recorded',
+    amount: row.amount, notes: row.notes || '', status: row.field_review_status,
+    approvedAt: row.field_reviewed_at,
+    approvedPublicly: row.field_review_status === 'approved' && Boolean(row.field_public_release_at) && row.public_share,
+    syncStatus: 'synced', involvesChild: row.involves_child,
+    consent: { participant: row.participant_consent, guardian: row.guardian_consent, publicShare: row.public_share },
+    peopleInMedia: row.people_in_media ? [{ consent: row.participant_consent, isChild: row.involves_child, guardianConsent: row.guardian_consent }] : [],
+    privateEvidence: [], hasPrivateEvidence: false,
+    reviewHistory: row.field_reviewed_at ? [{
+      action: row.field_review_status, by: [row.staff_first_name, row.staff_last_name].filter(Boolean).join(' '),
+      at: row.field_reviewed_at, reason: row.field_rejection_reason,
+    }] : [],
+    createdAt: row.field_received_at,
+  };
+}
+
+module.exports = (express, pool, requireStaff, sameOrigin, permissions = {}) => {
+  const router = express.Router();
+  const canRead = permissions.read || requireStaff;
+  const canSubmit = permissions.submit || requireStaff;
+  const canReview = permissions.review || requireStaff;
+  const canReadResults = permissions.results || requireStaff;
+
+  router.get('/staff/field-entries', canRead, async (_req, res) => {
+    try {
+      const { rows } = await pool.query(`
+        SELECT e.*, d.*, s.staff_first_name, s.staff_last_name
+        FROM srca_demo.field_entry e
+        JOIN srca_demo.local_field_test_detail d USING (field_entry_id)
+        LEFT JOIN srca_demo.staff s ON s.staff_id = e.field_reviewed_by_staff_id
+        ORDER BY e.field_received_at DESC`);
+      res.set('Cache-Control', 'no-store').json({ items: rows.map(staffEntry) });
+    } catch (error) {
+      console.error('Local field read:', error.message);
+      res.status(503).json({ error: 'Field entries unavailable.' });
+    }
+  });
+
+  router.post('/staff/field-entries', canSubmit, express.json({ limit: '16kb' }), async (req, res) => {
+    if (!sameOrigin(req, req.headers.origin)) return res.status(403).json({ error: 'Request origin could not be verified.' });
+    const entry = req.body;
+    if (!validEntry(entry)) {
+      return res.status(400).json({ error: 'Invalid field entry or consent. Photos and standalone notes are not supported in this local test.' });
+    }
+    // Hash the original request to preserve the existing client retry contract.
+    const hash = createHash('sha256').update(JSON.stringify(entry)).digest('hex');
+    let client;
+    try {
+      client = await pool.connect();
+      await client.query('BEGIN');
+      // Serialize matching client IDs so concurrent retries cannot create two entries.
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [entry.clientId]);
+      const previous = await client.query(`
+        SELECT field_entry_id, request_hash FROM srca_demo.local_field_test_detail WHERE client_id = $1`, [entry.clientId]);
+      if (previous.rowCount) {
+        await client.query('ROLLBACK');
+        if (previous.rows[0].request_hash === hash) return res.status(200).json({ item: { id: String(previous.rows[0].field_entry_id) } });
+        return res.status(409).json({ error: 'This client ID already belongs to a different entry.' });
+      }
+      const saved = await client.query(`
+        INSERT INTO srca_demo.field_entry
+          (offline_entry_uuid, project_id, entered_by_staff_id, entry_type, activity_on,
+           captured_at, last_edited_at, server_version, field_received_at, field_review_status)
+        VALUES ($1, 'LOCAL-MAP-DEMO-001', $2, $3, $4, now(), now(), 1, now(), 'pending')
+        RETURNING field_entry_id`, [randomUUID(), req.localStaff.staff_id, entry.type, entry.visitDate]);
+      const id = saved.rows[0].field_entry_id;
+      // Keep fictional test details separate from existing non-test field records.
+      await client.query(`
+        INSERT INTO srca_demo.local_field_test_detail
+          (field_entry_id, client_id, request_hash, title, community, site, participant_reference,
+           notes, amount, participant_consent, involves_child, guardian_consent, public_share, people_in_media)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+        [id, entry.clientId, hash, entry.title.trim(), entry.community.trim(), entry.site.trim(),
+          entry.participantReference.trim(), entry.notes.trim(), entry.amount, entry.consent.participant,
+          entry.involvesChild, entry.consent.guardian, entry.consent.publicShare, entry.peopleInMedia.length > 0]);
+      await client.query(`
+        INSERT INTO srca_demo.audit_log (audit_id, actor_staff_id, action, entity_type, entity_id, occurred_at)
+        VALUES ($1, $2, 'field_submitted', 'field_entry', $3, now())`, [randomUUID(), req.localStaff.staff_id, String(id)]);
+      await client.query('COMMIT');
+      res.status(201).json({ item: { id: String(id) } });
+    } catch (error) {
+      if (client) await client.query('ROLLBACK').catch(() => {});
+      console.error('Local field save:', error.message);
+      res.status(503).json({ error: 'Field entry could not be saved.' });
+    } finally { client?.release(); }
+  });
+
+  router.patch('/staff/field-entries/:id', canReview, express.json({ limit: '8kb' }), async (req, res) => {
+    if (!sameOrigin(req, req.headers.origin)) return res.status(403).json({ error: 'Request origin could not be verified.' });
+    const decision = req.body;
+    const validRejection = decision?.status !== 'rejected' || boundedText(decision.rejectionReason, 2000);
+    if (!['approved', 'rejected'].includes(decision?.status) || !/^\d+$/.test(req.params.id) || !validRejection) {
+      return res.status(400).json({ error: 'Invalid review decision.' });
+    }
+    let client;
+    try {
+      client = await pool.connect();
+      await client.query('BEGIN');
+      const record = await client.query(`
+        SELECT e.field_review_status, d.*
+        FROM srca_demo.field_entry e JOIN srca_demo.local_field_test_detail d USING (field_entry_id)
+        WHERE e.field_entry_id = $1 FOR UPDATE OF e`, [req.params.id]);
+      if (!record.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'Entry not found.' });
+      }
+      const entry = record.rows[0];
+      const incompleteConsent = !entry.participant_consent || (entry.involves_child && !entry.guardian_consent);
+      if (entry.field_review_status !== 'pending' || (decision.status === 'approved' && incompleteConsent)) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'Entry already reviewed or consent is incomplete.' });
+      }
+      await client.query(`
+        UPDATE srca_demo.field_entry
+        SET field_review_status = $2, field_reviewed_by_staff_id = $3, field_reviewed_at = now(),
+            field_rejection_reason = $4,
+            field_public_release_at = CASE WHEN $2 = 'approved' AND $5 THEN now() ELSE NULL END
+        WHERE field_entry_id = $1`,
+        [req.params.id, decision.status, req.localStaff.staff_id,
+          decision.status === 'rejected' ? decision.rejectionReason.trim() : null, entry.public_share]);
+      await client.query(`
+        INSERT INTO srca_demo.audit_log (audit_id, actor_staff_id, action, entity_type, entity_id, occurred_at)
+        VALUES ($1, $2, $3, 'field_entry', $4, now())`,
+        [randomUUID(), req.localStaff.staff_id, `field_${decision.status}`, req.params.id]);
+      await client.query('COMMIT');
+      res.status(204).end();
+    } catch (error) {
+      if (client) await client.query('ROLLBACK').catch(() => {});
+      console.error('Local field review:', error.message);
+      res.status(503).json({ error: 'Review could not be saved.' });
+    } finally { client?.release(); }
+  });
+
+  // Results omit participant references, private notes, evidence and precise locations.
+  router.get('/staff/public-results', canReadResults, async (_req, res) => {
+    try {
+      const { rows } = await pool.query(`
+        SELECT e.field_entry_id, e.entry_type, e.field_reviewed_at, e.field_received_at, p.project_name
+        FROM srca_demo.field_entry e JOIN srca_demo.local_field_test_detail d USING (field_entry_id)
+        JOIN srca_demo.project p ON p.project_id = e.project_id
+        WHERE e.field_review_status = 'approved' AND e.field_public_release_at IS NOT NULL
+          AND d.participant_consent AND d.public_share AND (NOT d.involves_child OR d.guardian_consent)
+        ORDER BY e.field_reviewed_at DESC, e.field_entry_id`);
+      res.set('Cache-Control', 'no-store').json({ items: rows.map(row => ({
+        id: String(row.field_entry_id), type: row.entry_type, project: row.project_name,
+        community: 'Local fictional result', approvedAt: row.field_reviewed_at, createdAt: row.field_received_at,
+      })) });
+    } catch (error) {
+      console.error('Local staff results:', error.message);
+      res.status(503).json({ error: 'Results unavailable.' });
+    }
+  });
+
+  router.get('/public/local-field-results', async (_req, res) => {
+    try {
+      const { rows } = await pool.query(`
+        SELECT e.entry_type, count(*)::int AS count
+        FROM srca_demo.field_entry e JOIN srca_demo.local_field_test_detail d USING (field_entry_id)
+        WHERE e.field_review_status = 'approved' AND e.field_public_release_at IS NOT NULL
+          AND d.participant_consent AND d.public_share AND (NOT d.involves_child OR d.guardian_consent)
+        GROUP BY e.entry_type`);
+      res.set('Cache-Control', 'no-store').json({ results: rows });
+    } catch { res.status(503).json({ error: 'Results unavailable.' }); }
+  });
+  return router;
+};

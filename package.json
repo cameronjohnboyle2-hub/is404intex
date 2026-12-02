@@ -8,11 +8,15 @@
     "start:https": "sh scripts/localhost-https.sh",
     "build:public": "npm --prefix frontend/public-site run build",
     "build:staff": "npm --prefix frontend/staff run build",
-    "build": "npm run build:public && npm run build:staff"
+    "build": "npm run build:public && npm run build:staff",
+    "test:local": "node --test test/inquiries.integration.test.js tests/database-connection.test.js tests/local-*.test.js && node scripts/test-local-content.js",
+    "start:local-http": "node server.js --local-http",
+    "check:database": "node scripts/check-database-schema.js"
   },
   "dependencies": {
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
-    "google-auth-library": "^10.0.0"
+    "google-auth-library": "^10.0.0",
+    "pg": "^8.23.1"
   }
 }
