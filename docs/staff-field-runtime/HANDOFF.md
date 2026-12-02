@@ -1,5 +1,10 @@
 # Staff preview and field runtime verification
 
+- Checkout: `C:/Users/camer/Documents/INTEX/overnight-work/staff-verification`
+- Branch: `feat/overnight-staff-verification`
+- Current commit: `08d35ac902e7fe70fa35c4597a25df7c2d02b70f`
+- Draft PR: [#11](https://github.com/cameronjohnboyle2-hub/is404intex/pull/11), into `main`, related to #1 and PR #9.
+
 ## Preview regression
 
 `ContentEditor` used `isDemo` in its preview badge without reading it from `AppProvider`. Opening a draft preview therefore threw `ReferenceError: isDemo is not defined` during React rendering and blanked the application. The fix reads the existing context value. Regression tests now open, close, and reopen preview in both the production-adapter fixture and local demo. They check that draft content appears, private evidence/person references remain absent, and missing guardian consent keeps Publish disabled without issuing a publish request.
