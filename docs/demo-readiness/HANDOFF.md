@@ -19,15 +19,21 @@ npm --prefix frontend/staff ci
 npm test --prefix frontend/public-site
 npm run build
 node --test test/demo-readiness.test.mjs
-node scripts/demo-readiness.mjs --base-url http://127.0.0.1:3086 --target-commit 5377db805a47ac341f8d5ba6b606b840c3e8d483 --out docs/demo-readiness/reports/local-smoke.md
 ```
 
 Start the local production server in a separate terminal after all builds complete:
 
 ```powershell
 $env:NODE_ENV = 'production'
+$env:HOST = '127.0.0.1'
 $env:PORT = '3086'
 npm start
+```
+
+In the first terminal, run the probe against the started server. Add `--target-commit` only when you have independently verified the exact source of that server and its build. The checked-in reports below are historical evidence.
+
+```powershell
+node scripts/demo-readiness.mjs --base-url http://127.0.0.1:3086
 ```
 
 No default or deployed URL is assumed. Use a deployed origin only after Lex confirms it. The probe exits nonzero if any route fails or is unverified; `--format json` writes sanitized JSON. `--timeout-ms` accepts 100–60000. Every request is anonymous GET with redirects not followed. Do not add credentials, cookies, POSTs or query data.
@@ -38,7 +44,7 @@ Reports label the checkout's `runnerCommit` separately from `testedTargetCommit`
 
 - Local installs completed with `npm ci` at the root and each frontend package. Both Vite production builds passed with `VITE_PUBLIC_SAMPLE_MODE` and `VITE_DEMO_MODE` unset/false; no relevant local `.env` overrides were present.
 - `npm test --prefix frontend/public-site`: 18/18 passed before the provenance-only changes. `node --test test/demo-readiness.test.mjs`: 7/7 passed after provenance changes, including remote target/runner separation and CLI exit codes for bad arguments, an unreachable origin, and a failed fixture response. The tests use only a temporary fixture HTTP server; no real service or database is involved.
-- Built Express app started from this checkout on `http://127.0.0.1:3086` with `NODE_ENV=production`. `node scripts/demo-readiness.mjs --base-url http://127.0.0.1:3086 --out docs/demo-readiness/reports/local-smoke.md` passed all 16 checks. The report records 200s for public routes, staff sign-in, nested staff shells and worker assets; `/staff` 302; anonymous `/auth/me` 401 JSON; and unknown API/auth 404 non-HTML.
+- Built Express app started from this checkout on `http://127.0.0.1:3086` with `NODE_ENV=production`. The [original local report](reports/local-smoke.md) records 16 passing checks: 200s for public routes, staff sign-in, nested staff shells and worker assets, `/staff` 302, anonymous `/auth/me` 401 JSON, and unknown API/auth 404 non-HTML.
 - Browser opened `/staff/field/` on that local server and showed “Staff services aren’t connected yet.” It states production will not create a sign-in session or substitute fictional records. The registered scope is declared as `/staff/field/` in staff client source; the server serves the worker at `/staff/field/sw.js`. The CLI checks the response's effective maximum scope (directory default unless overridden), but does not register a service worker in a browser or prove offline sync.
 - Desktop/mobile screenshots are not included; this package's task is route/demo readiness, not UI redesign or full responsive visual QA.
 - Deployed smoke test: not run. No deployed origin was confirmed in the reviewed source/issue evidence.
