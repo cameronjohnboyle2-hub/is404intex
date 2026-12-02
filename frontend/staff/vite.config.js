@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   base: "/staff/",
@@ -9,5 +9,10 @@ export default defineConfig({
     emptyOutDir: true,
     sourcemap: false,
     assetsInlineLimit: 4096,
+  },
+  test: {
+    environment: "jsdom",
+    setupFiles: ["./test/setup.js"],
+    restoreMocks: true,
   },
 });

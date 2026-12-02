@@ -18,6 +18,7 @@ function staffItem(row) {
   return {
     id: row.content_id,
     type: 'Page',
+    editor: 'local-text',
     title: row.content_title,
     status: row.content_publication_state || 'draft',
     body: row.content_draft_text ?? row.content_live_text ?? '',

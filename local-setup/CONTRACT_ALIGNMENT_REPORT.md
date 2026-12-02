@@ -1,5 +1,13 @@
 # Local contract alignment — December 2, 2026
 
+## Subsequent GitHub and Supabase preparation
+
+This update supersedes the earlier local-only status below. The user subsequently authorized contributing the changes to GitHub and connecting to the shared Supabase test project. The feature branch incorporates `origin/main` at `0226685`, including the now-merged team PRs #10–#13. Merge resolutions retain the team's generic content editor while using the restricted editor only for records explicitly marked `editor: 'local-text'` by the local API. No remote main merge or shared database changes are authorized by this preparation.
+
+Verification after reconciliation: staff production tests 13/13, staff demo tests 2/2, local integration tests 28/28 and the separate rollback-only content/media scenario all pass. Public tests 18/18, readiness tests 7/7 and both frontend builds passed during this reconciliation. These automated suites do not constitute new hosted browser end-to-end testing.
+
+The ignored Supabase URI is configured and parses without a placeholder. The read-only live comparison is blocked by `SELF_SIGNED_CERT_IN_CHAIN`, before password authentication can be verified. The project CA certificate is required; certificate verification remains enabled. No shared schema or application rows were changed. See `database/MIGRATION_REVIEW.md` for the support-table and permission review; exact migration approval remains required. Personal handoff/workspace files and credentials are excluded from the contribution.
+
 ## Result and boundaries
 
 The local application is aligned with the documented route patterns and content request/response contracts. Work is on `feat/local-api-contract-alignment`, created from the existing checkout without discarding its changes. Nothing was fetched/pulled into Git, committed, pushed, remotely merged, deployed or posted to issue #1. Database schema and existing staff records were not changed. All execution/testing used this computer and its local PostgreSQL database.

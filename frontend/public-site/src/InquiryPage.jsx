@@ -129,8 +129,8 @@ export default function InquiryPage() {
         </div>
       </div>
 
-      <fieldset className="inquiry-choice-group" id="supportInterests-field" aria-required="true" aria-invalid={Boolean(errors.supportInterests)} aria-describedby={errors.supportInterests ? 'error-supportInterests' : undefined}>
-        <legend>How would you like to support SR&amp;C? <span aria-hidden="true">*</span><small>Select all that apply.</small></legend>
+      <fieldset className="inquiry-choice-group" id="supportInterests-field" aria-invalid={Boolean(errors.supportInterests)} aria-describedby={errors.supportInterests ? 'error-supportInterests' : undefined}>
+        <legend>How would you like to support SR&amp;C? <span aria-hidden="true">*</span><small>Select at least one option. Choose all that apply.</small></legend>
         <div className="inquiry-options">{interestOptions.map(([value, label]) => <label className="inquiry-option" key={value} htmlFor={`interest-${value}`}>
           <input id={`interest-${value}`} type="checkbox" name="supportInterests" value={value} checked={values.supportInterests.includes(value)} aria-invalid={Boolean(errors.supportInterests)} aria-describedby={errors.supportInterests ? 'error-supportInterests' : undefined} onChange={() => toggleInterest(value)} />
           <span>{label}</span>
