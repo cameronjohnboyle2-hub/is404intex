@@ -1,0 +1,155 @@
+# Nolan to Lex database AWS configuration handoff
+
+Read this entire file before provisioning or importing. This is a fresh-installation package for the current SRCA Express/React application. It is not a full Supabase backup, an AWS deployment, or proof that production application integration already works.
+
+## Instructions to Lex's AI
+
+Act as Lex's AWS/database setup assistant. Inspect the checked-out code and this folder first. Preserve existing databases and secrets. Execute the stages below in order; stop on any failed command. Never bypass a failure by disabling TLS, RLS, authentication or server permissions. If you lack AWS access, give Lex the exact console steps and commands for the current stage, then verify his result. Do not report success until the application workflow checks pass on the actual AWS URL.
+
+Keep a record of engine/version, region, database name, endpoint, migration filenames/checksums, application commit, verification output and unresolved blockers. Never put passwords, full connection strings, password hashes or beneficiary records in that record, GitHub, screenshots, shell arguments, chat or logs. Report completed stages separately from untested stages.
+
+## What is included
+
+| File | Purpose |
+|---|---|
+| `01-schema.sql` | Complete 27-table application schema, keys, constraints, indexes and sequences; RLS enabled on every table |
+| `02-seed.sql` | Three pillars, one unpublished intake project, one legacy text page and six unpublished text slots |
+| `03-aws-permissions.sql` | Dedicated `srca_app` login, explicit table/sequence grants, backend-only RLS policies |
+| `04-verify.sql` | Checks actual runtime privileges/RLS and exercises rollback-only staff, credential, audit and field writes |
+| `bootstrap-admin.js` | Creates a new Admin with the application's scrypt password format; refuses to overwrite existing accounts |
+| `manifest.json` | Required tables, permissions, sequences, project ID and source baseline |
+| `test-local.js` | Builds a disposable local database and tests real Express workflows using the limited login |
+| `test-supabase.js` | Locally running Express against the shared Supabase test database; unique fictional fixtures and targeted cleanup |
+| `VALIDATION.md` | Actual test evidence and limitations |
+
+All commands below run from the Git repository root. Set `HANDOFF=database/aws-handoff` in your shell. Files 01–03 are ordered **new-installation** scripts, not repeatable repair scripts. They deliberately stop when the schema/role already exists. Do not run the old base/reset scripts or reapply the older migrations after installing this consolidated schema. Future changes need individual additive migrations.
+
+No existing Supabase data is copied. Existing private evidence/files and Supabase Auth/Storage are not migrated. The current app uses Express password sessions and PostgreSQL; copying the database does not create Supabase services in AWS. All 27 tables are retained for current compatibility; unused historical features are not populated. Do not drop tables without checking the code and course deliverables.
+
+## Stage 1 — Provision AWS PostgreSQL
+
+1. Choose **RDS for PostgreSQL** or **Aurora PostgreSQL-Compatible** (not MySQL). Select a supported major version compatible with the source PostgreSQL 17 schema; this package's executed local test uses PostgreSQL 18.6. Lex must verify the selected AWS version with 01–04; do not claim AWS-version certification from the local test.
+2. Use the agreed AWS region/VPC. The repository's `cloudformation/vpc-foundation.yaml` covers foundational networking only. It does not create the database or Beanstalk app. The VPC must not overlap `10.10.0.0/16`.
+3. Place the database in private subnets, with public access off. Allow TCP 5432 inbound from the Beanstalk **instance security group**, not the internet. Use a private management host/SSM tunnel for setup; CloudShell must have connectivity into that VPC to reach a private endpoint.
+4. Enable storage encryption and automated backups with a documented retention period. Save the master/admin credentials securely. Use the cluster writer endpoint for Aurora.
+5. Create a dedicated application database named `srca` using the provisioning administrator. Do not run 03 against a shared multi-application database: it revokes PUBLIC CONNECT/TEMP on the current database and PUBLIC CREATE on the public schema.
+6. Install a PostgreSQL client compatible with the target version. Download the official RDS CA bundle for the region and validate the certificate/hostname. Do not use `rejectUnauthorized:false`, `sslmode=disable` or `no-verify`.
+
+Official references: [RDS PostgreSQL TLS](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/PostgreSQL.Concepts.General.SSL.html), [RDS CA bundles](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL.html).
+
+## Stage 2 — Import schema and initial configuration
+
+Set non-secret connection parameters for the management connection. Replace the examples with the actual endpoint, admin username and local CA file path:
+
+```sh
+export PGHOST='YOUR_DATABASE_WRITER_ENDPOINT'
+export PGPORT='5432'
+export PGDATABASE='srca'
+export PGUSER='YOUR_PROVISIONING_ADMIN'
+export PGSSLMODE='verify-full'
+export PGSSLROOTCERT='/absolute/path/to/rds-ca-bundle.pem'
+HANDOFF=database/aws-handoff
+psql -X -W -v ON_ERROR_STOP=1 -c 'SELECT current_database(), current_user, version();'
+psql -X -W -v ON_ERROR_STOP=1 -f "$HANDOFF/01-schema.sql"
+psql -X -W -v ON_ERROR_STOP=1 -f "$HANDOFF/02-seed.sql"
+psql -X -W -v ON_ERROR_STOP=1 -f "$HANDOFF/03-aws-permissions.sql"
+```
+
+`-W` prompts for a password; do not embed it in a command. Use an approved secret source for noninteractive execution. Table ownership stays with the provisioning administrator, not `srca_app`. The schema export omits Supabase owners/grants and contains no Supabase role references.
+
+Set a unique strong password for the runtime login interactively as the provisioning administrator:
+
+```sh
+psql -X -W
+```
+
+Inside psql:
+
+```text
+\password srca_app
+\q
+```
+
+The runtime login has no password until this step. It must not receive administrator role memberships, table ownership, BYPASSRLS or schema CREATE privileges. Do not grant all privileges to make a route pass.
+
+The RLS policies allow the trusted Express backend to access the rows its workflows require. They do **not** implement per-staff permissions: Express must authenticate and authorize each request. Never expose `srca_app` credentials to browsers, users, mobile bundles or a public SQL API. No default grants are installed for future tables; new migrations must add reviewed grants/policies explicitly.
+
+## Stage 3 — Verify as the real application login
+
+```sh
+export PGUSER='srca_app'
+psql -X -W -v ON_ERROR_STOP=1 -f "$HANDOFF/04-verify.sql"
+```
+
+This must finish with PASS. It inserts fixtures only inside a rolled-back transaction. Sequence gaps after verification are normal; never reset sequences to remove them. This check requires `srca_app` itself, not the administrator or an owner connection.
+
+The initial project is `AWS-FIELD-001`. It is hidden/unpublished and is only an intake configuration, not a claim of real impact. Set `FIELD_PROJECT_ID=AWS-FIELD-001` initially. Review actual program/project assignments before real field use. Current public maps/results may be empty until approved, consented records exist; do not publish fictional examples just to fill the page.
+
+## Stage 4 — Supply the database secret and bootstrap staff
+
+Create a Secrets Manager secret containing the **plain PostgreSQL connection URI as its entire secret value**, unless the deployment implements explicit JSON-key extraction. URI-encode the username/password components. The URI must use `srca_app`, the writer endpoint, port 5432 and database `srca`. Do not use the master account.
+
+Configure Beanstalk's `AWS_DATABASE_URL` environment variable with Secrets Manager as the source and that secret ARN as its value. Use a platform version supporting this integration. Grant the EC2 instance-profile role `secretsmanager:GetSecretValue` for this secret only, plus the required KMS decrypt permission if a customer-managed key protects it. A raw ARN in a plain-text environment variable will not become a connection string automatically. Refresh/redeploy environments after rotation and verify new connections.
+
+Include the public AWS CA bundle in the deployed artifact at a known path and set `DATABASE_CA_FILE` to its absolute runtime path. This file is a public certificate bundle, not a private key. Preserve certificate verification in `database/connection.js`.
+
+From a trusted Node-capable management environment with the repository dependencies installed (`npm ci`), supply the AWS URI through a secret environment injection and set:
+
+```text
+DATABASE_TARGET=aws
+AWS_DATABASE_URL=<injected secret; do not paste into chat or shell history>
+DATABASE_CA_FILE=<absolute path to AWS CA bundle>
+BOOTSTRAP_ADMIN_EMAIL=<approved staff email>
+BOOTSTRAP_ADMIN_NAME=<approved staff name>
+BOOTSTRAP_ADMIN_PASSWORD=<unique secret of at least 16 characters>
+```
+
+Run `node database/aws-handoff/bootstrap-admin.js`. Remove the `BOOTSTRAP_*` variables immediately afterward; they are not Beanstalk runtime settings. Run it twice with separate credentials if two Admins are needed for the independent-review demonstration. The script creates accounts only and never resets an existing account. No default password is shipped.
+
+References: [Beanstalk secret environment variables](https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/AWSHowTo.secrets.env-vars.html), [instance-profile secret permissions](https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/AWSHowTo.secrets.IAM-permissions.html).
+
+## Stage 5 — Application integration gate: currently requires code work
+
+**STOP before declaring the website live.** The checked-in backend currently routes application queries through development-only guards. This package builds the database; it does not remove those guards. Lex's AI must inspect the current code because subsequent team commits may have fixed these items.
+
+1. In `database/connection.js`, add an explicit production AWS path to `applicationConnectionOptions()` that selects `connectionOptions({target:'aws'})` after validating production configuration. Keep the Supabase testing path restricted to non-production `127.0.0.1`. Never route AWS through `localOnly:true`, and never set production to development to evade this guard.
+2. In `server.js`, ensure database staff authentication and all database routers are enabled for that AWS path. Current mounts use `ENABLE_LOCAL_STAFF_AUTH=true`; public inquiry mounts also use `ENABLE_LOCAL_INQUIRIES=true`. These are legacy names, not permission to expose test-only login-prefill behavior. If refactoring the flags, update all call sites and tests together. Remove any laptop-test credential-prefill endpoint from production.
+3. Correct trusted load-balancer HTTPS handling in **both** authentication origin checks and Express routes. `isSameOrigin()` currently reads `request.socket.encrypted`, so `trust proxy` alone is insufficient. Trust only the actual proxy chain; restrict instance access to the load balancer. Validate incoming Origin against the external HTTPS origin, preserve CSRF checks and Secure/HttpOnly cookies, and reject forged forwarded headers on untrusted paths.
+4. Sessions, lockouts and inquiry rate limits are process-local. Implement shared storage for multiple instances. Sticky sessions can support a time-limited demo but do not survive replacement/restarts and do not provide distributed throttling. Document that limitation if used; do not represent it as durable authentication.
+5. Add health checks and build/package both frontends. The application ZIP must contain the built assets or a tested build hook that installs/builds both frontend packages. `npm start` alone does not build them. Keep Beanstalk's `PORT` binding and HTTPS termination configuration correct.
+6. Homepage uploads currently use `.local-uploads/simple-site`. They are not migrated by SQL and will not persist across disposable instances. Connect private persistent storage before promising this upload workflow on AWS. MFA, actual email delivery and production offline sync remain separate unresolved capabilities.
+
+Intended backend environment after the AWS integration fix:
+
+```text
+NODE_ENV=production
+DATABASE_TARGET=aws
+AWS_DATABASE_URL=<Secrets Manager-injected URI>
+DATABASE_CA_FILE=<absolute runtime CA path>
+FIELD_PROJECT_ID=AWS-FIELD-001
+HOST=0.0.0.0
+ENABLE_LOCAL_STAFF_AUTH=true   # current legacy mount flag; inspect if refactored
+ENABLE_LOCAL_INQUIRIES=true   # current legacy mount flag; inspect if refactored
+ENABLE_SUPABASE_LOCAL_TESTING=false
+```
+
+Never include `LOCAL_DATABASE_URL`, `SUPABASE_DATABASE_URL`, development password hashes or bootstrap credentials in the production ZIP. Configure the public inquiry and staff Vite endpoint variables from the existing frontend `.env.example` files; use same-origin `/api/...` endpoints and disable `VITE_DEMO_MODE` and public sample mode before building. Vite values are baked in at build time; backend environment changes alone cannot fix a previously built frontend.
+
+## Stage 6 — Required acceptance on the AWS URL
+
+- Anonymous access to staff APIs returns 401; private staff data is absent from unsigned-in pages.
+- Admin sign-in works, refresh retains its session, and sign-out revokes it.
+- Submit one uniquely identified fictional public inquiry; confirm it appears in staff inbox and in PostgreSQL. Assign it, mark responded and export as allowed by the current role policy.
+- Submit school-fee and wash-station entries; confirm the configured project, submitter and pending status persist. Retry the same client ID and confirm only one row exists.
+- Self-approval is denied. A different Admin approves; reviewer and timestamp persist. Pending/private/unconsented entries never appear in public results, and private notes/references never leak.
+- Edit a draft; confirm it stays private until publication. Verify withdrawal removes the public record.
+- Test across instances/restarts if shared sessions are claimed. Confirm all database connections verify TLS and use `srca_app` rather than the master login.
+- Record the exact application commit and database scripts used. Save sanitized results and tell Nolan which checks passed or failed. Do not send a real notification email as a test without recipient authorization.
+
+## Failure handling and future updates
+
+Each numbered SQL file is transactional and should be run with `ON_ERROR_STOP=1`. If 01 fails, inspect whether `srca_demo` already existed; do not drop it. If 02/03 fails after earlier stages committed, inspect that stage and prepare a scoped fix; do not rerun the entire bundle. A pre-existing cluster-wide `srca_app` role requires manual ownership/grant review; do not delete or reuse it blindly.
+
+`permission denied`/RLS failures: confirm exact login, table operation, schema USAGE, sequence USAGE and matching policy; never disable RLS or give the app superuser rights. TLS failures: inspect endpoint/CA and certificate chain; never bypass verification. Field FK failures: confirm FIELD_PROJECT_ID exists. Missing relation: confirm database, schema and script order. Production startup refusal: address Stage 5, not the schema.
+
+The application role is intentionally allowed to delete staff only; protected-delete logic and other roles remain enforced in Express. It cannot delete audit/inquiry/field records. Test cleanup uses a separate administrator connection. For existing production databases, use reviewed incremental migrations, take a backup, test restore, apply in a controlled window and rerun role verification. Avoid copying test rows or replaying this new-installation seed against real data.

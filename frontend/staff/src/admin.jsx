@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { appPort, request as staffRequest, refreshAfterSave } from "./api.js";
 import { Link, useApp } from "./context.jsx";
+import { WebsiteContent } from "./WebsiteContent.jsx";
 import { StaffManagement } from "./StaffManagement.jsx";
 import { InquiryOwnership } from "./InquiryOwnership.jsx";
 
@@ -15,6 +16,7 @@ const adminNav = [
 
 export function AdminApp() {
   const { path, search, setSearch, role, setRole, snapshot, isDemo, session, can, signOut } = useApp();
+  const simpleWebsite = !isDemo && import.meta.env.VITE_STAFF_CONTENT_ENDPOINT === "/api/staff/content";
   let content;
   if (path === "/staff/admin" || path === "/staff/admin/") content = <Dashboard />;
   else if (path === "/staff/admin/field" || path === "/staff/admin/field/") content = <FieldQueue />;
@@ -23,13 +25,14 @@ export function AdminApp() {
   else if (path === "/staff/admin/inquiries" || path === "/staff/admin/inquiries/") content = <Inquiries />;
   else if (path.startsWith("/staff/admin/inquiries/")) content = <InquiryDetail id={path.split("/").at(-1)} />;
   else if (path === "/staff/admin/staff") content = !isDemo && can("staff.manage") ? <StaffManagement /> : <PermissionNotice />;
-  else if (path === "/staff/admin/content" || path === "/staff/admin/content/") content = <ContentLibrary />;
+  else if (path === "/staff/admin/content" || path === "/staff/admin/content/") content = simpleWebsite ? <WebsiteContent /> : <ContentLibrary />;
   else if (path.startsWith("/staff/admin/content/")) {
     const contentId = path.split("/").at(-1);
     const item = snapshot.content.find(record => record.id === contentId);
     // Only the fixed local copy slots use the restricted body editor.
     // Other services and the demo retain the team's full content editor.
-    if (item?.editor === 'local-text') content = <LocalTextEditor id={contentId} />;
+    if (simpleWebsite) content = <WebsiteContent />;
+    else if (item?.editor === 'local-text') content = <LocalTextEditor id={contentId} />;
     else content = <ContentEditor id={contentId} />;
   }
   else content = <Dashboard />;

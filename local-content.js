@@ -1,6 +1,7 @@
 const { sendError, databaseError, recordId } = require('./api-errors');
 // Editorial text stays private until publication. Media has a separate consent workflow.
 const { randomUUID } = require('node:crypto');
+const { normalizeRole } = require('./local-permissions');
 
 const slotKeys = ['mission', 'vision', 'education', 'basic-needs', 'livelihoods'];
 const eligibleContent = `
@@ -126,6 +127,7 @@ module.exports = function localContentRouter(express, pool, requireStaff, isSame
   }
 
   router.patch('/staff/content/:id', requireStaff, recordId(), express.json({ limit: '16kb' }), async (req, res) => {
+    if (normalizeRole(req.localStaff.staff_role) !== 'Admin') return sendError(res, 403, 'Only an Admin can edit public page text.');
     if (!isSameOrigin(req, req.headers.origin)) {
       return sendError(res, 403, 'Request origin could not be verified.');
     }

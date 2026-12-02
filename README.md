@@ -4,7 +4,7 @@ Thursday’s remaining work for Lex and Nolan is in [What Lex and Nolan still ne
 
 ## Shared test database
 
-The team uses the Supabase project `https://lverszixphezoppnqipl.supabase.co` for testing. The 22 application tables are in **`srca_demo`**, not `public`. Select `srca_demo` in the Supabase Table Editor, or qualify names in SQL:
+The team uses the Supabase project `https://lverszixphezoppnqipl.supabase.co` for testing. The 27 application tables are in **`srca_demo`**, not `public`. Select `srca_demo` in the Supabase Table Editor, or qualify names in SQL:
 
 ```sql
 SELECT * FROM srca_demo.project;
@@ -61,3 +61,7 @@ See [contract alignment](local-setup/CONTRACT_ALIGNMENT_REPORT.md), [browser wor
 ## Local staff management
 
 Admin-only staff creation, editing, role assignment, password reset, deactivation, and protected deletion are implemented locally. Editors can manage and export only their assigned inquiries. See [staff management setup and verification](local-setup/STAFF_MANAGEMENT.md). The new migration has not been applied to Supabase.
+
+## Nolan to Lex database AWS configuration handoff
+
+Start with [the database AWS handoff](database/aws-handoff/README.md). It contains the complete fresh-installation schema, minimal seeds, runtime-role/RLS setup, verification, secure Admin bootstrap, local/Supabase tests, and step-by-step instructions for Lex’s AI. Review its production application integration gate before deploying; a database import alone does not enable the current development-only backend on Beanstalk.

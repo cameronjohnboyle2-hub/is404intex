@@ -1,3 +1,9 @@
+# Current handoff update — December 2, 2026
+
+The missing staff-login credentials and inquiry-removal-request migrations were applied after successful fresh local PostgreSQL testing and a rollback dry run against Supabase. The shared schema now has 27 application tables, all with RLS enabled. Existing records were preserved. The new removal-request table grants SELECT/INSERT/UPDATE to the backend service_role and denies browser roles; the credentials migration supplies its existing backend grants. No existing staff passwords were copied or changed.
+
+The handoff’s local Express/Supabase integration check passed login/anonymous denial, pages/feeds, private draft persistence, inquiries/assignment/response/CSV, both field types, retry deduplication, independent review, consent filtering and logout. Run-owned fictional fixtures were cleaned up. See [AWS handoff](aws-handoff/README.md) and [test evidence](aws-handoff/VALIDATION.md). Earlier 25-table/pending-migration statements below are historical. Production AWS application integration remains a separate, documented gate.
+
 # Database readiness and integration handoff
 
 **Current local runtime:** The user subsequently authorized using Supabase from the loopback development server. See `LOCAL_SUPABASE_TESTING.md` for the active configuration and verified workflows. The earlier statements below about local-only runtime rejection describe the previous state; the new explicit development opt-in permits only this approved project, non-production mode and HOST=127.0.0.1. Production/public hosting remains blocked by this prototype path.

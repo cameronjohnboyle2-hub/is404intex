@@ -80,9 +80,9 @@ test('HTTP permissions enforce Viewer, Editor, inactive and unknown database rol
       for(const route of reads)assert.equal((await request(route,{cookie:cookies.Editor})).status,200,route);
       for(const [route,method,body]of [
         ['/api/staff/field-entries','POST',{}],
-        [`/api/staff/content/${encodeURIComponent(content.id)}`,'PATCH',{action:'save',body:''}],
 
       ])assert.equal((await request(route,{method,body,cookie:cookies.Editor})).status,400,route);
+      assert.equal((await request(`/api/staff/content/${encodeURIComponent(content.id)}`,{method:'PATCH',body:{action:'save',body:'Editor cannot edit public copy'},cookie:cookies.Editor})).status,403);
       assert.equal((await request('/api/staff/assignable-staff',{cookie:cookies.Editor})).status,403);
       assert.equal((await request('/api/staff/field-entries/not-numeric',{method:'PATCH',body:{},cookie:cookies.Editor})).status,403);
       assert.equal((await request('/api/staff/media/story/review',{method:'POST',body:{confirmed:true},cookie:cookies.Editor})).status,403);

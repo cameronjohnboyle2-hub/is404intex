@@ -1,12 +1,13 @@
-import React, { useRef, useState } from "react";
-import { appPort } from "./api.js";
+import React, { useEffect, useRef, useState } from "react";
+import { appPort, request } from "./api.js";
 import { useApp, makeId, today } from "./context.jsx";
 import { Status } from "./admin.jsx";
 
-const initialForm = () => ({ type: "school_fee", title: "", community: "", site: "", visitDate: today(), participantReference: "", project: "School access", amount: "", notes: "", participantConsent: false, guardianConsent: false, publicShare: false, involvesChild: false, peopleShown: false });
+const initialForm = () => ({ projectId: "", includeStory: false, storyTitle: "", storyBody: "", storySubjectRef: "", storyGuardianRef: "", type: "school_fee", title: "", community: "", site: "", visitDate: today(), participantReference: "", project: "School access", amount: "", notes: "", participantConsent: false, guardianConsent: false, publicShare: false, involvesChild: false, peopleShown: false });
 
 export function FieldApp() {
   const { snapshot, refresh, isOnline, online, notify, isDemo, can, session, signOut } = useApp();
+  const [projects, setProjects] = useState([]);
   const [tab, setTab] = useState("home");
   const [form, setForm] = useState(initialForm);
   const [evidence, setEvidence] = useState([]);
@@ -14,6 +15,11 @@ export function FieldApp() {
   const [fieldErrors, setFieldErrors] = useState({});
   const [note, setNote] = useState("");
   const localFieldTest = import.meta.env.VITE_LOCAL_FIELD_TEST === "true";
+  useEffect(() => {
+    if (localFieldTest && can("field.submit")) {
+      request('/api/staff/project-stories').then(result => setProjects(result.options?.projects || [])).catch(() => {});
+    }
+  }, []);
   const submissionInFlight = useRef(false);
   const visitDraft = useRef(null);
   const noteDraft = useRef(null);
@@ -59,6 +65,8 @@ export function FieldApp() {
     if (!form.participantConsent) return notify("Record participant consent before saving this entry.");
     if (form.involvesChild && !form.guardianConsent) return notify("Guardian consent is required when a child is involved.");
     const entry = { ...draftIdentity(visitDraft, "field"), type: form.type, title: form.title.trim(), community: form.community.trim(), site: form.site.trim(), visitDate: form.visitDate, participantReference: form.participantReference.trim() || "Local reference pending", project: form.project, amount: form.type === "school_fee" ? Number(form.amount || 0) : null, notes: form.notes.trim(), status: "pending", syncStatus: isOnline ? "waiting_to_sync" : "saved_locally", consent: { participant: form.participantConsent, guardian: form.guardianConsent, publicShare: form.publicShare }, involvesChild: form.involvesChild, peopleInMedia: form.peopleShown ? [{ consent: form.participantConsent, isChild: form.involvesChild, guardianConsent: form.guardianConsent }] : [], privateEvidence: evidence, reviewHistory: [] };
+    if (localFieldTest && form.projectId) entry.projectId = form.projectId;
+    if (localFieldTest && form.includeStory) entry.story = {title:form.storyTitle,body:form.storyBody,subjectRef:form.storySubjectRef,guardianRef:form.storyGuardianRef};
     await submitFieldEntry(entry, () => {
       visitDraft.current = null;
       setForm(initialForm());
@@ -117,12 +125,20 @@ export function FieldApp() {
       {tab === "record" && <form className="field-form" onSubmit={saveRecord}>
         {Object.keys(fieldErrors).length > 0 && <div className="inline-alert error-note" role="alert"><strong>Check these fields:</strong><ul>{Object.entries(fieldErrors).map(([key,message]) => <li key={key}>{message}</li>)}</ul></div>}
         {localFieldTest && <div className="inline-alert">Fictional local test only. Entries use the Fictional Community Learning Project. Photo upload and offline sync are not connected.</div>}
+        {localFieldTest && projects.length > 0 && <label className="field-label">Project<select value={form.projectId} onChange={event => update("projectId",event.target.value)}><option value="">Use the default field project</option>{projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>}
         <label className="field-label">Type of visit<select value={form.type} onChange={(event) => update("type", event.target.value)}><option value="school_fee">School-fee support</option><option value="wash_station">Water &amp; wash station</option></select></label>
         <label className="field-label">Short record title<input value={form.title} onChange={(event) => update("title", event.target.value)} placeholder="e.g. Term 2 fee support" required /></label>
         <div className="field-two"><label className="field-label">Community<input value={form.community} onChange={(event) => update("community", event.target.value)} placeholder="Community name" required /></label><label className="field-label">{form.type === "school_fee" ? "School" : "Station"}<input value={form.site} onChange={(event) => update("site", event.target.value)} placeholder={form.type === "school_fee" ? "School name" : "Station name"} required /></label></div>
         <div className="field-two"><label className="field-label">Visit date<input type="date" value={form.visitDate} onChange={(event) => update("visitDate", event.target.value)} /></label><label className="field-label">Private participant reference<input value={form.participantReference} onChange={(event) => update("participantReference", event.target.value)} placeholder="Use your local code" /></label></div>
         {form.type === "school_fee" && <label className="field-label">Fee amount (SBD)<input type="number" min="0" step="0.01" value={form.amount} onChange={(event) => update("amount", event.target.value)} placeholder="0.00" /></label>}
         <label className="field-label">Visit notes<textarea rows="4" value={form.notes} onChange={(event) => update("notes", event.target.value)} placeholder="What happened during this visit?" /></label>
+        {localFieldTest && <section className="field-consent"><h2>Optional story for the website</h2><p>Private visit notes never become a public story. Write separate text here if the people involved agreed to public sharing. An Admin must review it before visitors can see it.</p><label><input type="checkbox" checked={form.includeStory} onChange={event => update("includeStory",event.target.checked)} /> Include a story for review</label>{form.includeStory && <>
+          <label className="field-label">Story title<input required maxLength={200} value={form.storyTitle} onChange={event => update("storyTitle",event.target.value)} /></label>
+          <label className="field-label">Story text for visitors<textarea required maxLength={5000} rows={5} value={form.storyBody} onChange={event => update("storyBody",event.target.value)} /></label>
+          <label className="field-label">Private permission reference<input required maxLength={200} value={form.storySubjectRef} onChange={event => update("storySubjectRef",event.target.value)} /></label>
+          {form.involvesChild && <label className="field-label">Private guardian permission reference<input required maxLength={200} value={form.storyGuardianRef} onChange={event => update("storyGuardianRef",event.target.value)} /></label>}
+          {!form.publicShare && <p>Confirm public-sharing permission below before including this story.</p>}
+        </>}</section>}
         <label className="field-label">Private receipt or site photo<input disabled={localFieldTest} type="file" accept="image/*" capture="environment" onChange={async (event) => { const file = event.target.files?.[0]; if (!file) return; try { const image = new Image(); const url = URL.createObjectURL(file); image.src = url; await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject; }); const scale = Math.min(1, 1280 / Math.max(image.width, image.height)); const canvas = document.createElement("canvas"); canvas.width = Math.max(1, Math.round(image.width * scale)); canvas.height = Math.max(1, Math.round(image.height * scale)); canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height); URL.revokeObjectURL(url); const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.72)); if (!blob) throw new Error("Photo could not be prepared."); setEvidence((items) => [...items, { name: file.name.replace(/\\.[^.]+$/, "") + ".jpg", blob, size: blob.size, type: "image/jpeg", private: true }]); notify(isDemo ? "Compressed photo added as private evidence. It stays on this phone in the demo." : "Compressed photo added to this form. Secure upload is unavailable."); } catch { notify("Photo could not be prepared on this device."); } event.target.value = ""; }} /></label>
         {evidence.length > 0 && <div className="offline-explainer"><strong>{evidence.length} private photo{evidence.length === 1 ? "" : "s"} ready</strong><p>{evidence.map((file) => file.name).join(" · ")}</p></div>}
         <section className="field-consent"><h2>Consent &amp; sharing</h2><p>Confirm consent before saving identifiable details. {isDemo ? "Demo photos stay on this device." : "Private photo upload needs a connected media service."}</p><label><input type="checkbox" checked={form.participantConsent} onChange={(event) => update("participantConsent", event.target.checked)} /> Participant consent recorded</label><label><input type="checkbox" checked={form.peopleShown} onChange={(event) => update("peopleShown", event.target.checked)} /> People appear in the photo or story</label><label><input type="checkbox" checked={form.involvesChild} onChange={(event) => update("involvesChild", event.target.checked)} /> A child is involved</label><label><input type="checkbox" checked={form.guardianConsent} onChange={(event) => update("guardianConsent", event.target.checked)} /> Guardian consent recorded, if a child is involved</label><label><input type="checkbox" checked={form.publicShare} onChange={(event) => update("publicShare", event.target.checked)} /> Participant agreed to public sharing</label></section>

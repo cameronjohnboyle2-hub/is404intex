@@ -4,6 +4,8 @@ import leadIllustration from '@sample-lead-illustration';
 import { contentForMode, normalizePublicContent, publicContentEndpoint } from './content.js';
 import InquiryPage from './InquiryPage.jsx';
 import ImpactMap from './ImpactMap.jsx';
+import {SiteCopyProvider, useSiteCopy, useHeroPhoto, LineBreaks} from './SiteCopy.jsx';
+import StoryUpdates from './StoryUpdates.jsx';
 import './styles.css';
 
 const sampleMode = import.meta.env.VITE_PUBLIC_SAMPLE_MODE === 'true';
@@ -87,36 +89,42 @@ function Footer() {
 }
 
 function Results({ results = content.results }) {
+  const copy = useSiteCopy();
+  const text = copy("home", "results");
   return <section className="results" id="results" aria-labelledby="results-heading">
     <div className="results-heading">
       <p className="eyebrow">Accountability</p>
-      <h2 id="results-heading">What we can account for.</h2>
+      <h2 id="results-heading">{text.title}</h2>
       <p className="micro">APPROVED RESULTS</p>
     </div>
-    {results.length ? <div className="result-list">{results.map((result) => <article className="result" key={result.id}><strong>{result.value}</strong><div><h3>{result.label}</h3>{result.summary && <p>{result.summary}</p>}{result.period && <p>{result.period}</p>}</div></article>)}<p className="result-note">Public results are drawn from reviewed records. Receipts and personal details remain private.</p></div> :
+    {results.length ? <div className="result-list">{results.map((result) => <article className="result" key={result.id}><strong>{result.value}</strong><div><h3>{result.label}</h3>{result.summary && <p>{result.summary}</p>}{result.period && <p>{result.period}</p>}</div></article>)}<p className="result-note">{text.body}</p></div> :
       <div className="empty-results"><p>No approved results are available for publication yet.</p><span>Updates will appear here after review.</span></div>}
   </section>;
 }
 
 function HomePage({ publicContent, publicCopy, homeSections }) {
+  const copy = useSiteCopy();
+  const photo = useHeroPhoto();
+  const hero = copy("home", "hero", {body:publicCopy.mission || ""});
+  const vision = copy("home", "vision", {title:publicCopy.vision || ""});
   const homepageMedia = publicContent.homepage || { stories: [], photos: [] };
   return <>
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero-meta"><span>Solomon Islands / community rooted</span><span>Education · basic needs · livelihoods</span></div>
-      <h1 id="hero-title">{content.headline.split('\n').map((line, i) => <React.Fragment key={line}>{i > 0 && <br />}{line}</React.Fragment>)}</h1>
-      {publicCopy.mission && <p className="mission">{publicCopy.mission}</p>}
-      {sampleMode && leadIllustration ? <figure className="lead-figure"><img src={leadIllustration} alt="Concept illustration of a community member at a shared wash station." /><figcaption><span>Practical community support, shaped by local needs.</span><span>AI-generated concept illustration · not a field photograph</span></figcaption></figure> :
+      <h1 id="hero-title"><LineBreaks text={hero.title}/></h1>
+      {hero.body && <p className="mission">{hero.body}</p>}
+      {photo ? <figure className="lead-figure"><img src={photo.url} alt={photo.alt}/></figure> : sampleMode && leadIllustration ? <figure className="lead-figure"><img src={leadIllustration} alt="Concept illustration of a community member at a shared wash station." /><figcaption><span>Practical community support, shaped by local needs.</span><span>AI-generated concept illustration · not a field photograph</span></figcaption></figure> :
         <figure className="lead-placeholder"><div aria-hidden="true">SR&amp;C</div><figcaption>Lead photograph pending client approval and documented permission.</figcaption></figure>}
     </section>
     <div className="editorial-grid">
       <section className="dispatch" aria-labelledby="story-title">
-        <p className="eyebrow">Our vision</p>{publicCopy.vision && <h2 id="story-title">{publicCopy.vision}</h2>}
-        <p>{content.purpose}</p>
+        <p className="eyebrow">Our vision</p>{vision.title && <h2 id="story-title">{vision.title}</h2>}
+        <p>{vision.body}</p>
         <AppLink className="text-link" href="/about">Meet SR&amp;C <span aria-hidden="true">↗</span></AppLink>
         <div className="pillars" id="work">
           <p className="eyebrow">Our areas of work</p>
           {content.pillars.map((pillar) => <article key={pillar.slug}>
-            <div><h3><AppLink href={`/work/${pillar.slug}`}>{pillar.shortTitle}</AppLink></h3><p>{pillar.detail}</p></div>
+            <div><h3><AppLink href={`/work/${pillar.slug}`}>{copy("home", "pillar-" + pillar.slug).title}</AppLink></h3><p>{copy("home", "pillar-" + pillar.slug).body}</p></div>
           </article>)}
           <AppLink className="text-link" href="/work">Explore our work <span aria-hidden="true">↗</span></AppLink>
         </div>
@@ -126,8 +134,8 @@ function HomePage({ publicContent, publicCopy, homeSections }) {
     {homeSections.map(section => (
       <section className="content-section" key={section.id}>
         <p className="eyebrow">Community update</p>
-        <h2>{section.title}</h2>
-        <p>{section.body}</p>
+        <h2>{copy("home", "community-update", {title:section.title,body:section.body}).title}</h2>
+        <p>{copy("home", "community-update", {title:section.title,body:section.body}).body}</p>
       </section>
     ))}
     {(homepageMedia.stories.length > 0 || homepageMedia.photos.length > 0) &&
@@ -148,94 +156,110 @@ function HomePage({ publicContent, publicCopy, homeSections }) {
       </section>
     }
     <section className="home-map-promo" aria-labelledby="map-title">
-      <div><p className="eyebrow">Where we work</p><h2 id="map-title">Community-led work across the Solomon Islands.</h2>
-      <p>Project locations and profiles will appear when details are approved for public sharing.</p></div>
+      <div><p className="eyebrow">Where we work</p><h2 id="map-title">{copy("home", "map").title}</h2>
+      <p>{copy("home", "map").body}</p></div>
       <AppLink className="nav-cta" href="/impact">Explore the impact map <span aria-hidden="true">↗</span></AppLink>
     </section>
     <section className="support" id="support" aria-labelledby="support-title">
-      <div><p className="eyebrow">Come alongside the work</p><h2 id="support-title">What could we<br />make possible together?</h2></div>
+      <div><p className="eyebrow">Come alongside the work</p><h2 id="support-title"><LineBreaks text={copy("home", "support").title}/></h2></div>
       <div className="support-paths">
         {[
           ['Give or fund a project', 'donor'],
           ['Partner as a university', 'university'],
           ['Bring business skills or mentorship', 'business'],
         ].map(([label, key]) => <AppLink key={key} href={`/inquire?type=${key}`} className="support-path"><strong>{label}</strong><span aria-hidden="true">↗</span></AppLink>)}
-        <p className="support-note">Tell us what you have in mind. Our team will follow up about a next step.</p>
+        <p className="support-note">{copy("home", "support").body}</p>
       </div>
     </section>
   </>;
 }
 
 function AboutPage({ publicCopy }) {
+  const copy = useSiteCopy();
+  const intro = copy("about", "intro");
+  const vision = copy("about", "vision", {title:publicCopy.vision || ""});
+  const mission = copy("about", "mission", {body:publicCopy.mission || ""});
   return <div className="content-page">
-    <PageIntro eyebrow="About SR&C" title="Rising together, caring forever.">
-      <p>{content.purpose}</p>
+    <PageIntro eyebrow="About SR&C" title={intro.title}>
+      <p>{intro.body}</p>
     </PageIntro>
     <section className="content-section split-section">
-      <div><p className="eyebrow">Our vision</p>{publicCopy.vision && <h2>{publicCopy.vision}</h2>}</div>
-      <div><p className="eyebrow">Our mission</p>{publicCopy.mission && <p className="large-copy">{publicCopy.mission}</p>}</div>
+      <div><p className="eyebrow">Our vision</p>{vision.title && <h2>{vision.title}</h2>}{vision.body && <p>{vision.body}</p>}</div>
+      <div><p className="eyebrow">{mission.title}</p>{mission.body && <p className="large-copy">{mission.body}</p>}</div>
     </section>
     <section className="content-section">
       <p className="eyebrow">The values that guide us</p>
-      <div className="value-grid">{content.values.map((value) => <article className="value-card" key={value.name}><h2>{value.name}</h2><p>{value.description}</p></article>)}</div>
+      <div className="value-grid">{content.values.map((value, index) => <article className="value-card" key={value.name}><h2>{copy("about", "value-" + (index + 1)).title}</h2><p>{copy("about", "value-" + (index + 1)).body}</p></article>)}</div>
     </section>
     <section className="content-section split-section">
-      <div><p className="eyebrow">Community and accountability</p><h2>Local needs. Careful stewardship.</h2></div>
-      <div><p>SR&C describes working with local Church leaders and community members to understand needs. A committee makes decisions in consultation with donors and partners. The association reports monthly to donors and relevant authorities and reviews expenditures.</p><p>SR&C’s company profile identifies the association under the Charitable Trust Act as CT 134 of 2026.</p></div>
+      <div><p className="eyebrow">Community and accountability</p><h2>{copy("about", "accountability").title}</h2></div>
+      <div>{copy("about", "accountability").body.split("\n\n").map((paragraph,index) => <p key={index}>{paragraph}</p>)}</div>
     </section>
     <section className="content-section pending-details">
-      <p className="eyebrow">Leadership and history</p><h2>More about the people and journey behind SR&amp;C</h2>
-      <p>Leadership names, board details, and founding history are being confirmed with SR&amp;C before publication.</p>
+      <p className="eyebrow">Leadership and history</p><h2>{copy("about", "leadership").title}</h2>
+      <p>{copy("about", "leadership").body}</p>
     </section>
   </div>;
 }
 
 function WorkPage({ pathname, publicContent, publicCopy }) {
+  const copy = useSiteCopy();
   const activePillar = content.pillars.find((item) => pathname === `/work/${item.slug}`);
   if (pathname.startsWith('/work/') && !activePillar) return <UnavailablePage />;
   if (activePillar) return <div className="content-page">
-    <PageIntro eyebrow="Our work / program area" title={activePillar.title}>{publicCopy[activePillar.slug] && <p>{publicCopy[activePillar.slug]}</p>}</PageIntro>
-    <section className="content-section split-section"><div><p className="eyebrow">What this includes</p><h2>Support shaped around real needs.</h2></div>
-      <ul className="detail-list">{activePillar.activities.map((activity) => <li key={activity}>{activity}</li>)}</ul>
+    <PageIntro eyebrow="Our work / program area" title={copy(activePillar.slug, "intro").title}>{copy(activePillar.slug, "intro", {body:publicCopy[activePillar.slug] || ""}).body && <p>{copy(activePillar.slug, "intro", {body:publicCopy[activePillar.slug] || ""}).body}</p>}</PageIntro>
+    <section className="content-section split-section"><div><p className="eyebrow">What this includes</p><h2>{copy(activePillar.slug, "activities").title}</h2></div>
+      <ul className="detail-list">{copy(activePillar.slug, "activities").body.split("\n").filter(Boolean).map((activity,index) => <li key={index}>{activity}</li>)}</ul>
     </section>
     <PillarUpdates pillar={activePillar} items={publicContent.pillars[activePillar.slug]} />
     <div className="page-actions"><AppLink className="text-link" href="/work">← All areas of work</AppLink><AppLink className="nav-cta" href={`/inquire?type=other&program=${activePillar.slug}`}>Ask about this work ↗</AppLink></div>
   </div>;
 
   return <div className="content-page">
-    <PageIntro eyebrow="Our work" title="Practical care. Lasting opportunity.">
-      <p>SR&amp;C supports families and communities through education, basic needs, and work toward self-reliance. Each page will grow with approved project updates.</p>
+    <PageIntro eyebrow="Our work" title={copy("work", "intro").title}>
+      <p>{copy("work", "intro").body}</p>
     </PageIntro>
     <section className="work-card-grid">{content.pillars.map((pillar) => <article className="work-card" key={pillar.slug}>
-      <h2><AppLink href={`/work/${pillar.slug}`}>{pillar.title} <span aria-hidden="true">↗</span></AppLink></h2>
-      <p>{pillar.detail}</p><AppLink className="text-link" href={`/work/${pillar.slug}`}>Explore this area ↗</AppLink>
+      <h2><AppLink href={`/work/${pillar.slug}`}>{copy("work", "pillar-" + pillar.slug).title} <span aria-hidden="true">↗</span></AppLink></h2>
+      <p>{copy("work", "pillar-" + pillar.slug).body}</p><AppLink className="text-link" href={`/work/${pillar.slug}`}>Explore this area ↗</AppLink>
     </article>)}</section>
-    <section className="content-section approved-content"><p className="eyebrow">Projects, stories, and results</p><h2>Updates will appear when they are ready to share.</h2><p>All public stories, photographs, and figures need a review and permission appropriate to the people and project involved.</p></section>
+    <section className="content-section approved-content"><p className="eyebrow">Stories from our work</p><h2>{copy("work", "updates").title}</h2><p>{copy("work", "updates").body}</p><StoryUpdates/></section>
   </div>;
 }
 
 function PillarUpdates({ pillar, items }) {
+  const copy = useSiteCopy();
   const updates = items ?? { projects: [], stories: [], photos: [], results: [] };
   const hasPublicUpdates = Object.values(updates).some((collection) => collection.length);
   return <section className="content-section approved-content" aria-labelledby="pillar-updates-title">
     <p className="eyebrow">{pillar.shortTitle} / public updates</p>
-    <h2 id="pillar-updates-title">{hasPublicUpdates ? 'Approved updates from the work.' : 'Public updates are being prepared.'}</h2>
+    <h2 id="pillar-updates-title">{copy(pillar.slug, "updates").title}</h2>
     {hasPublicUpdates ? <div className="pillar-updates">
       {updates.projects.map((item) => <article key={item.id}><p className="eyebrow">Project</p><h3>{item.title}</h3>{item.summary && <p>{item.summary}</p>}</article>)}
       {updates.stories.map((item) => <article key={item.id}><p className="eyebrow">Story</p><h3>{item.title}</h3>{item.summary && <p>{item.summary}</p>}</article>)}
       {updates.photos.map((item) => <figure key={item.id}><img src={item.url} alt={item.alt} /><figcaption>{item.title}</figcaption></figure>)}
       {updates.results.map((item) => <article key={item.id}><p className="eyebrow">Result {item.period && `· ${item.period}`}</p><h3>{item.value} — {item.label}</h3>{item.summary && <p>{item.summary}</p>}</article>)}
-    </div> : <p>Project details, photographs, stories, and results will appear here only after staff review and the required permissions are confirmed.</p>}
+    </div> : <p>{copy(pillar.slug, "updates").body}</p>}
+    <StoryUpdates pillar={pillar.slug}/>
   </section>;
 }
 
+// Keep the existing approved mail link when it appears in the editable paragraph.
+function ContactEmail({text}) {
+  const parts = text.split(content.organizationEmail);
+  return <>{parts.map((part,index) => <React.Fragment key={index}>
+    {index > 0 && <a href={`mailto:${content.organizationEmail}`}>{content.organizationEmail}</a>}{part}
+  </React.Fragment>)}</>;
+}
+
 function ContactPage() {
+  const copy = useSiteCopy();
   return <div className="content-page">
-    <PageIntro eyebrow="Get in touch" title="Start a conversation.">
-      <p>Ask about SR&amp;C’s work, offer support, or explore a partnership. Share only the information needed to help us respond.</p>
+    <PageIntro eyebrow="Get in touch" title={copy("contact", "intro").title}>
+      <p>{copy("contact", "intro").body}</p>
     </PageIntro>
     <section className="content-section contact-grid">
-      <div><p className="eyebrow">Inquiries</p><h2>How would you like to connect?</h2><p>Choose a path and send a message to the SR&amp;C team.</p></div>
+      <div><p className="eyebrow">Inquiries</p><h2>{copy("contact", "inquiries").title}</h2><p>{copy("contact", "inquiries").body}</p></div>
       <div className="contact-path-list">
         {[
           ['Donors and funders', 'donor'],
@@ -246,25 +270,26 @@ function ContactPage() {
       </div>
     </section>
     <section className="content-section contact-direct">
-      <p className="eyebrow">Email SR&amp;C</p><h2>Prefer email?</h2>
-      <p>Reach the association at <a href={`mailto:${content.organizationEmail}`}>{content.organizationEmail}</a>.</p>
+      <p className="eyebrow">Email SR&amp;C</p><h2>{copy("contact", "email").title}</h2>
+      <p><ContactEmail text={copy("contact", "email").body}/></p>
     </section>
   </div>;
 }
 
 function PrivacyPage() {
+  const copy = useSiteCopy();
   return <div className="content-page">
-    <PageIntro eyebrow="Privacy" title="Your information deserves care.">
-      <p>This draft explains the intended approach for this website. SR&amp;C should review and approve it before publication.</p>
+    <PageIntro eyebrow="Privacy" title={copy("privacy", "intro").title}>
+      <p>{copy("privacy", "intro").body}</p>
     </PageIntro>
     <section className="content-section privacy-draft">
       <p className="review-label">DRAFT · SR&amp;C REVIEW REQUIRED</p>
-      <h2>Information you choose to share</h2>
-      <p>When the inquiry form is connected, information you submit will be used so SR&amp;C can understand your message and respond. The final policy needs to name the service providers and retention practices used by the live site.</p>
-      <h2>Stories and photographs</h2>
-      <p>Personal stories and photographs should be shared publicly only after the appropriate permission is recorded. Private field notes and evidence should stay within staff workflows.</p>
-      <h2>Questions and requests</h2>
-      <p>Before this page is published, SR&amp;C should add an approved contact for privacy questions and explain how someone can ask about, correct, or withdraw information about them.</p>
+      <h2>{copy("privacy", "information").title}</h2>
+      <p>{copy("privacy", "information").body}</p>
+      <h2>{copy("privacy", "media").title}</h2>
+      <p>{copy("privacy", "media").body}</p>
+      <h2>{copy("privacy", "requests").title}</h2>
+      <p>{copy("privacy", "requests").body}</p>
     </section>
   </div>;
 }
@@ -360,4 +385,4 @@ function App() {
   </div>;
 }
 
-createRoot(document.getElementById('root')).render(<App />);
+createRoot(document.getElementById('root')).render(<SiteCopyProvider><App /></SiteCopyProvider>);
