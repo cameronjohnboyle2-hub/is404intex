@@ -46,3 +46,10 @@ Visually reviewed the explicitly labeled local demo in the browser at 1440×900 
 - After those owners publish/confirm contracts, add an integration run against their non-production service and replace mocked contract examples as needed. Do not infer production counts, decisions or sync success from these local fixtures.
 
 No server, schema, shared auth/session policy, public frontend, deployment, shared database, or other owner's checkout was changed. No course submission or live data mutation was performed.
+
+## Follow-up: content preview and field runtime (Dec 2)
+
+- Fixed the draft-preview blank screen: `ContentEditor` now reads `isDemo` from the existing provider context. Before the fix, the focused preview test reproduced `ReferenceError: isDemo is not defined`; afterward the production fixture and demo IndexedDB preview regressions pass. Open/close/reopen, draft text visibility, private evidence/person-reference absence, and missing-guardian-consent publish blocking are covered.
+- Updated checks: `npm run test:production` — 9 passed; `npm run test:demo` — 2 passed; `npm run test:field-shell` — passed; production-default `npm run build` and explicit demo build passed. See [staff field runtime handoff](../../docs/staff-field-runtime/HANDOFF.md) for exact boundaries and measurement semantics.
+- Saved browser evidence: `docs/staff-field-runtime/evidence/admin-demo-1440x900.png`, `field-demo-390x844.png`, `field-demo-360x780.png`, `field-offline-shell-390x844.png`, and `runtime-evidence.json`. The unified first-screen bundle is measured honestly as admin plus field; blocked external Google Fonts are not included in total network payload.
+- Programmatic local-browser checks verified field worker scope/cache isolation, old-cache removal, offline shell navigation, online auth/API bypass and offline failure. This is shell behavior only; it does not establish authenticated offline data or production sync. Public root was a placeholder fixture, not the separate public website.

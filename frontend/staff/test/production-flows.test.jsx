@@ -72,6 +72,48 @@ describe("production session, read authorization, and truthful counts", () => {
 });
 
 describe("review decision flows", () => {
+  it("opens and closes a private draft preview without exposing evidence or bypassing consent", async () => {
+    const privateEvidence = "PRIVATE-RECEIPT-DO-NOT-RENDER.png";
+    mock.reset({
+      session: staffSession({ "content.read": true, "content.publish": true }),
+      content: [{
+        id: "content-preview-fictional-01",
+        type: "Story",
+        title: "Fictional school garden draft",
+        body: "Neighbors shared practical growing skills in a fictional workshop.",
+        status: "draft",
+        source: "editorial",
+        consent: { story: true, people: [{ reference: "PRIVATE-PERSON-09", isChild: true, consent: true, guardianConsent: false }] },
+        privateEvidence: [{ name: privateEvidence, blob: "fictional-private-image-bytes" }],
+      }],
+    });
+    const user = userEvent.setup();
+    setPage("/staff/admin/content/content-preview-fictional-01");
+    const view = mount();
+
+    expect(await screen.findByRole("heading", { name: "Fictional school garden draft" })).toBeInTheDocument();
+    expect(await screen.findByText(/Guardian consent is missing/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Preview draft" }));
+    let preview = await screen.findByRole("article");
+    expect(preview).toHaveTextContent("Fictional school garden draft");
+    expect(preview).toHaveTextContent("Neighbors shared practical growing skills in a fictional workshop.");
+    expect(preview).not.toHaveTextContent(privateEvidence);
+    expect(preview).not.toHaveTextContent("PRIVATE-PERSON-09");
+    expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Close preview" }));
+    expect(view.container.querySelector(".private-preview")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+    expect(mock.state.updates).toHaveLength(0);
+
+    await user.click(screen.getByRole("button", { name: "Preview draft" }));
+    preview = await screen.findByRole("article");
+    expect(preview).toHaveTextContent("Fictional school garden draft");
+    expect(mock.state.updates).toHaveLength(0);
+  });
+
   it("keeps inquiry export and publishing unavailable without their mutation capabilities", async () => {
     mock.reset({
       session: staffSession({ "inquiry.read": true, "content.read": true }),

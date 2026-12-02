@@ -66,3 +66,31 @@ it("persists consented offline school-fee work across reloads and retries the sa
   saved = snapshot.fieldEntries.find((entry) => entry.id === saved.id);
   expect(saved).toMatchObject({ syncStatus: "synced", clientId: stableId });
 });
+
+it("opens and closes a fictional content preview without exposing private references or bypassing guardian consent", async () => {
+  await initializeDemoStore();
+  window.history.replaceState({}, "", "/staff/admin/content/demo-content-02");
+  const user = userEvent.setup();
+  const view = render(<AppProvider><App /></AppProvider>);
+
+  expect(await screen.findByRole("heading", { name: "A community garden skills day" })).toBeInTheDocument();
+  expect(await screen.findByText(/Guardian consent is missing/i)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+
+  await user.click(screen.getByRole("button", { name: "Preview draft" }));
+  let preview = await screen.findByRole("article");
+  expect(preview).toHaveTextContent("PRIVATE PREVIEW · FICTIONAL DEMO");
+  expect(preview).toHaveTextContent("A short fictional story draft about neighbors sharing practical growing skills.");
+  expect(preview).not.toHaveTextContent("PERSON-07");
+  expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+
+  await user.click(screen.getByRole("button", { name: "Close preview" }));
+  expect(view.container.querySelector(".private-preview")).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Public copy")).toHaveValue("A short fictional story draft about neighbors sharing practical growing skills.");
+  expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+
+  await user.click(screen.getByRole("button", { name: "Preview draft" }));
+  preview = await screen.findByRole("article");
+  expect(preview).toHaveTextContent("PRIVATE PREVIEW · FICTIONAL DEMO");
+  expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+});

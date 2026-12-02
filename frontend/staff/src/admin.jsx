@@ -200,7 +200,7 @@ function ContentLibrary() {
 }
 
 function ContentEditor({ id: contentId }) {
-  const { snapshot, role, refresh, notify, can } = useApp();
+  const { snapshot, role, refresh, notify, can, isDemo } = useApp();
   const original = snapshot.content.find((item) => item.id === contentId);
   const [item, setItem] = useState(original);
   const [showPreview, setShowPreview] = useState(false);
