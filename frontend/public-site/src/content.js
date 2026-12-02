@@ -1,4 +1,5 @@
 import { sameOriginFeedPath } from "./impact-map-data.js";
+import localSampleResults from './sample-results.js';
 
 const content = {
   organization: 'Solomon Rise & Care Association',
@@ -74,22 +75,6 @@ const content = {
     },
   ],
   results: [],
-  localSampleResults: [
-    {
-      id: 'fictional-wash-station-example',
-      value: '24',
-      label: 'Wash stations completed',
-      evidence: 'Fictional example only. Replace with reviewed SR&C records.',
-      period: 'Illustrative example period',
-    },
-    {
-      id: 'fictional-education-example',
-      value: '128',
-      label: 'Students supported with school fees',
-      evidence: 'Fictional example only. Replace with reviewed SR&C records.',
-      period: 'Illustrative example period',
-    },
-  ],
   organizationEmail: 'solomonriseandcare@gmail.com',
   links: {
     staff: '/staff/sign-in',
@@ -100,7 +85,7 @@ const content = {
 export function contentForMode(isLocalSampleMode) {
   return {
     ...content,
-    results: isLocalSampleMode ? content.localSampleResults : content.results,
+    results: isLocalSampleMode ? localSampleResults : content.results,
   };
 }
 
@@ -147,7 +132,9 @@ function approvedPublicItems(items, kind) {
  * contacts, consent records, and unapproved records.
  */
 export function normalizePublicContent(payload) {
-  if (!payload || typeof payload !== 'object') return { results: [], pillars: {} };
+  if (!payload || typeof payload !== 'object') {
+    return { results: [], pillars: {}, homepage: { stories: [], photos: [] } };
+  }
   const pillars = {};
   for (const pillar of content.pillars) {
     const source = payload.pillars?.[pillar.slug];
@@ -159,9 +146,18 @@ export function normalizePublicContent(payload) {
   return {
     results: approvedPublicItems(payload.results, 'results'),
     pillars,
+    // Optional extension for existing homepage media without a pillar association.
+    homepage: {
+      stories: approvedPublicItems(payload.homepage?.stories, 'stories'),
+      photos: approvedPublicItems(payload.homepage?.photos, 'photos'),
+    },
   };
 }
 
 export function publicContentEndpoint() {
-  return sameOriginFeedPath(import.meta.env?.VITE_PUBLIC_CONTENT_FEED_ENDPOINT, window.location.origin);
+  let endpoint = import.meta.env?.VITE_PUBLIC_CONTENT_FEED_ENDPOINT;
+  if (!endpoint && import.meta.env?.VITE_LOCAL_HOME_CONTENT === 'true') {
+    endpoint = '/api/public-content';
+  }
+  return sameOriginFeedPath(endpoint, window.location.origin);
 }

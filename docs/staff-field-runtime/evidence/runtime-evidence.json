@@ -1,0 +1,489 @@
+{
+  "date": "2026-12-02T09:05:02.025Z",
+  "browser": {
+    "executable": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    "engine": "Installed Chrome via Playwright Core",
+    "context": "new isolated headless context; no user profile or credentials"
+  },
+  "servers": {
+    "production": "http://127.0.0.1:53718",
+    "demo": "http://127.0.0.1:53719",
+    "bind": "127.0.0.1 ephemeral ports",
+    "fixtures": "fictional local HTTP only"
+  },
+  "externalRequests": {
+    "attempted": [],
+    "total": 0
+  },
+  "firstLoad": {
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "scrollWidth": 390,
+    "navigation": {
+      "transferSize": 952,
+      "encodedBodySize": 652,
+      "decodedBodySize": 652
+    },
+    "resources": [
+      {
+        "path": "/staff/assets/index-BCtBS115.js",
+        "transferSize": 284699,
+        "encodedBodySize": 284399,
+        "decodedBodySize": 284399
+      },
+      {
+        "path": "/staff/assets/index-X8bQeykU.css",
+        "transferSize": 27124,
+        "encodedBodySize": 26824,
+        "decodedBodySize": 26824
+      },
+      {
+        "path": "/auth/me",
+        "transferSize": 409,
+        "encodedBodySize": 109,
+        "decodedBodySize": 109
+      }
+    ],
+    "sameOriginDecodedBodyBytes": 311984,
+    "sameOriginTransferBytes": 313184
+  },
+  "firstLoadMeasurement": "Fresh browser context on the production-default build. Browser Resource Timing reports page-visible transferSize (headers plus encoded body when available) and decodedBodySize. The separate loopback request log counts the first navigation, manifest, service-worker install, and worker cache-warming body bytes, including duplicate uncached assets. The fixture sends uncompressed files. No route interception is used; off-origin request events are recorded and asserted absent. These are local browser and fixture measurements; they do not estimate real mobile wire overhead or transport compression.",
+  "firstVisitNetwork": {
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/staff/field/",
+        "status": 200,
+        "decodedBodyBytes": 652
+      },
+      {
+        "method": "GET",
+        "path": "/staff/assets/index-BCtBS115.js",
+        "status": 200,
+        "decodedBodyBytes": 284399
+      },
+      {
+        "method": "GET",
+        "path": "/staff/assets/index-X8bQeykU.css",
+        "status": 200,
+        "decodedBodyBytes": 26824
+      },
+      {
+        "method": "GET",
+        "path": "/auth/me",
+        "status": 200,
+        "decodedBodyBytes": 109
+      },
+      {
+        "method": "GET",
+        "path": "/staff/field/sw.js",
+        "status": 200,
+        "decodedBodyBytes": 2725
+      },
+      {
+        "method": "GET",
+        "path": "/staff/field/",
+        "status": 200,
+        "decodedBodyBytes": 652
+      },
+      {
+        "method": "GET",
+        "path": "/staff/field/",
+        "status": 200,
+        "decodedBodyBytes": 652
+      },
+      {
+        "method": "GET",
+        "path": "/staff/assets/index-BCtBS115.js",
+        "status": 200,
+        "decodedBodyBytes": 284399
+      },
+      {
+        "method": "GET",
+        "path": "/staff/assets/index-X8bQeykU.css",
+        "status": 200,
+        "decodedBodyBytes": 26824
+      }
+    ],
+    "decodedBodyBytes": 627236,
+    "headersExcluded": true
+  },
+  "installManifest": {
+    "href": "/staff/field/manifest.webmanifest",
+    "status": 200,
+    "manifest": {
+      "name": "SR&C Field Desk",
+      "short_name": "SR&C Field",
+      "description": "Field records for Solomon Rise & Care Association",
+      "start_url": "/staff/field/",
+      "scope": "/staff/field/",
+      "display": "standalone",
+      "background_color": "#f5f7f3",
+      "theme_color": "#173c35",
+      "icons": [
+        {
+          "src": "/staff/field/icon.svg",
+          "sizes": "any",
+          "type": "image/svg+xml",
+          "purpose": "any maskable"
+        }
+      ]
+    },
+    "iconFilePresent": true
+  },
+  "productionBuildFiles": [
+    {
+      "path": "index.html",
+      "bytes": 652
+    },
+    {
+      "path": "assets/index-BCtBS115.js",
+      "bytes": 284399
+    },
+    {
+      "path": "assets/index-X8bQeykU.css",
+      "bytes": 26824
+    },
+    {
+      "path": "field/sw.js",
+      "bytes": 2725
+    },
+    {
+      "path": "field/manifest.webmanifest",
+      "bytes": 418
+    }
+  ],
+  "demoBuildFiles": [
+    {
+      "path": "index.html",
+      "bytes": 652
+    },
+    {
+      "path": "assets/index-BlNTAKfY.js",
+      "bytes": 288610
+    },
+    {
+      "path": "assets/index-X8bQeykU.css",
+      "bytes": 26824
+    },
+    {
+      "path": "field/sw.js",
+      "bytes": 2725
+    },
+    {
+      "path": "field/manifest.webmanifest",
+      "bytes": 418
+    }
+  ],
+  "productionServerRequests": [
+    {
+      "method": "GET",
+      "path": "/",
+      "status": 200,
+      "bytes": 149
+    },
+    {
+      "method": "GET",
+      "path": "/favicon.ico",
+      "status": 404,
+      "bytes": 9
+    },
+    {
+      "method": "GET",
+      "path": "/staff/field/",
+      "status": 200,
+      "bytes": 652
+    },
+    {
+      "method": "GET",
+      "path": "/staff/assets/index-BCtBS115.js",
+      "status": 200,
+      "bytes": 284399
+    },
+    {
+      "method": "GET",
+      "path": "/staff/assets/index-X8bQeykU.css",
+      "status": 200,
+      "bytes": 26824
+    },
+    {
+      "method": "GET",
+      "path": "/auth/me",
+      "status": 200,
+      "bytes": 109
+    },
+    {
+      "method": "GET",
+      "path": "/staff/field/sw.js",
+      "status": 200,
+      "bytes": 2725
+    },
+    {
+      "method": "GET",
+      "path": "/staff/field/",
+      "status": 200,
+      "bytes": 652
+    },
+    {
+      "method": "GET",
+      "path": "/staff/field/",
+      "status": 200,
+      "bytes": 652
+    },
+    {
+      "method": "GET",
+      "path": "/staff/assets/index-BCtBS115.js",
+      "status": 200,
+      "bytes": 284399
+    },
+    {
+      "method": "GET",
+      "path": "/staff/assets/index-X8bQeykU.css",
+      "status": 200,
+      "bytes": 26824
+    },
+    {
+      "method": "GET",
+      "path": "/staff/field/manifest.webmanifest",
+      "status": 200,
+      "bytes": 418
+    },
+    {
+      "method": "GET",
+      "path": "/staff/field/",
+      "status": 200,
+      "bytes": 652
+    },
+    {
+      "method": "GET",
+      "path": "/auth/me",
+      "status": 200,
+      "bytes": 109
+    },
+    {
+      "method": "GET",
+      "path": "/staff/field/",
+      "status": 200,
+      "bytes": 652
+    },
+    {
+      "method": "GET",
+      "path": "/staff/assets/index-BCtBS115.js",
+      "status": 200,
+      "bytes": 284399
+    },
+    {
+      "method": "GET",
+      "path": "/staff/assets/index-X8bQeykU.css",
+      "status": 200,
+      "bytes": 26824
+    },
+    {
+      "method": "GET",
+      "path": "/auth/probe",
+      "status": 200,
+      "bytes": 32
+    },
+    {
+      "method": "GET",
+      "path": "/api/probe",
+      "status": 200,
+      "bytes": 32
+    },
+    {
+      "method": "GET",
+      "path": "/",
+      "status": 200,
+      "bytes": 149
+    },
+    {
+      "method": "GET",
+      "path": "/staff/admin/",
+      "status": 200,
+      "bytes": 652
+    },
+    {
+      "method": "GET",
+      "path": "/staff/assets/index-BCtBS115.js",
+      "status": 200,
+      "bytes": 284399
+    },
+    {
+      "method": "GET",
+      "path": "/staff/assets/index-X8bQeykU.css",
+      "status": 200,
+      "bytes": 26824
+    },
+    {
+      "method": "GET",
+      "path": "/auth/me",
+      "status": 200,
+      "bytes": 109
+    },
+    {
+      "method": "GET",
+      "path": "/staff/field/",
+      "status": 200,
+      "bytes": 652
+    },
+    {
+      "method": "GET",
+      "path": "/auth/me",
+      "status": 200,
+      "bytes": 109
+    },
+    {
+      "method": "GET",
+      "path": "/staff/field/",
+      "status": 200,
+      "bytes": 652
+    },
+    {
+      "method": "GET",
+      "path": "/staff/assets/index-BCtBS115.js",
+      "status": 200,
+      "bytes": 284399
+    },
+    {
+      "method": "GET",
+      "path": "/staff/assets/index-X8bQeykU.css",
+      "status": 200,
+      "bytes": 26824
+    }
+  ],
+  "demoServerRequests": [
+    {
+      "method": "GET",
+      "path": "/staff/admin/",
+      "status": 200,
+      "bytes": 652
+    },
+    {
+      "method": "GET",
+      "path": "/staff/assets/index-BlNTAKfY.js",
+      "status": 200,
+      "bytes": 288610
+    },
+    {
+      "method": "GET",
+      "path": "/staff/assets/index-X8bQeykU.css",
+      "status": 200,
+      "bytes": 26824
+    },
+    {
+      "method": "GET",
+      "path": "/favicon.ico",
+      "status": 404,
+      "bytes": 9
+    },
+    {
+      "method": "GET",
+      "path": "/staff/field/",
+      "status": 200,
+      "bytes": 652
+    },
+    {
+      "method": "GET",
+      "path": "/staff/assets/index-BlNTAKfY.js",
+      "status": 200,
+      "bytes": 288610
+    },
+    {
+      "method": "GET",
+      "path": "/staff/assets/index-X8bQeykU.css",
+      "status": 200,
+      "bytes": 26824
+    },
+    {
+      "method": "GET",
+      "path": "/staff/field/sw.js",
+      "status": 200,
+      "bytes": 2725
+    },
+    {
+      "method": "GET",
+      "path": "/staff/field/",
+      "status": 200,
+      "bytes": 652
+    },
+    {
+      "method": "GET",
+      "path": "/staff/field/",
+      "status": 200,
+      "bytes": 652
+    },
+    {
+      "method": "GET",
+      "path": "/staff/assets/index-BlNTAKfY.js",
+      "status": 200,
+      "bytes": 288610
+    },
+    {
+      "method": "GET",
+      "path": "/staff/assets/index-X8bQeykU.css",
+      "status": 200,
+      "bytes": 26824
+    }
+  ],
+  "checks": [
+    {
+      "name": "production field shell, scope, cache isolation, and offline navigation",
+      "status": "passed",
+      "workerOnline": {
+        "scope": "http://127.0.0.1:53718/staff/field/",
+        "state": "activated",
+        "controller": "http://127.0.0.1:53718/staff/field/sw.js",
+        "cacheNames": [
+          "srnc-field-shell-v2"
+        ],
+        "cachedUrls": [
+          "/staff/field/manifest.webmanifest",
+          "/staff/assets/index-X8bQeykU.css",
+          "/staff/assets/index-BCtBS115.js",
+          "/staff/field/"
+        ]
+      },
+      "offlineNavigationFromWorker": true,
+      "offlineProbe": {
+        "online": false,
+        "results": {
+          "/auth/probe": {
+            "rejected": true,
+            "name": "TypeError"
+          },
+          "/api/probe": {
+            "rejected": true,
+            "name": "TypeError"
+          }
+        },
+        "cachedUrls": [
+          "/staff/field/manifest.webmanifest",
+          "/staff/field/",
+          "/staff/assets/index-X8bQeykU.css",
+          "/staff/assets/index-BCtBS115.js"
+        ]
+      }
+    },
+    {
+      "name": "fictional demo admin and field viewport review",
+      "status": "passed",
+      "desktopMetrics": {
+        "width": 1440,
+        "height": 900,
+        "scrollWidth": 1440
+      },
+      "field390": {
+        "width": 390,
+        "height": 844,
+        "scrollWidth": 390
+      },
+      "field360": {
+        "width": 360,
+        "height": 780,
+        "scrollWidth": 360
+      }
+    }
+  ]
+}

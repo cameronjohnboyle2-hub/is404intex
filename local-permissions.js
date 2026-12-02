@@ -1,0 +1,42 @@
+// Local role names follow STAFF_ADMIN_FEATURES.md. Unknown roles grant no access.
+// The old fictional Staff fixture keeps its existing rights as an Editor.
+const readPermissions = {
+  'field.read': true,
+  'inquiry.read': true,
+  'content.read': true,
+  'results.read': true,
+};
+
+const editorPermissions = {
+  ...readPermissions,
+  'field.submit': true,
+  'field.review': true,
+  'content.edit': true,
+  'content.publish': true,
+};
+
+const adminPermissions = {
+  ...editorPermissions,
+  'inquiry.update': true,
+  'inquiry.export': true,
+};
+
+function normalizeRole(databaseRole) {
+  if (typeof databaseRole !== 'string') return null;
+
+  const role = databaseRole.trim().toLowerCase();
+  if (role === 'admin') return 'Admin';
+  if (role === 'editor' || role === 'staff') return 'Editor';
+  if (role === 'viewer') return 'Viewer';
+  return null;
+}
+
+function permissionsForRole(databaseRole) {
+  const role = normalizeRole(databaseRole);
+  if (role === 'Admin') return { ...adminPermissions };
+  if (role === 'Editor') return { ...editorPermissions };
+  if (role === 'Viewer') return { ...readPermissions };
+  return {};
+}
+
+module.exports = { normalizeRole, permissionsForRole };

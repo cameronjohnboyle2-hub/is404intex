@@ -103,6 +103,16 @@ export function AppProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    const expireSession = (event) => {
+      setSnapshot(emptySnapshot);
+      setSession(null);
+      setLoadError(event.detail?.message || "Your staff session has expired. Sign in again to continue.");
+    };
+    window.addEventListener("srnc:staff-session-expired", expireSession);
+    return () => window.removeEventListener("srnc:staff-session-expired", expireSession);
+  }, []);
+
+  useEffect(() => {
     if (path === "/staff/field") navigate("/staff/field/", true);
   }, [navigate, path]);
 

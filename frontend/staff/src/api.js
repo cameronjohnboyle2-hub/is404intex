@@ -46,7 +46,7 @@ const endpoints = {
   fieldSync: endpoint("VITE_STAFF_FIELD_SYNC_ENDPOINT"),
   inquiries: endpoint("VITE_STAFF_INQUIRIES_ENDPOINT"),
   content: endpoint("VITE_STAFF_CONTENT_ENDPOINT"),
-  publicResults: endpoint("VITE_STAFF_PUBLIC_RESULTS_ENDPOINT"),
+  publicResults: endpoint("VITE_STAFF_PUBLIC_RESULTS_ENDPOINT") || (import.meta.env.VITE_LOCAL_FIELD_TEST === "true" ? "/api/staff/public-results" : ""),
 };
 
 function endpointUrl(value, includeApiBase = true) {
@@ -83,7 +83,14 @@ async function request(url, { method = "GET", body, signal } = {}) {
       if (response.ok) throw new ApiError("Staff service returned an unreadable response. Your change was not confirmed.", response.status);
     }
   }
-  if (response.status === 401) throw new ApiError("Your staff session has expired. Sign in again to continue.", 401, payload);
+  if (response.status === 401) {
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("srnc:staff-session-expired", {
+        detail: { message: "Your staff session has expired. Sign in again to continue." },
+      }));
+    }
+    throw new ApiError("Your staff session has expired. Sign in again to continue.", 401, payload);
+  }
   if (response.status === 403) throw new ApiError("Your staff account does not have permission for this action.", 403, payload);
   if (!response.ok) throw new ApiError(payload?.error || payload?.message || `Staff service returned ${response.status}.`, response.status, payload);
   return payload;
@@ -105,7 +112,7 @@ const patchRecord = (name, id, changes) => request(recordUrl(name, id), { method
 export const productionPort = Object.freeze({
   async readSession(options) {
     const session = await request(endpointUrl(endpoints.session, false), options);
-    const user = session?.user || (session?.email ? { name: session.name || session.email, email: session.email } : null);
+    const user = session?.user || (session?.email ? { name: session.name || session.email, email: session.email, role: session.role } : null);
     if (!user) throw new ApiError("The session response is missing its authenticated user.");
     return { user, capabilities: session.capabilities || {} };
   },

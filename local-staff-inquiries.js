@@ -1,0 +1,237 @@
+// Staff inquiry workflows use the authenticated staff identity supplied by access middleware.
+const { randomBytes } = require('node:crypto');
+
+function fullName(firstName, lastName) {
+  return [firstName, lastName].filter(Boolean).join(' ');
+}
+
+function serializeInquiry(inquiry) {
+  return {
+    id: inquiry.inquiry_id,
+    ownerId: inquiry.inquiry_owner_staff_id,
+    subject: fullName(inquiry.first_name, inquiry.last_name) || 'Unnamed contact',
+    email: inquiry.inquiry_email || '',
+    phone: inquiry.inquiry_phone || '',
+    organization: inquiry.inquiry_organization || 'Individual',
+    location: [inquiry.inquiry_region, inquiry.inquiry_country].filter(Boolean).join(', ') || 'Not provided',
+    kind: inquiry.interests.join(', ') || inquiry.inquiry_type || 'General inquiry',
+    pillar: inquiry.inquiry_program || 'Not specified',
+    owner: fullName(inquiry.owner_first, inquiry.owner_last) || 'Unassigned',
+    message: inquiry.inquiry_message || '',
+    createdAt: inquiry.inquiry_submitted_at,
+    status: inquiry.inquiry_responded_at ? 'responded' : 'awaiting_response',
+    respondedAt: inquiry.inquiry_responded_at,
+    givingMin: inquiry.inquiry_giving_min,
+    givingMax: inquiry.inquiry_giving_max,
+    currency: inquiry.inquiry_giving_currency,
+    consent: inquiry.inquiry_contact_consent,
+  };
+}
+
+function escapeCsvCell(value) {
+  let text = String(value ?? '');
+  // A leading quote keeps spreadsheet applications from evaluating contact input as formulas.
+  if (/^[\s\u0000-\u001f]*[=+\-@\t\r]/.test(text)) text = "'" + text;
+  return '"' + text.replaceAll('"', '""') + '"';
+}
+
+function inquiryCsvRow(inquiry) {
+  return [
+    fullName(inquiry.first_name, inquiry.last_name),
+    inquiry.inquiry_email,
+    inquiry.inquiry_phone,
+    inquiry.inquiry_organization,
+    inquiry.inquiry_region,
+    inquiry.inquiry_country,
+    inquiry.inquiry_program,
+    inquiry.inquiry_message,
+    inquiry.inquiry_submitted_at?.toISOString(),
+    inquiry.inquiry_responded_at?.toISOString(),
+    fullName(inquiry.staff_first_name, inquiry.staff_last_name),
+  ];
+}
+
+module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin) {
+  const router = express.Router();
+
+  async function listInquiries(_req, res) {
+    try {
+      const { rows } = await pool.query(`
+        SELECT i.*, s.staff_first_name AS owner_first, s.staff_last_name AS owner_last,
+          ARRAY(
+            SELECT interest.inquiry_support_interest
+            FROM srca_demo.inquiry_support_interest interest
+            WHERE interest.inquiry_id = i.inquiry_id
+            ORDER BY interest.support_interest_number
+          ) AS interests
+        FROM srca_demo.inquiry i
+        LEFT JOIN srca_demo.staff s ON s.staff_id = i.inquiry_owner_staff_id
+        ORDER BY i.inquiry_submitted_at DESC
+      `);
+      res.set('Cache-Control', 'no-store').json({ items: rows.map(serializeInquiry) });
+    } catch (error) {
+      console.error('Local inquiry read failed:', error.message);
+      res.status(503).json({ error: 'Inquiries unavailable.' });
+    }
+  }
+
+  async function exportInquiries(_req, res) {
+    try {
+      const { rows } = await pool.query(`
+        SELECT i.first_name, i.last_name, i.inquiry_email, i.inquiry_phone,
+          i.inquiry_organization, i.inquiry_region, i.inquiry_country, i.inquiry_program,
+          i.inquiry_message, i.inquiry_submitted_at, i.inquiry_responded_at,
+          s.staff_first_name, s.staff_last_name
+        FROM srca_demo.inquiry i
+        LEFT JOIN srca_demo.staff s ON s.staff_id = i.inquiry_owner_staff_id
+        ORDER BY i.inquiry_submitted_at DESC
+      `);
+      const header = ['Name', 'Email', 'Phone', 'Organization', 'Region', 'Country', 'Program', 'Message', 'Received', 'Responded', 'Owner'];
+      const lines = [header, ...rows.map(inquiryCsvRow)];
+      const csv = lines.map(line => line.map(escapeCsvCell).join(',')).join('\r\n');
+      res.set({
+        'Cache-Control': 'no-store',
+        'Content-Disposition': 'attachment; filename="local-inquiries.csv"',
+        'X-Content-Type-Options': 'nosniff',
+      }).type('text/csv').send(csv);
+    } catch (error) {
+      console.error('Local inquiry export failed:', error.message);
+      res.status(503).json({ error: 'Export unavailable.' });
+    }
+  }
+
+  async function listAssignableStaff(_req, res) {
+    try {
+      const { rows } = await pool.query(`
+        SELECT staff_id, staff_first_name, staff_last_name FROM srca_demo.staff
+        WHERE staff_access_active = true
+          AND lower(trim(staff_role)) IN ('admin', 'editor', 'staff')
+          AND staff_email IS NOT NULL AND trim(staff_email) <> ''
+        ORDER BY staff_first_name, staff_last_name
+      `);
+      const items = rows.map(staff => ({
+        id: staff.staff_id,
+        name: fullName(staff.staff_first_name, staff.staff_last_name),
+      }));
+      res.set('Cache-Control', 'no-store').json({ items });
+    } catch {
+      res.status(503).json({ error: 'Staff list unavailable.' });
+    }
+  }
+
+  async function listNotificationPreviews(req, res) {
+    try {
+      const { rows } = await pool.query(`
+        SELECT kind, recipient, subject, body, created_at
+        FROM srca_demo.local_notification_outbox
+        WHERE inquiry_id = $1 ORDER BY created_at DESC
+      `, [req.params.id]);
+      res.set('Cache-Control', 'no-store').json({ items: rows, delivery: 'local_preview_only' });
+    } catch {
+      res.status(503).json({ error: 'Notification previews unavailable.' });
+    }
+  }
+
+  async function assignInquiry(req, res) {
+    if (!isSameOrigin(req, req.headers.origin)) {
+      return res.status(403).json({ error: 'Request origin could not be verified.' });
+    }
+    const staffId = req.body?.staffId;
+    if (typeof staffId !== 'string' || !staffId || staffId.length > 200) {
+      return res.status(400).json({ error: 'Choose a staff member.' });
+    }
+    let client;
+    try {
+      client = await pool.connect();
+      await client.query('BEGIN');
+      // Lock eligibility while assignment, audit and local notification preview are saved together.
+      const staff = await client.query(`
+        SELECT staff_first_name, staff_email FROM srca_demo.staff
+        WHERE staff_id = $1 AND staff_access_active = true
+          AND lower(trim(staff_role)) IN ('admin', 'editor', 'staff')
+          AND staff_email IS NOT NULL AND trim(staff_email) <> ''
+        FOR SHARE
+      `, [staffId]);
+      if (!staff.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'That staff member is unavailable.' });
+      }
+      const updated = await client.query(`
+        UPDATE srca_demo.inquiry
+        SET inquiry_owner_staff_id = $2, inquiry_assigned_at = now(), inquiry_owner_notified_at = NULL
+        WHERE inquiry_id = $1 AND inquiry_owner_staff_id IS DISTINCT FROM $2
+        RETURNING inquiry_id
+      `, [req.params.id, staffId]);
+      if (!updated.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'Inquiry not found or already assigned to this staff member.' });
+      }
+      await client.query(`
+        INSERT INTO srca_demo.audit_log
+          (audit_id, actor_staff_id, action, entity_type, entity_id, occurred_at, details)
+        VALUES ($1, $2, 'assigned', 'inquiry', $3, now(), $4)
+      `, [randomBytes(16).toString('hex'), req.localStaff.staff_id, req.params.id, `Assigned staff ID: ${staffId}`]);
+      // Local preview only: do not mark a notification sent or contact any email provider.
+      await client.query(`
+        INSERT INTO srca_demo.local_notification_outbox
+          (notification_id, inquiry_id, kind, recipient, subject, body)
+        VALUES ($1, $2, 'assignment', $3, $4, $5)
+      `, [
+        randomBytes(16).toString('hex'), req.params.id, staff.rows[0].staff_email,
+        'An inquiry has been assigned to you',
+        'An inquiry has been assigned to you. Sign in to the staff portal to review it.',
+      ]);
+      await client.query('COMMIT');
+      res.status(204).end();
+    } catch (error) {
+      if (client) await client.query('ROLLBACK').catch(() => {});
+      console.error('Local assignment failed:', error.message);
+      res.status(503).json({ error: 'Assignment could not be saved.' });
+    } finally {
+      client?.release();
+    }
+  }
+
+  async function markResponded(req, res) {
+    if (!isSameOrigin(req, req.headers.origin)) {
+      return res.status(403).json({ error: 'Request origin could not be verified.' });
+    }
+    if (req.body?.status !== 'responded') return res.status(400).json({ error: 'Invalid update.' });
+    let client;
+    try {
+      client = await pool.connect();
+      await client.query('BEGIN');
+      const updated = await client.query(`
+        UPDATE srca_demo.inquiry
+        SET inquiry_responded_at = now(), inquiry_responded_by_staff_id = $2
+        WHERE inquiry_id = $1 AND inquiry_responded_at IS NULL
+        RETURNING inquiry_id
+      `, [req.params.id, req.localStaff.staff_id]);
+      if (!updated.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'Inquiry not found or already marked responded.' });
+      }
+      await client.query(`
+        INSERT INTO srca_demo.audit_log
+          (audit_id, actor_staff_id, action, entity_type, entity_id, occurred_at)
+        VALUES ($1, $2, 'marked_responded', 'inquiry', $3, now())
+      `, [randomBytes(16).toString('hex'), req.localStaff.staff_id, req.params.id]);
+      await client.query('COMMIT');
+      res.status(204).end();
+    } catch (error) {
+      if (client) await client.query('ROLLBACK').catch(() => {});
+      console.error('Local inquiry update failed:', error.message);
+      res.status(503).json({ error: 'Inquiry update failed.' });
+    } finally {
+      client?.release();
+    }
+  }
+
+  router.get('/staff/inquiries', access.read, listInquiries);
+  router.get('/staff/inquiries-export', access.export, exportInquiries);
+  router.get('/staff/assignable-staff', access.manage, listAssignableStaff);
+  router.get('/staff/inquiries/:id/notifications', access.manage, listNotificationPreviews);
+  router.post('/staff/inquiries/:id/assign', access.manage, express.json({ limit: '4kb' }), assignInquiry);
+  router.patch('/staff/inquiries/:id', access.manage, express.json({ limit: '4kb' }), markResponded);
+  return router;
+};

@@ -51,3 +51,15 @@ The Express service must authorize every request independently of UI controls, v
 Lex's merged authentication change currently lives on the `Website` branch, while the frontend integration is on `main`. Its verified UI routes are `GET /auth/me`, `POST /auth/logout`, and login callbacks to `/auth/password`, `/auth/google`, and `/auth/facebook`. Port Lex’s auth changes to `main` in a separate PR, preserving the shared Express routes. Nolan still needs to provide the production database collection contracts, inquiry routing/notification behavior, and consent-gated public results feed.
 
 public/field/sw.js is scoped to /staff/field/; review cache invalidation and private-data handling before production use. The demo stores local attachments in IndexedDB and never performs network upload. No database schema, Express source, auth policy, or production service was changed here.
+
+## Current local PostgreSQL integration (December 2, 2026)
+
+The historical integration proposals above describe the original handoff. In the current local checkout, password sessions return explicit Admin/Editor/Viewer capabilities; inquiries, supported text content, fictional media review and local field review are backed by Express and PostgreSQL. The existing Public results view now reads `/api/staff/public-results` when `VITE_LOCAL_FIELD_TEST=true`, with server-side review/consent filtering and minimized fields. No demo-store fallback is used for failed database feeds.
+
+Run `npm run test:local` from the repository root for repeatable local API/database verification. See `local-setup/LOCAL_INTEGRATION_REPORT.md` for coverage, browser certificate limitations and remaining scope boundaries. Keep all development local; do not follow historical remote-integration suggestions without new authorization.
+
+## Local contract alignment
+
+The current local API accepts the shared full content-record PATCH shape, and returns the documented public results/pillar feed at `/api/public-content`. Admin, Editor and Viewer capabilities are enforced per operation. The old fictional `Staff` database role is a compatibility alias for Editor; its existing rights are preserved. New content creation and draft title/type changes remain unavailable under the existing schema.
+
+See `local-setup/CONTRACT_ALIGNMENT_REPORT.md` for source decisions, the file review order, test results and pre-push checks. This local candidate has not been pushed or remotely integrated.
