@@ -32,6 +32,6 @@
 
 ## Overnight handoff cites superseded readiness evidence
 
-- **Observed December 1, 2026 (Mountain Time). Status: Open.** The [overnight handoff](https://github.com/cameronjohnboyle2-hub/is404intex/blob/d4f51fd229fa5ff981da155b2481ea5f108b1034/docs/INTEX_Overnight_Handoff.md#L51-L55) records PR #10 at `ed2d65f` with five CLI tests and describes the target/runner attribution change as pending. [PR #10](https://github.com/cameronjohnboyle2-hub/is404intex/pull/10) is now at `d054661`, includes the attribution change, and has seven CLI tests. All seven passed during review.
-- **Impact.** The handoff currently points owners to an earlier review snapshot and can prompt duplicate work on an already addressed item.
-- **Follow-up.** The coordinating agent should preserve `ed2d65f` as the previously reviewed revision, add the current PR head and test count, and keep deployed target provenance and live acceptance results marked unverified.
+- **Observed December 1, 2026 (Mountain Time). Resolved December 2, 2026 (Mountain Time).** The initial handoff cited an older PR #10 revision and five CLI tests. The [morning handoff](https://github.com/cameronjohnboyle2-hub/is404intex/blob/f7633e6193edc1124d0f7ea953674f868a6c660d/docs/INTEX_Overnight_Handoff.md#current-source-and-review-inventory) now lists the current [PR #10](https://github.com/cameronjohnboyle2-hub/is404intex/pull/10) head `344ddc1`, records seven local CLI tests, and distinguishes the pinned composite inputs from later evidence updates.
+- **Impact.** The handoff now points owners to the current draft and identifies the exact local evidence. Deployed target provenance and live acceptance remain unverified.
+- **Follow-up.** Keep the recorded source heads aligned with any future test run and record live acceptance against the deployed revision when available.
