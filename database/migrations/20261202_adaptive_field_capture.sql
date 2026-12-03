@@ -189,11 +189,11 @@ BEGIN
         END IF;
       ELSE
         IF cmd = 'r' THEN
-          EXECUTE format('CREATE POLICY %I ON srca_demo.%I TO srca_app FOR SELECT USING (true)', policy_name, t);
+          EXECUTE format('CREATE POLICY %I ON srca_demo.%I FOR SELECT TO srca_app USING (true)', policy_name, t);
         ELSIF cmd = 'a' THEN
-          EXECUTE format('CREATE POLICY %I ON srca_demo.%I TO srca_app FOR INSERT WITH CHECK (true)', policy_name, t);
+          EXECUTE format('CREATE POLICY %I ON srca_demo.%I FOR INSERT TO srca_app WITH CHECK (true)', policy_name, t);
         ELSE
-          EXECUTE format('CREATE POLICY %I ON srca_demo.%I TO srca_app FOR UPDATE USING (true) WITH CHECK (true)', policy_name, t);
+          EXECUTE format('CREATE POLICY %I ON srca_demo.%I FOR UPDATE TO srca_app USING (true) WITH CHECK (true)', policy_name, t);
         END IF;
       END IF;
       pol := NULL;
