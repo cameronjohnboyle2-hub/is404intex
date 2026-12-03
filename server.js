@@ -48,6 +48,23 @@ try {
   console.error("STAFF_PASSWORD_HASHES must be valid JSON.");
 }
 const googleClient = googleClientId ? new OAuth2Client(googleClientId) : null;
+const duoRequired = process.env.DUO_REQUIRED !== 'false';
+const duoClientId = process.env.DUO_CLIENT_ID || '';
+const duoClientSecret = process.env.DUO_CLIENT_SECRET || '';
+const duoApiHost = process.env.DUO_API_HOST || '';
+const duoRedirectUri = process.env.DUO_REDIRECT_URI || '';
+const duoConfigured = Boolean(duoClientId && duoClientSecret && duoApiHost && duoRedirectUri);
+const duoPending = new Map();
+const duoPendingCookieName = 'src_staff_duo_pending';
+let duoClient;
+function getDuoClient() {
+  if (!duoConfigured) throw new Error('Duo sign-in is not configured on the server.');
+  if (!duoClient) {
+    const { Client } = require('@duosecurity/duo_universal');
+    duoClient = new Client({ clientId: duoClientId, clientSecret: duoClientSecret, apiHost: duoApiHost, redirectUrl: duoRedirectUri });
+  }
+  return duoClient;
+}
 const localStaffAuth = process.env.ENABLE_LOCAL_STAFF_AUTH === 'true';
 const localDatabaseTesting = localStaffAuth && process.env.NODE_ENV !== 'production';
 let localStaffPool;
@@ -167,6 +184,37 @@ async function startStaffSession(response, provider, email, name) {
     return;
   }
 
+  if (duoRequired) {
+    try {
+      const duo = getDuoClient();
+      await duo.healthCheck();
+      const state = duo.generateState();
+      const pendingId = randomBytes(32).toString('base64url');
+      const authUrl = await duo.createAuthUrl(email, state);
+      for (const [pendingState, attempt] of duoPending) {
+        if (attempt.expiresAt <= Date.now()) duoPending.delete(pendingState);
+      }
+      duoPending.set(state, { pendingId, email, name: staff ? [staff.staff_first_name, staff.staff_last_name].filter(Boolean).join(' ') : name, provider, staffId: staff?.staff_id, expiresAt: Date.now() + 5 * 60 * 1000 });
+      sendJson(response, 200, { duoRequired: true, redirectUrl: authUrl }, {
+        'set-cookie': `${duoPendingCookieName}=${pendingId}; HttpOnly; SameSite=Lax; Path=/auth/duo; Max-Age=300${secureCookie}`,
+      });
+    } catch (error) {
+      console.error('Duo sign-in could not start.');
+      sendJson(response, 503, { error: 'Duo verification is unavailable. Check the Duo server configuration and try again.' });
+    }
+    return;
+  }
+
+  await issueStaffSession(response, provider, email, name, staff);
+}
+
+async function issueStaffSession(response, provider, email, name, knownStaff = null, redirect = false) {
+  let staff = knownStaff;
+  if (!staff && localStaffAuth) {
+    staff = await findLocalStaff(email);
+    if (staff && !normalizeRole(staff.staff_role)) staff = null;
+  }
+
   const sessionId = randomBytes(32).toString("base64url");
   sessions.set(sessionId, {
     email,
@@ -175,9 +223,17 @@ async function startStaffSession(response, provider, email, name) {
     expiresAt: Date.now() + sessionLifetimeMs,
   });
   if (staff?.staff_id) await recordSecurityEvent('sign_in', staff.staff_id, sessionCorrelation(sessionId), { method: provider });
-  sendJson(response, 200, { email, name: staff ? [staff.staff_first_name, staff.staff_last_name].filter(Boolean).join(' ') : name }, {
-    "set-cookie": `${sessionCookieName}=${sessionId}; HttpOnly; SameSite=Lax; Path=/; Max-Age=28800${secureCookie}`,
-  });
+  const sessionCookie = `${sessionCookieName}=${sessionId}; HttpOnly; SameSite=Lax; Path=/; Max-Age=28800${secureCookie}`;
+  if (redirect) {
+    response.writeHead(302, {
+      location: '/staff/admin',
+      'cache-control': 'no-store',
+      'set-cookie': [sessionCookie, `${duoPendingCookieName}=; HttpOnly; SameSite=Lax; Path=/auth/duo; Max-Age=0${secureCookie}`],
+    });
+    response.end();
+    return;
+  }
+  sendJson(response, 200, { email, name: staff ? [staff.staff_first_name, staff.staff_last_name].filter(Boolean).join(' ') : name }, { 'set-cookie': sessionCookie });
 }
 
 async function signInWithPassword(request, response) {
@@ -369,6 +425,44 @@ async function requestStaffAccount(request, response, provider) {
 async function handleRequest(request, response) {
   const url = new URL(request.url, `http://${request.headers.host || "localhost"}`);
   const pathname = url.pathname;
+
+  if (request.method === 'GET' && pathname === '/auth/duo/callback') {
+    const state = url.searchParams.get('state');
+    const duoCode = url.searchParams.get('duo_code');
+    const pendingId = cookieValue(request, duoPendingCookieName);
+    const pending = state && duoPending.get(state);
+    const failDuoCallback = () => {
+      response.writeHead(302, {
+        location: '/staff/sign-in?duo=failed',
+        'cache-control': 'no-store',
+        'set-cookie': `${duoPendingCookieName}=; HttpOnly; SameSite=Lax; Path=/auth/duo; Max-Age=0${secureCookie}`,
+      });
+      response.end();
+    };
+    if (!pending || pending.expiresAt <= Date.now() || !duoCode || pending.pendingId !== pendingId) {
+      if (state) duoPending.delete(state);
+      failDuoCallback();
+      return;
+    }
+    duoPending.delete(state);
+    try {
+      const duo = getDuoClient();
+      await duo.exchangeAuthorizationCodeFor2FAResult(duoCode, pending.email);
+      let staff = null;
+      if (localStaffAuth) {
+        staff = await findLocalStaff(pending.email);
+        if (!staff || staff.staff_id !== pending.staffId || !normalizeRole(staff.staff_role)) {
+          failDuoCallback();
+          return;
+        }
+      }
+      await issueStaffSession(response, pending.provider, pending.email, pending.name, staff, true);
+    } catch {
+      console.error('Duo callback verification failed.');
+      failDuoCallback();
+    }
+    return;
+  }
 
   if (request.method === "POST" && pathname.startsWith('/auth/register/')) {
     if (!isSameOrigin(request, request.headers.origin)) {

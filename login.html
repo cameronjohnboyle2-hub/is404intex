@@ -375,6 +375,18 @@
         notice.classList.add("visible");
       }
 
+      if (new URLSearchParams(window.location.search).get('duo') === 'failed') {
+        showNotice('Duo verification did not finish. Please sign in again.');
+      }
+
+      function finishSignIn(result) {
+        if (result.redirectUrl) {
+          window.location.assign(result.redirectUrl);
+          return;
+        }
+        openAdmin();
+      }
+
       let registrationMode = false;
       const loginForm = document.getElementById('password-form');
       const requestForm = document.getElementById('request-password-form');
@@ -415,6 +427,7 @@
         } catch (error) { showNotice(error.message); }
         finally { button.disabled = false; }
       });
+
       document.getElementById("password-form").addEventListener("submit", async (event) => {
         event.preventDefault();
         const form = event.currentTarget;
@@ -432,7 +445,7 @@
           const result = await response.json();
           if (!response.ok) throw new Error(result.error || "Sign-in failed.");
           form.reset();
-          openAdmin();
+          finishSignIn(result);
         } catch (error) {
           showNotice(error.message);
         } finally {
@@ -469,7 +482,7 @@
           const result = await response.json();
           if (!response.ok) throw new Error(result.error || "Facebook sign-in failed.");
           if (registrationMode) showNotice(result.message || 'Your account request was sent to an Admin for approval.');
-          else openAdmin();
+          else finishSignIn(result);
         } catch (error) {
           showNotice(error.message);
         }

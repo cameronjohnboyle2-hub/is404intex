@@ -62,6 +62,12 @@ See [contract alignment](local-setup/CONTRACT_ALIGNMENT_REPORT.md), [browser wor
 
 Admin-only staff creation, editing, role assignment, password reset, deactivation, and protected deletion are implemented locally. Editors can manage and export only their assigned inquiries. See [staff management setup and verification](local-setup/STAFF_MANAGEMENT.md). The new migration has not been applied to Supabase.
 
+## Duo staff sign-in
+
+Staff sign-in uses Duo's Universal Prompt after the existing primary sign-in. Create a **Web SDK** application in Duo Admin, grant access to the staff Duo users, and set `DUO_CLIENT_ID`, `DUO_CLIENT_SECRET`, and `DUO_API_HOST` in the ignored root `.env`. Set `DUO_REDIRECT_URI` to the exact HTTPS callback URL registered for that Duo application; for the current local server it is `https://localhost:3000/auth/duo/callback`. The Node server needs outbound HTTPS access to Duo. Duo credentials stay server-side and must be supplied through AWS Secrets Manager for deployment.
+
+Duo users must be active, allowed by the Web SDK application's access policy, and use a Duo username matching their staff email. The current local server uses in-memory login sessions, so this flow is for a single local server process; a multi-instance deployment needs shared session and pending-login storage before enabling Duo there. `DUO_REQUIRED` defaults to `true`; setting it to `false` temporarily restores the single-factor flow and should not be used for a deployed staff portal.
+
 ## Nolan to Lex database AWS configuration handoff
 
 Start with [the database AWS handoff](database/aws-handoff/README.md). It contains the complete fresh-installation schema, minimal seeds, runtime-role/RLS setup, verification, secure Admin bootstrap, local/Supabase tests, and step-by-step instructions for Lex’s AI. Review its production application integration gate before deploying; a database import alone does not enable the current development-only backend on Beanstalk.
