@@ -25,7 +25,7 @@ Elizabeth and her team can now take a photo of a school-fee receipt or a water s
 | Real conflict resolution | **Missing** | the Demo tools card is still a labeled simulation; the server rejects a reused client ID with different content (409) but there is no screen comparing two stored versions |
 | Resumable upload | **Not implemented** | an interrupted photo is re-sent from the start (one small file, safe to repeat). This is a retry, not a byte-level resume |
 | MFA | Deferred | by Nolan's decision |
-| Supabase run | **Not run** | needs the additive migration applied to the shared test database; waiting for Nolan's permission |
+| Supabase run | Done (December 3, 2026, with Nolan's permission) | additive migration `20261203_photo_image_bytes.sql` applied to the shared test database (27 → 29 tables); evidence, photo-slot and map tests plus `scripts/test-supabase-local.js` pass against it with `TEST_TARGET=supabase`; run-owned fictional rows removed (verified zero left); no reset or reseed |
 | Phone layouts, keyboard focus, first-load size | Partial | responsive CSS in place; not measured with real devices or an automated accessibility tool |
 
 ## 3. Five-to-ten-minute demonstration
@@ -42,6 +42,7 @@ Elizabeth and her team can now take a photo of a school-fee receipt or a water s
 
 - New dependency: `multer` (see `package.json`). Existing `sharp` is reused.
 - Existing database: run `database/migrations/20261203_photo_image_bytes.sql` once as the schema owner, then apply the new grants from `03-aws-permissions.sql` (evidence INSERT; photo_image and evidence_image SELECT/INSERT; project and business UPDATE). Fresh installs get everything from 01–03.
+- Supabase: `TEST_TARGET=supabase node --test tests/local-evidence.test.js tests/local-photo-slots.test.js tests/local-map-admin.test.js` and `node scripts/test-supabase-local.js` (need the ignored `.env`).
 - Local suite: `npm run test:local` (41 pass), `node database/aws-handoff/test-local.js` (disposable database, real non-owner role), `node scripts/test-backup-restore.js` (29 tables, image bytes identical after restore), staff tests `npm --prefix frontend/staff run test:production`, public tests `npm --prefix frontend/public-site test`, `npm run build`.
 - Preview restart: `PORT=3004 node server.js --local-http` from the project folder (needs the ignored `.env`; do not commit it).
 - Legacy homepage photo files and storage cost: see "Photos stored in PostgreSQL" in `database/aws-handoff/README.md`.

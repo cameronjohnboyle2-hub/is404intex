@@ -10,7 +10,7 @@ const { errorHandler } = require('../api-errors');
 const { permissionsForRole } = require('../local-permissions');
 
 test('map administration: validation, explicit visibility, generalized coordinates, public feed', { timeout: 60000 }, async () => {
-  const pool = createPool({ target: 'local', localOnly: true });
+  const pool = createPool(process.env.TEST_TARGET === 'supabase' ? { target: 'supabase' } : { target: 'local', localOnly: true });
   const token = randomUUID().slice(0, 8);
   const businessId = `MAP-QA-B-${token}`;
   const projectId = `MAP-QA-P-${token}`;

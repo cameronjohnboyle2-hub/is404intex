@@ -18,7 +18,7 @@ const form = (buffer, fields = {}) => {
 };
 
 test('private evidence photos: bytes persist, are idempotent, bounded and visible only to the right staff', { timeout: 60000 }, async () => {
-  const pool = createPool({ target: 'local', localOnly: true });
+  const pool = createPool(process.env.TEST_TARGET === 'supabase' ? { target: 'supabase' } : { target: 'local', localOnly: true });
   const token = randomUUID().slice(0, 8);
   const staff = {};
   const entryIds = [];
@@ -36,7 +36,7 @@ test('private evidence photos: bytes persist, are idempotent, bounded and visibl
     const newEntry = async (staffId) => {
       const { rows } = await pool.query(`INSERT INTO srca_demo.field_entry
         (offline_entry_uuid, project_id, entered_by_staff_id, entry_type, activity_on, captured_at, last_edited_at, server_version, field_received_at, field_review_status)
-        VALUES ($1,'LOCAL-MAP-DEMO-001',$2,'school_fee',current_date,now(),now(),1,now(),'pending') RETURNING field_entry_id`, [randomUUID(), staffId]);
+        VALUES ($1,$3,$2,'school_fee',current_date,now(),now(),1,now(),'pending') RETURNING field_entry_id`, [randomUUID(), staffId, process.env.TEST_TARGET === 'supabase' ? 'P1' : 'LOCAL-MAP-DEMO-001']);
       entryIds.push(rows[0].field_entry_id);
       return String(rows[0].field_entry_id);
     };

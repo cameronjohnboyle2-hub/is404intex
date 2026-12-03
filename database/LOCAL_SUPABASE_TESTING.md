@@ -17,3 +17,8 @@ Field submissions use the existing shared project `P1`; the staff list displays 
 - All test servers started by the agent were stopped afterward, including the older port-3001 server. No new GitHub push or main merge was performed for this switch.
 
 The Supabase integration check writes fictional test records briefly to the shared test database and cleans them afterward. It is intentionally separate from the default local test suite. It validates the configured connection role; it is not proof of a production least-privilege deployment or browser-based end-to-end coverage. Hosted deployment, arbitrary uploads, complete consent management, provider login and real email delivery still require their existing integration work.
+
+
+## Photo tables (December 3, 2026)
+
+With Nolan's permission the additive migration `database/migrations/20261203_photo_image_bytes.sql` was applied to the shared test database, adding `photo_image` and `evidence_image` (29 tables). Both are empty after testing: the photo/map tests create and remove only their own fictional rows. Nothing was reset or reseeded.

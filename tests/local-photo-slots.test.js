@@ -13,7 +13,7 @@ const { permissionsForRole } = require('../local-permissions');
 const jpeg = (width, color) => sharp({ create: { width, height: 80, channels: 3, background: color } }).jpeg().toBuffer();
 
 test('project photos: private until an Admin publishes; withdrawal closes the image URL', { timeout: 60000 }, async () => {
-  const pool = createPool({ target: 'local', localOnly: true });
+  const pool = createPool(process.env.TEST_TARGET === 'supabase' ? { target: 'supabase' } : { target: 'local', localOnly: true });
   const token = randomUUID().slice(0, 8);
   const projectId = `PHOTO-QA-${token}`;
   const staff = {};
