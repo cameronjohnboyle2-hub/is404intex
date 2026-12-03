@@ -77,6 +77,27 @@ async function consentState(db, photo) {
     .digest("hex");
   return { valid, fingerprint };
 }
+// What staff recorded about permission for this photo, shown beside it in the admin portal.
+async function permissionSummary(db, photo) {
+  const people = (await db.query(
+    `SELECT subject_ref, guardian_required, guardian_ref, decision, withdrawn_at
+     FROM srca_demo.consent WHERE photo_id=$1 ORDER BY consent_id`, [photo.photo_id])).rows;
+  const attestation = (await db.query(
+    `SELECT details FROM srca_demo.audit_log WHERE entity_type='photo' AND entity_id=$1
+     AND action='homepage_photo_uploaded' ORDER BY occurred_at DESC LIMIT 1`, [photo.photo_id])).rows[0];
+  let recorded = null;
+  try { recorded = JSON.parse(attestation?.details || 'null'); } catch { /* unreadable note: treat as not recorded */ }
+  // Names and private references are deliberately NOT returned: Admins see whether permission
+  // is complete, and the private references stay in the database.
+  const children = people.filter(row => row.guardian_required === true);
+  return {
+    permissionConfirmed: recorded?.permissionConfirmed === true,
+    peopleShown: people.length,
+    childrenShown: children.length,
+    allPermissionsGranted: people.every(row => row.decision === 'granted' && !row.withdrawn_at),
+    allGuardiansRecorded: children.every(row => Boolean(row.guardian_ref)),
+  };
+}
 async function readHomepagePhoto(db) {
   const photo = await selectedPhoto(db);
   if (
@@ -221,6 +242,7 @@ module.exports = function homepagePhoto(
                   id: current.photo_id,
                   alt: current.photo_alt_text,
                   url: publicPhoto?.url || null,
+                  permissions: await permissionSummary(pool, current),
                 }
               : null,
           });
@@ -431,6 +453,28 @@ module.exports = function homepagePhoto(
       }
     },
   );
+  // Admins can view and download the stored photo (even if it is not currently public) to reuse it.
+  router.get("/staff/homepage-photo/image", requireStaff, admin, async (req, res) => {
+    try {
+      const photo = await selectedPhoto(pool);
+      const file = photo && filePath(photo.photo_stored_file_key);
+      if (!file) return sendError(res, 404, "There is no stored homepage photo.");
+      if (req.query.download === "1") {
+        await audit(pool, req.localStaff.staff_id, "homepage_photo_downloaded", "photo", photo.photo_id);
+      }
+      res.set({
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Type": "image/webp",
+        ...(req.query.download === "1" ? { "Content-Disposition": 'attachment; filename="srca-homepage-photo.webp"' } : {}),
+      });
+      res.sendFile(file, (error) => {
+        if (error && !res.headersSent) sendError(res, 404, "The homepage photo is unavailable.");
+      });
+    } catch (error) {
+      databaseError(res, error, "The homepage photo is unavailable.");
+    }
+  });
   router.get("/public/site-photo", async (_req, res) => {
     try {
       const publicPhoto = await readHomepagePhoto(pool);

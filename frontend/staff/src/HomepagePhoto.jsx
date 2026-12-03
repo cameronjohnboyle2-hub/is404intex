@@ -149,6 +149,10 @@ export function HomepagePhoto({ onChanged = () => {} }) {
             </p>
           )}
           <p>{photo.alt}</p>
+          <PhotoPermissions permissions={photo.permissions} />
+          <a className="button button-secondary" href="/api/staff/homepage-photo/image?download=1">
+            Download photo
+          </a>
           {confirmRemove ? (
             <>
               <p>Remove this photo from the homepage?</p>
@@ -306,5 +310,25 @@ export function HomepagePhoto({ onChanged = () => {} }) {
         </fieldset>
       </form>
     </section>
+  );
+}
+
+// Shows what permission was recorded for a photo so Admins can check it before reusing the image.
+function PhotoPermissions({ permissions }) {
+  if (!permissions) return null;
+  return (
+    <div className="photo-permissions">
+      <strong>Permissions recorded</strong>
+      <p>{permissions.permissionConfirmed ? "SR&C confirmed it has permission to share this photo publicly." : "No permission confirmation is recorded."}</p>
+      {permissions.peopleShown ? (
+        <p>
+          {permissions.peopleShown} {permissions.peopleShown === 1 ? "person is" : "people are"} shown.{" "}
+          Permission {permissions.allPermissionsGranted ? "is granted for everyone" : "is missing or withdrawn for someone"}.
+          {permissions.childrenShown ? ` ${permissions.childrenShown} child${permissions.childrenShown === 1 ? "" : "ren"} shown; guardian permission ${permissions.allGuardiansRecorded ? "is recorded" : "is NOT fully recorded"}.` : ""}
+        </p>
+      ) : (
+        <p>No people are shown in this photo.</p>
+      )}
+    </div>
   );
 }

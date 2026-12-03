@@ -97,7 +97,17 @@ module.exports = (express, pool, requireStaff, sameOrigin, permissions = {}) => 
         `SELECT e.evidence_id, e.evidence_type, i.byte_size, i.width_px, i.height_px, i.sha256, i.created_at
          FROM srca_demo.evidence e JOIN srca_demo.evidence_image i USING (evidence_id)
          WHERE e.field_entry_id = $1 ORDER BY e.evidence_number`, [req.params.id]);
-      res.set('Cache-Control', 'no-store').json({ items: rows.map(row => ({
+      // The permissions the submitter recorded for this report, shown beside its photos.
+      const consent = (await pool.query(
+        `SELECT participant_consent, involves_child, guardian_consent, public_share
+         FROM srca_demo.local_field_test_detail WHERE field_entry_id = $1`, [req.params.id])).rows[0];
+      res.set('Cache-Control', 'no-store').json({
+        canDownload: isAdmin(req.localStaff),
+        permissions: consent && {
+          participantConsent: consent.participant_consent, involvesChild: consent.involves_child,
+          guardianConsent: consent.guardian_consent, publicShare: consent.public_share,
+        },
+        items: rows.map(row => ({
         id: String(row.evidence_id), type: row.evidence_type, bytes: row.byte_size,
         width: row.width_px, height: row.height_px, sha256: row.sha256, savedAt: row.created_at,
         url: `/api/staff/evidence/${row.evidence_id}/image`,
@@ -114,6 +124,15 @@ module.exports = (express, pool, requireStaff, sameOrigin, permissions = {}) => 
          WHERE e.evidence_id = $1`, [req.params.evidenceId]);
       if (!rows[0] || !(await loadVisibleEntry(pool, req.localStaff, rows[0].field_entry_id))) {
         return sendError(res, 404, 'Photo not found.');
+      }
+      if (req.query.download === '1') {
+        // Only Admins may take a copy out of the portal; each download is recorded.
+        if (!isAdmin(req.localStaff)) return sendError(res, 403, 'Only an Admin can download photos.');
+        await pool.query(
+          `INSERT INTO srca_demo.audit_log (audit_id, actor_staff_id, action, entity_type, entity_id, occurred_at)
+           VALUES ($1, $2, 'evidence_downloaded', 'evidence', $3, now())`,
+          [randomUUID(), req.localStaff.staff_id, req.params.evidenceId]);
+        return sendImage(res, rows[0], { downloadName: `srca-photo-${req.params.evidenceId}.webp` });
       }
       sendImage(res, rows[0]);
     } catch (error) { databaseError(res, error, 'The photo could not be loaded.'); }

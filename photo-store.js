@@ -69,13 +69,15 @@ function acceptImageUpload(req, res, next) {
 
 // Send stored bytes. "private, no-store" keeps browsers and proxies from holding a copy
 // after a photo is withdrawn.
-function sendImage(res, image) {
+function sendImage(res, image, { downloadName } = {}) {
   res.set({
     'Content-Type': image.mime_type,
     'Content-Length': String(image.byte_size),
     'Cache-Control': 'private, no-store',
     'X-Content-Type-Options': 'nosniff',
     ETag: `"${image.sha256}"`,
+    // Admins can save the photo to reuse it elsewhere; the name is fixed by the server.
+    ...(downloadName ? { 'Content-Disposition': `attachment; filename="${downloadName}"` } : {}),
   });
   res.end(image.image_bytes);
 }

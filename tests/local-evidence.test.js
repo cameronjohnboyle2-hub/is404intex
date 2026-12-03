@@ -85,6 +85,17 @@ test('private evidence photos: bytes persist, are idempotent, bounded and visibl
     assert.equal((await fetch(`${base}/staff/evidence/${created.id}/image`, { headers: { 'x-test-staff': 'Viewer' } })).status, 404);
     assert.equal((await fetch(`${base}/staff/evidence/${created.id}/image`)).status, 401);
 
+    // 3b. Only Admins can download (and each download is audited); the listing shows recorded permissions.
+    assert.equal(listed.canDownload, true);
+    const asEditorList = await (await fetch(`${base}/staff/field-entries/${editorEntry}/evidence`, { headers: { 'x-test-staff': 'Editor' } })).json();
+    assert.equal(asEditorList.canDownload, false);
+    const adminDownload = await fetch(`${base}/staff/evidence/${created.id}/image?download=1`, { headers: { 'x-test-staff': 'Admin' } });
+    assert.equal(adminDownload.status, 200);
+    assert.match(adminDownload.headers.get('content-disposition'), /attachment; filename="srca-photo-\d+\.webp"/);
+    assert.equal((await fetch(`${base}/staff/evidence/${created.id}/image?download=1`, { headers: { 'x-test-staff': 'Editor' } })).status, 403);
+    const audited = await pool.query("SELECT count(*)::int n FROM srca_demo.audit_log WHERE action='evidence_downloaded' AND actor_staff_id=$1", [staff.Admin.staff_id]);
+    assert.equal(audited.rows[0].n, 1);
+
     // 4. Permissions and bad input leave nothing behind.
     assert.equal((await upload(editorEntry, 'Viewer', big, { clientAttachmentId: 'attach-' + token + '-v1' })).status, 403);
     assert.equal((await upload(editorEntry, 'Other', big, { clientAttachmentId: 'attach-' + token + '-o1' })).status, 404);
