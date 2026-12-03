@@ -192,21 +192,6 @@
           <span>The admin portal is for active SR&amp;C employees if you can not access your account and are an active employee please contact your assigned supervisor</span>
         </p>
       </section>
-      <section class="account-card" id="account-page" aria-labelledby="account-title" hidden>
-        <div class="brand" style="margin-bottom: 38px">
-          <span class="brand-mark" aria-hidden="true" style="border-color:#cbd8ce;color:var(--green)">S</span>
-          <div>
-            <div class="brand-name">Solomon Rise &amp; Care</div>
-            <div class="brand-caption" style="color:var(--muted)">Staff portal</div>
-          </div>
-        </div>
-        <h2 id="account-title">Your account</h2>
-        <p>You’re signed in to the staff portal.</p>
-        <div class="account-email"><span>Signed in as</span><strong id="account-email"></strong></div>
-        <p><a href="/staff/admin">Open staff admin</a></p>
-        <button class="logout" id="logout-button" type="button">Log out</button>
-        <p class="notice" id="account-notice" role="status" aria-live="polite"></p>
-      </section>
     </main>
 
     <script>
@@ -215,48 +200,20 @@
         document.getElementById("email").value = localTestLogin.email;
         document.getElementById("password").value = localTestLogin.password;
       }
-      const loginCard = document.querySelector(".login-card");
-      const accountPage = document.getElementById("account-page");
-      const accountEmail = document.getElementById("account-email");
-
-      function showAccount(user) {
-        accountEmail.textContent = user.email;
-        loginCard.hidden = true;
-        accountPage.hidden = false;
-      }
-
-      function showLogin() {
-        accountPage.hidden = true;
-        loginCard.hidden = false;
+      function openAdmin() {
+        // Replace the sign-in page so Back does not return to a completed login.
+        window.location.replace("/staff/admin");
       }
 
       async function loadAccount() {
         try {
           const response = await fetch("/auth/me", { credentials: "same-origin" });
-          if (response.ok) showAccount(await response.json());
+          if (response.ok) openAdmin();
         } catch {
           // The sign-in page remains available while the local server starts.
         }
       }
 
-      document.getElementById("logout-button").addEventListener("click", async () => {
-        const button = document.getElementById("logout-button");
-        button.disabled = true;
-        try {
-          const response = await fetch("/auth/logout", {
-            method: "POST",
-            credentials: "same-origin",
-          });
-          if (!response.ok) throw new Error("Log out failed. Please try again.");
-          showLogin();
-        } catch (error) {
-          const notice = document.getElementById("account-notice");
-          notice.textContent = error.message;
-          notice.classList.add("visible");
-        } finally {
-          button.disabled = false;
-        }
-      });
       loadAccount();
 
       function showNotice(message) {
@@ -282,7 +239,7 @@
           const result = await response.json();
           if (!response.ok) throw new Error(result.error || "Sign-in failed.");
           form.reset();
-          showAccount(result);
+          openAdmin();
         } catch (error) {
           showNotice(error.message);
         } finally {
@@ -318,7 +275,7 @@
           });
           const result = await response.json();
           if (!response.ok) throw new Error(result.error || "Facebook sign-in failed.");
-          showAccount(result);
+          openAdmin();
         } catch (error) {
           showNotice(error.message);
         }
@@ -350,7 +307,7 @@
               });
               const result = await response.json();
               if (!response.ok) throw new Error(result.error || "Google sign-in failed.");
-              showAccount(result);
+              openAdmin();
             } catch (error) {
               showNotice(error.message);
             }

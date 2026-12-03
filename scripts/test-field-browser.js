@@ -61,6 +61,23 @@ async function main() {
     const page = await submitContext.newPage();
     const reviewer = await reviewContext.newPage();
     async function signIn(context, index) {
+      if (index === 0) {
+        // Exercise the real sign-in form: success must open admin immediately,
+        // without the former account screen and its extra "Open staff admin" link.
+        const login = await context.newPage();
+        await login.goto(origin + '/staff/sign-in');
+        await login.locator('#email').fill(emails[index]);
+        await login.locator('#password').fill(password);
+        await login.locator('#password-form button[type="submit"]').click();
+        await login.waitForURL(origin + '/staff/admin');
+        await login.getByRole('heading', { name: 'Daily overview' }).waitFor();
+        // A user who is already signed in should also skip the sign-in screen.
+        await login.goto(origin + '/staff/sign-in');
+        await login.waitForURL(origin + '/staff/admin');
+        await login.close();
+        console.log(`PASS ${target}: sign-in opens admin directly; existing session skips sign-in.`);
+        return;
+      }
       const response = await context.request.post(origin + '/auth/password', {
         headers: { Origin: origin }, data: { email: emails[index], password },
       });
