@@ -398,7 +398,7 @@ async function handleRequest(request, response) {
 }
 
 const app = express();
-// Local database mode must not contact identity providers, remote fonts, or other services.
+// Local database mode blocks remote resources by default.
 if (localStaffAuth) app.use((_req, res, next) => {
   res.set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'");
   next();
@@ -570,6 +570,12 @@ app.use("/assets", (_request, response) => {
 
 app.use((request, response, next) => {
   if (request.method !== "GET") return next();
+  if (localStaffAuth) {
+    // Public pages share one app document, so navigation to Impact needs tile images allowed from any public entry point.
+    const cartoTiles = ['a', 'b', 'c', 'd'].map((host) => `https://${host}.basemaps.cartocdn.com`).join(' ');
+    const policy = response.get('Content-Security-Policy');
+    response.set('Content-Security-Policy', policy.replace("img-src 'self' data: blob:;", `img-src 'self' data: blob: ${cartoTiles};`));
+  }
   sendHtmlFile(response, publicIndexPath, "Public homepage build not found. Run `npm --prefix frontend/public-site run build`.");
 });
 

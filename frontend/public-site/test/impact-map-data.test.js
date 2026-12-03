@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizePublicImpactItems, sameOriginFeedPath } from '../src/impact-map-data.js';
+import { configuredImpactFeedUrl, normalizePublicImpactItems, sameOriginFeedPath } from '../src/impact-map-data.js';
 
 const publicItem = {
   id: 'public-project-1',
@@ -47,6 +47,13 @@ test('requires generalized coordinates within the map bounds', () => {
   });
 
   assert.deepEqual(items.map(({ id }) => id), ['public-project-1']);
+});
+
+test('defaults the public impact feed and preserves an explicit path', () => {
+  for (const value of [undefined, '', '   ']) {
+    assert.equal(configuredImpactFeedUrl(value), '/api/public/impact');
+  }
+  assert.equal(configuredImpactFeedUrl(' /custom/impact '), '/custom/impact');
 });
 
 test('only permits same-origin root-relative feed paths', () => {

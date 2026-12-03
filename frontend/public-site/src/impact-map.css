@@ -101,76 +101,30 @@
   background: #eeede5;
 }
 
-.impact-map__plot {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
+.impact-map__leaflet {
+  z-index: 0;
+  height: 480px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #e5ece7;
 }
 
-.impact-map__plot-bg {
-  fill: #e5ece7;
+.impact-map__leaflet .impact-map__marker {
+  box-sizing: border-box;
+  border: 3px solid #f4e846;
+  border-radius: 50%;
+  background: #235e4a;
+  box-shadow: 0 1px 4px rgb(32 33 30 / 45%);
 }
 
-.impact-map__grid-line {
-  stroke: #c6d1ca;
-  stroke-width: 1;
-  stroke-dasharray: 3 7;
+.impact-map__leaflet .impact-map__marker--business {
+  border-radius: 4px;
 }
 
-.impact-map__axis-label {
-  fill: #444c46;
-  font: 13px var(--mono);
-}
-
-.impact-map__islands path {
-  fill: #a9b8a3;
-  stroke: #657d68;
-  stroke-width: 1.3;
-  vector-effect: non-scaling-stroke;
-}
-
-.impact-map__island-label {
-  fill: #28392d;
-  paint-order: stroke;
-  stroke: #e5ece7;
-  stroke-width: 4px;
-  stroke-linejoin: round;
-  font: 600 13px 'DM Sans', Arial, sans-serif;
-}
-
-.impact-map__marker {
-  cursor: pointer;
-  outline: none;
-}
-
-.impact-map__marker-hit-area {
-  fill: transparent;
-}
-
-.impact-map__marker-shape {
-  fill: #235e4a;
-  stroke: #fff;
-  stroke-width: 3;
-  vector-effect: non-scaling-stroke;
-  transition: r 120ms ease, fill 120ms ease;
-}
-
-.impact-map__marker--business .impact-map__marker-shape {
-  fill: #a1462e;
-}
-
-.impact-map__marker.is-selected .impact-map__marker-shape,
-.impact-map__marker:focus-visible .impact-map__marker-shape {
-  fill: #b49700;
-  stroke: #20211e;
-  stroke-width: 4;
-}
-
-.impact-map__marker:focus-visible .impact-map__marker-hit-area {
-  stroke: #20211e;
-  stroke-width: 2;
-  stroke-dasharray: 3 3;
+.impact-map__leaflet .impact-map__marker.is-selected {
+  background: #f4e846;
+  border-color: #235e4a;
+  box-shadow: 0 0 0 3px #fff, 0 1px 7px #20211e;
 }
 
 .impact-map__legend {
@@ -203,8 +157,6 @@
 }
 
 .impact-map__legend-square {
-  background: #a1462e;
-  outline-color: #a1462e;
   border-radius: 2px;
 }
 
@@ -398,13 +350,8 @@
     padding: 4px;
   }
 
-  .impact-map__axis-label {
-    font-size: 17px;
-  }
-
-  .impact-map__island-label {
-    font-size: 17px;
-    stroke-width: 5px;
+  .impact-map__leaflet {
+    height: 360px;
   }
 
   .impact-map__results {
@@ -420,11 +367,5 @@
 
   .impact-map__detail {
     margin-top: 25px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .impact-map__marker-shape {
-    transition: none;
   }
 }
