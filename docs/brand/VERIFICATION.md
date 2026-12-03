@@ -1,15 +1,8 @@
-# Logo refresh verification
+# Gemini logo verification
 
-Branch: `feat/src-logos`. Review sheet: [logo-review.png](logo-review.png).
+The [review sheet](logo-review.png) pairs both supplied Gemini references with 1:1 renders of the six SVG masters and amplified pixel differences. The sheet also shows the stacked lockup at 48 px, the favicon at 32 px, and the staff icon at 64 px.
 
-- Replaced all 18 existing mark/wordmark SVG, PNG and PDF files in place.
-- Reopened and rendered all six vector PDFs; compared them visually with the SVG raster exports on light/dark backgrounds.
-- Inspected the compact mark at 24 px, lockup at 40/44/48 px high, and field icon at 64 px. No clipping or overlapping shapes; the full-name lockup and small mark remain distinguishable.
-- Checked exact PNG dimensions (mark 512 × 512; wordmark 1200 × 288) and absence of SVG text/image nodes.
-- Verified the built field icon matches the source and the built public HTML references the favicon.
-- Root and both frontend dependency installs completed with zero reported vulnerabilities. Root install needed a worktree-local cache after a Windows cache permission error.
-- Public production build passed; public unit tests passed 24/24; staff production build passed. Vite builds initially hit a sandbox parent-directory read denial and passed with approved execution outside that sandbox.
-- `git diff --check` passed. PDF paths are marked binary in `.gitattributes` to prevent Windows newline conversion from damaging byte offsets.
-- `git grep -n srca-brand-kit` returned no references before removing the obsolete archive.
-
-Public header/footer image references and application behavior are preserved. Only their logo sizing changed. No database, authentication, sync, upload or deployment behavior changed. These checks establish local assets/builds, not client approval or deployed verification.
+- Inspected the reference crops, exported PNGs, and rendered PDF pages. The traces retain the water-drop outline, rising sun, leaf, and the three lines of outlined lettering. The color trace uses solid fills sampled from the source.
+- Checked all 18 exports. The six PDFs contain vector drawing commands. The six SVGs contain outlined paths. Transparent mark PNGs are 512 x 512 px, and the lockup PNGs are 1200 px wide.
+- Verified the built public favicon and lockup and the built staff icon against their sources. The field icon artwork fits inside the maskable safe circle. The navigation and footer use proportional widths for the stacked lockup.
+- Public and staff production builds passed. Public tests passed 24/24.
