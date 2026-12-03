@@ -25,6 +25,7 @@ const adminPermissions = {
   'inquiry.assign': true,
   'field.review': true,
   'media.review': true,
+  'field.evidence.read': true,
 };
 
 function normalizeRole(databaseRole) {

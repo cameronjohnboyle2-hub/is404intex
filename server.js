@@ -485,6 +485,9 @@ if (localStaffAuth) {
   app.use('/api', contentRouter);
   app.use('/api', mediaRouter);
   app.use('/api', fieldRouter);
+  app.use('/api', require('./local-evidence')(
+    express, localStaffPool, requireLocalStaff, isSameOrigin, fieldAccess,
+  ));
   app.use('/api', publicContentRouter);
   app.use('/api', require('./simple-site-content')(express, localStaffPool, requireLocalStaff, isSameOrigin));
   app.use('/api', require('./homepage-photo')(express, localStaffPool, requireLocalStaff, isSameOrigin));

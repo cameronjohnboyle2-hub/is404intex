@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, makeId, today, useApp } from "./context.jsx";
+import { deletePhotoFile, readPhotoFile, savePhotoFile } from "./phoneStore.js";
 import "./fieldphone.css";
 
 /*
@@ -12,10 +13,10 @@ import "./fieldphone.css";
  * - Online: the first send asks for the same email and password as the staff
  *   website, so the server knows who submitted. Then saved reports are sent to
  *   the existing field-entries service for Admin review.
- * - Photo upload, compression, resumable upload and conflict resolution are
- *   DEMONSTRATIONS only. The photo is shrunk on the phone, but it is never sent
- *   anywhere (private file storage does not exist yet); the upload bar and the
- *   conflict card are simulated.
+ * - Photos are real: shrunk on the phone, kept in IndexedDB until the server
+ *   confirms, then stored as private evidence in the database. A dropped
+ *   connection restarts that one small file (a retry); bytes are not resumed.
+ * - Only the conflict card under "Demo tools" is still a simulation.
  * The phone's own sign-in uses plain fetch calls (not the shared request helper)
  * so a wrong password or an expired session never signs the admin page out.
  */
@@ -30,9 +31,9 @@ const KINDS = {
 const readJson = (key, fallback) => {
   try { return JSON.parse(window.localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
 };
-const blankForm = (type) => ({ type, community: "", site: "", visitDate: today(), participantReference: "", amount: "", notes: "", projectId: "", participantConsent: false, involvesChild: false, guardianConsent: false, publicShare: false });
+const blankForm = (type) => ({ type, community: "", site: "", visitDate: today(), participantReference: "", amount: "", notes: "", projectId: "", participantConsent: false, involvesChild: false, guardianConsent: false, publicShare: false, photoKind: "site_photo" });
 
-// Shrink a photo on the phone (what the real app will do before uploading).
+// Shrink a photo on the phone before it is queued, to save mobile data.
 async function preparePhoto(file) {
   const url = URL.createObjectURL(file);
   try {
@@ -49,7 +50,8 @@ async function preparePhoto(file) {
     };
     const full = await draw(1280, 0.72);
     const small = await draw(96, 0.6);
-    return { name: file.name.replace(/\.[^.]+$/, "") + ".jpg", thumb: small.thumb, originalKb: Math.ceil(file.size / 1024), compressedKb: Math.ceil(full.blob.size / 1024), progress: 0 };
+    if (!full.blob) throw new Error("This photo could not be prepared.");
+    return { id: makeId("photo"), blob: full.blob, name: file.name.replace(/\.[^.]+$/, "") + ".jpg", thumb: small.thumb, originalKb: Math.ceil(file.size / 1024), compressedKb: Math.ceil(full.blob.size / 1024), status: "device" };
   } finally { URL.revokeObjectURL(url); }
 }
 
@@ -80,14 +82,7 @@ export function FieldPhone() {
   const waiting = queue.filter((item) => item.status === "waiting" || item.status === "failed");
   const review = queue.filter((item) => item.status === "review");
   const sent = queue.filter((item) => item.status === "sent");
-  // Simulated resumable upload: advances only while online and signed in, and
-  // keeps its place when the connection drops.
-  const uploading = sent.some((item) => item.photo && item.photo.progress < 100);
-  useEffect(() => {
-    if (!online || !user || !uploading) return undefined;
-    const timer = setInterval(() => setQueue((all) => all.map((row) => row.status === "sent" && row.photo && row.photo.progress < 100 ? { ...row, photo: { ...row.photo, progress: Math.min(100, row.photo.progress + 10) } } : row)), 600);
-    return () => clearInterval(timer);
-  }, [online, user, uploading]);
+
 
   // Coming back online with saved reports: ask who is sending them.
   useEffect(() => {
@@ -104,23 +99,64 @@ export function FieldPhone() {
     } catch { /* offline or unavailable: keep the saved list */ }
   }
 
+  const updateItem = (id, changes) => setQueue((all) => all.map((row) => row.id === id ? { ...row, ...changes } : row));
+  const updatePhoto = (id, changes) => setQueue((all) => all.map((row) => row.id === id && row.photo ? { ...row, photo: { ...row.photo, ...changes } } : row));
+
+  // Send one report: first the text (the server ignores a repeat of the same clientId), then its photo
+  // (the server ignores a repeat of the same photo code). So a retry never creates a second copy.
+  async function sendOne(item) {
+    let serverId = item.serverId;
+    if (!serverId) {
+      const result = await send("/api/staff/field-entries", item.entry);
+      if (result.status === 401) return { signIn: true };
+      if (!result.ok) {
+        const why = result.status === 403 ? "Your account is not allowed to submit field reports." : (result.data?.error || "The server could not accept this report.");
+        updateItem(item.id, { status: "failed", error: why });
+        return { failed: true };
+      }
+      serverId = result.data.item.id;
+      updateItem(item.id, { serverId });
+    }
+    if (item.photo && item.photo.status !== "saved") {
+      const blob = await readPhotoFile(item.photo.id);
+      if (!blob) { updatePhoto(item.id, { status: "failed" }); updateItem(item.id, { status: "failed", error: "The photo file is missing from this phone." }); return { failed: true }; }
+      updatePhoto(item.id, { status: "uploading" });
+      const body = new FormData();
+      body.append("clientAttachmentId", item.photo.id);
+      body.append("evidenceType", item.photo.kind || "site_photo");
+      body.append("image", blob, "photo.jpg");
+      const response = await fetch(`/api/staff/field-entries/${serverId}/evidence`, { method: "POST", credentials: "same-origin", body, redirect: "error" });
+      if (response.status === 401) { updatePhoto(item.id, { status: "device" }); return { signIn: true }; }
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        updatePhoto(item.id, { status: "failed" });
+        updateItem(item.id, { status: "failed", error: data?.error || "The photo could not be saved." });
+        return { failed: true };
+      }
+      await deletePhotoFile(item.photo.id); // server confirmed: safe to free the phone's copy
+      updatePhoto(item.id, { status: "saved" });
+    }
+    updateItem(item.id, { status: "sent", error: "" });
+    return { sent: true };
+  }
+
   // Send every waiting report. Stops at the first sign-in or connection problem.
   async function sendAll(items = waiting) {
     setBusy(true);
     let sentCount = 0;
     try {
       for (const item of items) {
-        let result;
-        try { result = await send("/api/staff/field-entries", item.entry); }
-        catch { setNotice("Could not reach the server. Your reports are still saved on this phone."); break; }
-        if (result.status === 401) { setUser(null); setSignIn(true); setNotice("Please sign in again to send your reports."); break; }
-        if (result.ok) { sentCount += 1; setQueue((all) => all.map((row) => row.id === item.id ? { ...row, status: "sent", error: "" } : row)); }
-        else {
-          const why = result.status === 403 ? "Your account is not allowed to submit field reports." : (result.data?.error || "The server could not accept this report.");
-          setQueue((all) => all.map((row) => row.id === item.id ? { ...row, status: "failed", error: why } : row));
+        let outcome;
+        try { outcome = await sendOne(item); }
+        catch {
+          if (item.photo) updatePhoto(item.id, { status: item.photo.status === "uploading" ? "failed" : item.photo.status });
+          setNotice("The connection dropped. Your reports are safe on this phone. Tap Send now to try again.");
+          break;
         }
+        if (outcome.signIn) { setUser(null); setSignIn(true); setNotice("Please sign in again to send your reports."); break; }
+        if (outcome.sent) sentCount += 1;
       }
-      if (sentCount) setNotice(`${sentCount} report${sentCount === 1 ? "" : "s"} sent for Admin review.`);
+      if (sentCount) setNotice(`${sentCount} report${sentCount === 1 ? "" : "s"} saved to the server for Admin review.`);
     } finally { setBusy(false); }
   }
 
@@ -158,10 +194,17 @@ export function FieldPhone() {
       peopleInMedia: [],
       ...(form.projectId ? { projectId: form.projectId } : {}),
     };
-    const item = { id: makeId("saved"), savedAt: new Date().toISOString(), status: "waiting", error: "", entry, ...(photo ? { photo } : {}) };
+    let queuedPhoto = null;
+    if (photo) {
+      try { await savePhotoFile(photo.id, photo.blob); }
+      catch { setNotice("This phone could not store the photo. The report was not saved. Try again without the photo."); return; }
+      const { blob, ...details } = photo; // the file itself stays in IndexedDB, not in the report
+      queuedPhoto = { ...details, kind: form.photoKind };
+    }
+    const item = { id: makeId("saved"), savedAt: new Date().toISOString(), status: "waiting", error: "", entry, ...(queuedPhoto ? { photo: queuedPhoto } : {}) };
     setQueue((all) => [item, ...all]);
     setScreen("home");
-    if (!online) return setNotice("Saved on this phone. It will be sent when you are back online.");
+    if (!online) return setNotice("Saved on this device. It will be sent when you are back online.");
     if (!user) { setNotice("Saved on this phone. Sign in to send it."); return setSignIn(true); }
     await sendAll([item]);
   }
@@ -195,7 +238,7 @@ export function FieldPhone() {
           <span>Pretend this phone has no signal</span>
         </label>
         {!browserOnline && <p className="phone-note">Your computer is offline, so the phone is offline too.</p>}
-        <p className="phone-note">Preview only. Photos and receipts are not included until private file storage is set up.</p>
+        <p className="phone-note">Photos are shrunk on the phone, kept there until the server confirms, then stored privately in the database. If the connection drops, the photo is sent again from the start.</p>
       </aside>
       <section className="phone-stage" aria-label="Field app preview">
         <div className="phone-frame">
@@ -209,7 +252,7 @@ export function FieldPhone() {
             {screen === "home" ? (
               <Home online={online} user={user} waiting={waiting} review={review} sent={sent} busy={busy} notice={notice} onConflict={addConflictDemo} onResolve={resolveConflict}
                 onOpen={setScreen} onSync={syncNow} onDismiss={() => setNotice("")}
-                onRemove={(id) => setQueue((all) => all.filter((row) => row.id !== id))} />
+                onRemove={(id) => { const gone = queue.find((row) => row.id === id); if (gone?.photo) deletePhotoFile(gone.photo.id).catch(() => {}); setQueue((all) => all.filter((row) => row.id !== id)); }} />
             ) : (
               <ReportForm key={screen} type={screen} projects={projects} onCancel={() => setScreen("home")} onSave={saveReport} />
             )}
@@ -253,10 +296,10 @@ function Home({ online, user, waiting, review, sent, busy, notice, onConflict, o
         <article className="ph-card" key={item.id}>
           <strong>{item.entry.title}</strong>
           <small>{item.entry.community} · {item.entry.visitDate}</small>
-          <span className={"ph-tag " + (item.status === "failed" ? "ph-tag-bad" : "")}>{item.status === "failed" ? "Not accepted" : "Waiting to send"}</span>
-          {item.photo && <PhotoLine photo={item.photo} online={online} uploaded={false} />}
+          <span className={"ph-tag " + (item.status === "failed" ? "ph-tag-bad" : "")}>{itemLabel(item, online, busy)}</span>
+          {item.photo && <PhotoLine photo={item.photo} />}
           {item.error && <p className="ph-error">{item.error}</p>}
-          {item.status === "failed" && <button type="button" className="ph-link" onClick={() => onRemove(item.id)}>Delete this report</button>}
+          {item.status === "failed" && <><button type="button" className="ph-link" onClick={onSync}>Try again</button><button type="button" className="ph-link" onClick={() => onRemove(item.id)}>Delete this report</button></>}
         </article>
       ))}
       {sent.length > 0 && <h3 className="ph-sub">Sent</h3>}
@@ -264,8 +307,8 @@ function Home({ online, user, waiting, review, sent, busy, notice, onConflict, o
         <article className="ph-card ph-card-sent" key={item.id}>
           <strong>{item.entry.title}</strong>
           <small>{item.entry.community} · {item.entry.visitDate}</small>
-          <span className="ph-tag ph-tag-good">✓ Sent for review</span>
-          {item.photo && <PhotoLine photo={item.photo} online={online} uploaded />}
+          <span className="ph-tag ph-tag-good">✓ Saved to server</span>
+          {item.photo && <PhotoLine photo={item.photo} />}
         </article>
       ))}
       {review.length > 0 && <h3 className="ph-sub">Needs your decision</h3>}
@@ -282,12 +325,16 @@ function Home({ online, user, waiting, review, sent, busy, notice, onConflict, o
   );
 }
 
-function PhotoLine({ photo, online, uploaded }) {
-  const done = photo.progress >= 100;
-  const text = !uploaded ? `Photo ready · ${photo.compressedKb} KB (was ${photo.originalKb} KB)`
-    : done ? "Photo upload shown as finished (demo, not stored)"
-    : online ? `Uploading photo… ${photo.progress}% (demo)` : `Upload paused at ${photo.progress}% · resumes when online (demo)`;
-  return <div className="ph-photo"><img src={photo.thumb} alt="" width="40" height="40" /><div><small>{text}</small>{uploaded && !done && <progress max="100" value={photo.progress} aria-label="Photo upload progress" />}</div></div>;
+// One honest status label per report. "Saved to server" appears only after the server confirmed.
+function itemLabel(item, online, busy) {
+  if (item.status === "failed") return "Failed. Tap to retry";
+  if (busy && (item.photo?.status === "uploading" || !item.serverId)) return "Uploading";
+  return online ? "Saved on this device" : "Waiting for connection";
+}
+
+const PHOTO_LABELS = { device: "Photo saved on this device", uploading: "Photo uploading", failed: "Photo failed. Will retry from the start", saved: "Photo saved to server" };
+function PhotoLine({ photo }) {
+  return <div className="ph-photo"><img src={photo.thumb} alt="" width="40" height="40" /><div><small>{PHOTO_LABELS[photo.status] || PHOTO_LABELS.device} · {photo.compressedKb} KB (was {photo.originalKb} KB)</small></div></div>;
 }
 
 function ReportForm({ type, projects, onCancel, onSave }) {
@@ -322,10 +369,11 @@ function ReportForm({ type, projects, onCancel, onSave }) {
       {projects.length > 0 && <label>Project<select value={form.projectId} onChange={set("projectId")}><option value="">Default field project</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>}
       <label>{fee ? "Notes (what the fees covered)" : "Notes (station condition, repairs needed)"}<textarea rows={3} maxLength={5000} value={form.notes} onChange={set("notes")} /></label>
       <div className="ph-photo-field">
-        <label>Photo or receipt (demo)<input type="file" accept="image/*" capture="environment" onChange={pickPhoto} /></label>
-        {photo && <PhotoLine photo={photo} online uploaded={false} />}
+        <label>Photo (optional)<input type="file" accept="image/*" capture="environment" onChange={pickPhoto} /></label>
+        <label>This photo is a<select value={form.photoKind} onChange={set("photoKind")}><option value="site_photo">Site photo</option><option value="receipt">Receipt</option></select></label>
+        {photo && <PhotoLine photo={photo} />}
         {photoError && <p className="ph-error" role="alert">{photoError}</p>}
-        <p className="ph-hint">Demo only: the photo is shrunk on this phone but not stored or uploaded yet.</p>
+        <p className="ph-hint">Private. Only you and Admins can see it. It is never shown on the public website.</p>
       </div>
       <fieldset>
         <legend>Consent</legend>
