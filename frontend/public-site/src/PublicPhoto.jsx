@@ -24,7 +24,7 @@ export const programPhotos = {
 
 export const programGalleries = {
   education: ['education-1', 'education-2'],
-  'basic-needs': ['water-tank-1', 'water-tank-2', 'water-tank-3', 'home-repair-before', 'home-repair-after'],
+  'basic-needs': ['home-construction', 'completed-sink', 'water-tank-1', 'water-tank-2', 'water-tank-3', 'home-repair-before', 'home-repair-after'],
   livelihoods: ['small-business-classes'],
 };
 
