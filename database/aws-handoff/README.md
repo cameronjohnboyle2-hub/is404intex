@@ -30,6 +30,21 @@ For an existing database created from an earlier handoff, first take the agreed 
 
 No existing Supabase data is copied. Existing private evidence/files and Supabase Auth/Storage are not migrated. The current app uses Express password sessions and PostgreSQL; copying the database does not create Supabase services in AWS. All 29 tables are retained for current compatibility; unused historical features are not populated. Do not drop tables without checking the code and course deliverables.
 
+## Upgrading an existing database (field details, consent and audit changes, Dec 3 2026)
+
+A **fresh** AWS install needs nothing extra: `01-schema.sql` already contains these changes. Only a database that was created from the earlier scripts (or the shared Supabase test database) needs the migrations. Run them as the schema owner, in this order, after taking a backup (`pg_dump --schema=srca_demo`):
+
+1. `database/migrations/20261203_field_entry_detail.sql` — renames `local_field_test_detail` to `field_entry_detail` (no data copied; keeps rows, retry keys `client_id`/`request_hash`, row-level security and grants). It stops with a clear message if a different table already uses the new name. It leaves a temporary view with the old name so servers still running old code keep working during the rollout.
+2. `database/migrations/20261203_consent_model.sql` — extends `consent` for reports and evidence (purpose, origin, supersede, withdrawal) and records old yes/no checkboxes as labeled `legacy_checkbox` rows. Nothing is invented: no subject, guardian reference or date. **Public totals drop to only reports with a recorded permission to share.**
+3. `database/migrations/20261203_field_consent_views.sql` — the single eligibility rule (`report_consent_state`, `field_entry_consent_status`, `public_field_activity`) and `SELECT` grants to `srca_app` (if that login exists).
+4. `database/migrations/20261203_audit_activity_index.sql` — indexes for the Admin Activity log.
+5. Deploy the new application code to every server.
+6. Later: `20261203_field_entry_detail_drop_compat.sql` removes the temporary old-name view once no server runs old code.
+
+Rollback (only before relying on new-only data): `..._field_consent_views_rollback.sql`, then `..._consent_model_rollback.sql` (removes the report/evidence consent rows; legacy ones can be regenerated), then `..._field_entry_detail_rollback.sql`. All migrations are safe to run twice.
+
+Verify with `04-verify.sql` as `srca_app` (it now also checks the consent view and that `audit_log` stays insert/select only). `node scripts/test-migration-upgrade.js` proves the upgrade, rollback and fresh-install match on disposable local databases.
+
 ## Stage 1 — Provision AWS PostgreSQL
 
 1. Choose **RDS for PostgreSQL** or **Aurora PostgreSQL-Compatible** (not MySQL). Select a supported major version compatible with the source PostgreSQL 17 schema; this package's executed local test uses PostgreSQL 18.6. Lex must verify the selected AWS version with 01–04; do not claim AWS-version certification from the local test.
