@@ -32,6 +32,8 @@ export async function createMockStaffServer() {
     session: { user: { id: "demo-staff", name: "Mele L.", email: "mele@example.invalid" }, capabilities: {} },
     fieldEntries: [],
     inquiries: [],
+    triage: {},
+    triageStatus: 0,
     content: [],
     publicResults: [],
     calls: [],
@@ -72,6 +74,17 @@ export async function createMockStaffServer() {
       return json(response, 200, { pending: count("pending"), approved: count("approved"), publicActivity: state.publicResults.length });
     }
     if (url.pathname === "/api/mock/inquiries" && request.method === "GET") return json(response, 200, state.inquiries);
+    const triageMatch = url.pathname.match(/^\/api\/staff\/inquiries\/([^/]+)\/triage$/);
+    // IS 403: this fixture stores only a canned suggestion and observed reviewed excerpt, never contacts a provider.
+    if (triageMatch && request.method === "GET") return json(response, 200, { triage: state.triage[decodeURIComponent(triageMatch[1])] || null });
+    if (triageMatch && request.method === "POST") {
+      const body = await readBody();
+      if (state.triageStatus) { const status = state.triageStatus; state.triageStatus = 0; return json(response, status, { error: "Triage unavailable" }); }
+      const triage = state.triage[decodeURIComponent(triageMatch[1])] || { source: "TypeSafe Jev", model: "jev-test", inquiryType: { suggestion: "donation", confidence: .9 }, program: { suggestion: "education", confidence: .8 }, priority: { suggestion: 1.25, confidence: .7 }, spam: .02, analyzedAt: "2026-12-03T12:00:00.000Z" };
+      state.triage[decodeURIComponent(triageMatch[1])] = triage;
+      state.triageText = body.text;
+      return json(response, 200, { triage });
+    }
     if (url.pathname === "/api/mock/content" && request.method === "GET") return json(response, 200, state.content);
     if (url.pathname === "/api/mock/results" && request.method === "GET") return json(response, 200, state.publicResults);
     if (url.pathname.startsWith("/api/mock/content/") && request.method === "PATCH") {
@@ -145,11 +158,14 @@ export async function createMockStaffServer() {
       });
     },
     close: () => new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve())),
-    reset({ session, fieldEntries = [], inquiries = [], content = [], nextPatchStatus = 0, nextFieldReadStatus = 0, nextContentPatchStatus = 0, holdNextContentPatch = false } = {}) {
+    reset({ session, fieldEntries = [], inquiries = [], content = [], triage = {}, triageStatus = 0, nextPatchStatus = 0, nextFieldReadStatus = 0, nextContentPatchStatus = 0, holdNextContentPatch = false } = {}) {
       state.session = session || { user: { id: "demo-staff", name: "Mele L.", email: "mele@example.invalid" }, capabilities: {} };
       state.fieldEntries = structuredClone(fieldEntries);
       state.inquiries = structuredClone(inquiries);
       state.content = structuredClone(content);
+      state.triage = structuredClone(triage);
+      state.triageStatus = triageStatus;
+      state.triageText = "";
       state.publicResults = state.fieldEntries.filter((entry) => entry.status === "approved" && entry.approvedPublicly);
       state.calls.length = 0;
       state.updates.length = 0;

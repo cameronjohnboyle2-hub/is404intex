@@ -55,8 +55,9 @@ function inquiryCsvRow(inquiry) {
   ];
 }
 
-module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin) {
+module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin, triageOptions = {}) {
   const router = express.Router();
+  const analyzeInquiry = triageOptions.analyzeInquiry || require('./server/inquiry-triage/jev-adapter').createJevAdapter();
 
   function isAdmin(req) {
     return normalizeRole(req.localStaff?.staff_role) === 'Admin';
@@ -336,6 +337,73 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
     }
   }
 
+  // IS 403: triage stays in its own table and returns only advisory fields, preserving inquiry source data.
+  async function triageAvailability() {
+    const result = await pool.query(`
+      SELECT to_regclass('srca_demo.inquiry_triage') IS NOT NULL AS present,
+        CASE WHEN to_regclass('srca_demo.inquiry_triage') IS NULL THEN false
+          ELSE has_table_privilege(current_user, 'srca_demo.inquiry_triage', 'SELECT')
+            AND has_table_privilege(current_user, 'srca_demo.inquiry_triage', 'INSERT') END AS allowed
+    `);
+    return result.rows[0]?.present && result.rows[0]?.allowed;
+  }
+
+  function validateExcerpt(value) {
+    if (typeof value !== 'string' || !value.trim() || value.trim().length > 800) return 'Enter a short excerpt of 800 characters or fewer.';
+    if (/(?:[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|(?:\+?\d[\d ().-]{7,}\d)|https?:\/\/|www\.)/i.test(value)) return 'Remove email addresses, phone numbers, and links before analyzing.';
+    return null;
+  }
+
+  async function readTriage(req, res) {
+    try {
+      if (!await triageAvailability()) return sendError(res, 503, 'Triage is unavailable. Use manual follow-up.');
+      await checkOwnership(pool, req, false);
+      const result = await pool.query('SELECT result, analyzed_at FROM srca_demo.inquiry_triage WHERE inquiry_id=$1', [req.params.id]);
+      res.set('Cache-Control', 'no-store').json({ triage: result.rows[0] ? { ...result.rows[0].result, analyzedAt: result.rows[0].analyzed_at } : null });
+    } catch (error) { sendError(res, error.statusCode || 503, error.statusCode ? error.message : 'Triage is unavailable. Use manual follow-up.'); }
+  }
+
+  async function createTriage(req, res) {
+    if (!isSameOrigin(req, req.headers.origin)) return sendError(res, 403, 'Request origin could not be verified.');
+    const validation = validateExcerpt(req.body?.text);
+    if (validation) return sendError(res, 400, validation);
+    try {
+      // Check migration and app-role grants before any provider call.
+      if (!await triageAvailability()) return sendError(res, 503, 'Triage is unavailable. Use manual follow-up.');
+      await checkOwnership(pool, req, false);
+      const cached = await pool.query('SELECT result, analyzed_at FROM srca_demo.inquiry_triage WHERE inquiry_id=$1', [req.params.id]);
+      if (cached.rows[0]) return res.set('Cache-Control', 'no-store').json({ triage: { ...cached.rows[0].result, analyzedAt: cached.rows[0].analyzed_at } });
+      const context = await pool.query(`
+        SELECT i.inquiry_program,
+          ARRAY(SELECT inquiry_support_interest FROM srca_demo.inquiry_support_interest x WHERE x.inquiry_id=i.inquiry_id ORDER BY support_interest_number) AS interests
+        FROM srca_demo.inquiry i WHERE i.inquiry_id=$1
+      `, [req.params.id]);
+      if (!context.rowCount) return sendError(res, 404, 'Inquiry not found.');
+      const allowedInterests = new Set(['donation', 'university', 'business', 'volunteer', 'mentor', 'other']);
+      const allowedPrograms = new Set(['education', 'basic-needs', 'housing', 'water', 'humanitarian', 'livelihoods']);
+      const routing = {
+        supportInterests: (context.rows[0].interests || []).filter(value => allowedInterests.has(value)),
+        programCodes: allowedPrograms.has(context.rows[0].inquiry_program) ? [context.rows[0].inquiry_program] : [],
+      };
+      const suggestion = await analyzeInquiry(req.body.text.trim(), routing);
+      let client;
+      try {
+        client = await pool.connect(); await client.query('BEGIN');
+        await checkOwnership(client, req);
+        await client.query(`INSERT INTO srca_demo.inquiry_triage(inquiry_id,result,analyzed_at)
+          VALUES ($1,$2::jsonb,now()) ON CONFLICT (inquiry_id) DO NOTHING`, [req.params.id, JSON.stringify(suggestion)]);
+        const saved = await client.query('SELECT result, analyzed_at FROM srca_demo.inquiry_triage WHERE inquiry_id=$1', [req.params.id]);
+        await client.query('COMMIT');
+        return res.set('Cache-Control', 'no-store').json({ triage: { ...saved.rows[0].result, analyzedAt: saved.rows[0].analyzed_at } });
+      } catch (error) {
+        if (client) await client.query('ROLLBACK').catch(() => {});
+        throw error;
+      } finally { client?.release(); }
+    } catch (error) {
+      sendError(res, error.statusCode || 503, error.statusCode ? error.message : 'Triage is unavailable. Use manual follow-up.');
+    }
+  }
+
   router.get('/staff/inquiries', access.read, listInquiries);
   router.get('/staff/inquiries-export', access.export, exportInquiries);
   router.get('/staff/assignable-staff', access.assign, listAssignableStaff);
@@ -345,5 +413,7 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
   router.get('/staff/inquiries/:id/removal-requests', access.assign, recordId(), listRemovalRequests);
   router.post('/staff/inquiries/:id/removal-requests/:requestId/decline', access.assign, recordId(), recordId('requestId'), declineRemoval);
   router.patch('/staff/inquiries/:id', access.manage, recordId(), express.json({ limit: '4kb' }), markResponded);
+  router.get('/staff/inquiries/:id/triage', access.manage, recordId(), readTriage);
+  router.post('/staff/inquiries/:id/triage', access.manage, recordId(), express.json({ limit: '4kb' }), createTriage);
   return router;
 };
