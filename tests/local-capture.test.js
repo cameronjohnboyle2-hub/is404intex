@@ -1,4 +1,4 @@
-// Integration & unit tests for configurable adaptive field capture beta.
+// IS 403: Test the adaptive-capture Express API, flag lifecycle, review, and offline retry contracts.
 // Covers flag gating, permissions, validation, templates, idempotent submissions,
 // review independence, reporting aggregates/drill-down, and voice fixtures.
 const test = require('node:test');

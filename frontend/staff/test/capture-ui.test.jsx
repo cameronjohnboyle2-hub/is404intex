@@ -1,3 +1,4 @@
+// IS 403: Exercise adaptive-capture staff screens, capability gates, and Website route isolation.
 import { describe, expect, test, vi, beforeEach } from "vitest";
 import React from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
