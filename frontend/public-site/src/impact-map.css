@@ -1,3 +1,4 @@
+/* Styles for the interactive impact map, its accessible list and detail view, and responsive layouts. */
 .impact-map {
   padding: clamp(28px, 5vw, 68px) 0 clamp(48px, 7vw, 96px);
 }

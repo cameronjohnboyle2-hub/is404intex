@@ -1,3 +1,4 @@
+/* React public-site entry and route components for home, organization, programs, impact, contact, privacy and inquiry pages. */
 /**
  * Public website application shell (React + Vite).
  *
@@ -30,12 +31,14 @@ const textSlotKeys = ['mission', 'vision', 'education', 'basic-needs', 'liveliho
 const serverOwnedRoutes = new Set([content.links.staff]);
 
 /** Keep hash links on the current path; otherwise return the href unchanged. */
+// Resolves app-relative paths for the small client-side navigation layer.
 function pathForHref(href) {
   if (href.startsWith('#')) return `${window.location.pathname}${href}`;
   return href;
 }
 
 /** Client-side navigation via the History API, then move focus to main for accessibility. Mail links are left to the browser. */
+// Updates browser history and dispatches the route change event handled by the app shell.
 function navigate(href) {
   if (href.startsWith('mailto:')) return;
   const next = pathForHref(href);
@@ -46,6 +49,7 @@ function navigate(href) {
 }
 
 /** Internal same-origin link that uses navigate(); modifier-clicks and server-owned routes fall through to the browser. */
+// Intercepts eligible same-site navigation while retaining a normal anchor for browser semantics.
 function AppLink({ href, children, className, onClick, ...props }) {
   const internal = href.startsWith('/') && !serverOwnedRoutes.has(href);
   return <a
@@ -62,6 +66,7 @@ function AppLink({ href, children, className, onClick, ...props }) {
 }
 
 /** Shared yellow/secondary/text button row used to connect pages without relying only on the top navigation. */
+// Renders the shared call-to-action link group.
 function CtaRow({ links }) {
   return <div className="cta-row">
     {links.map(({ href, label, secondary, text }) => (
@@ -80,6 +85,7 @@ const ourWork = { href: '/work', label: 'Our work' };
 const workActions = [offerSupport, contactUs, projectLocations];
 
 /** Site header: skip link, optional sample banner, wordmark, and primary navigation (order is asserted by accessibility tests). */
+// Provides primary navigation, mobile menu state, and the skip-link destination.
 function Header({ pathname }) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
@@ -108,6 +114,7 @@ function Header({ pathname }) {
 }
 
 /** Standard interior-page title block; highlight wraps one keyword in the heading for the yellow accent. */
+// Applies the shared page heading and introductory-copy structure.
 function PageIntro({ eyebrow, title, highlight, children }) {
   return <header className="page-intro">
     <p className="eyebrow">{eyebrow}</p>
@@ -117,6 +124,7 @@ function PageIntro({ eyebrow, title, highlight, children }) {
 }
 
 /** Site footer with wordmark, legal/staff links, and the public-publication permission note. */
+// Renders organization links and the unified staff sign-in entry.
 function Footer() {
   return <footer className="site-footer">
     <AppLink className="wordmark" href="/" aria-label="SR&C home"><img src="/brand/srnc-wordmark-color.svg" alt="Solomon Rise & Care Association" width="200" height="48" loading="lazy" decoding="async" /></AppLink>
@@ -131,6 +139,7 @@ function Footer() {
 }
 
 /** Homepage accountability section: published result figures, or a short empty state when none are approved. */
+// Displays only the result records supplied by the selected public content mode.
 function Results({ results = content.results }) {
   const copy = useSiteCopy();
   const text = copy("home", "results");
@@ -145,6 +154,7 @@ function Results({ results = content.results }) {
 }
 
 /** Public homepage: photo hero, short About summary, program cards, results, community updates, map promo, and support paths. */
+// Assembles homepage sections and optional approved public media.
 function HomePage({ publicContent, publicCopy, homeSections }) {
   const copy = useSiteCopy();
   const photo = useHeroPhoto();
@@ -241,6 +251,7 @@ function HomePage({ publicContent, publicCopy, homeSections }) {
 }
 
 /** About page: introduction, vision and mission, values, accountability, and leadership/history copy. */
+// Presents organization purpose, values, accountability and leadership copy.
 function AboutPage({ publicCopy }) {
   const copy = useSiteCopy();
   const intro = copy("about", "intro");
@@ -279,6 +290,7 @@ function AboutPage({ publicCopy }) {
 }
 
 /** Work index, or a single program page when the path matches a known pillar slug; unknown slugs show UnavailablePage. */
+// Renders the work index or a recognized program page and its public updates.
 function WorkPage({ pathname, publicContent, publicCopy }) {
   const copy = useSiteCopy();
   const activePillar = content.pillars.find((item) => pathname === `/work/${item.slug}`);
@@ -324,6 +336,7 @@ function WorkPage({ pathname, publicContent, publicCopy }) {
 }
 
 /** Reviewed stories and photos for one program area; omitted when the public feed has nothing approved. */
+// Shows program-specific approved records and stories, with an empty-feed explanation.
 function PillarUpdates({ pillar, items }) {
   const copy = useSiteCopy();
   const updates = items ?? { projects: [], stories: [], photos: [], results: [] };
@@ -343,6 +356,7 @@ function PillarUpdates({ pillar, items }) {
 
 // Keep the existing approved mail link when it appears in the editable paragraph.
 /** Visible email address that also works as a mailto link. */
+// Links the configured organization address while preserving surrounding published text.
 function ContactEmail({text}) {
   const parts = text.split(content.organizationEmail);
   return <>{parts.map((part,index) => <React.Fragment key={index}>
@@ -351,6 +365,7 @@ function ContactEmail({text}) {
 }
 
 /** Contact page: inquiry-type chooser plus direct email, with links back to work and home. */
+// Offers inquiry categories and direct contact details.
 function ContactPage() {
   const copy = useSiteCopy();
   return <div className="content-page">
@@ -381,6 +396,7 @@ function ContactPage() {
 }
 
 /** Privacy page: published policy text from the catalog, plus a link back to the homepage. */
+// Presents the current draft policy text and its review status.
 function PrivacyPage() {
   const copy = useSiteCopy();
   return <div className="content-page">
@@ -401,11 +417,13 @@ function PrivacyPage() {
 }
 
 /** Fallback for unknown /work/:slug routes. */
+// Gives unknown public routes a clear recovery path.
 function UnavailablePage() {
   return <div className="content-page"><PageIntro eyebrow="Page unavailable" title="We couldn’t find that page."><p>Try a page in the main navigation or return to the SR&amp;C homepage.</p></PageIntro><CtaRow links={[{ href: '/', label: 'Return home' }]} /></div>;
 }
 
 /** Choose the page component from the current path; inquiry stays a dedicated form route. */
+// Selects the page component from the current browser path.
 function PageContent({ pathname, search, publicContent, publicCopy, homeSections }) {
   if (pathname === '/about') return <AboutPage publicCopy={publicCopy} />;
   if (pathname === '/work' || pathname.startsWith('/work/')) return <WorkPage pathname={pathname} publicContent={publicContent} publicCopy={publicCopy} />;
@@ -421,6 +439,7 @@ function PageContent({ pathname, search, publicContent, publicCopy, homeSections
 }
 
 /** Root shell: tracks the URL, loads optional public APIs, sets the document title, and renders header, page, and footer. */
+// Tracks navigation, loads optional public content, and renders the shared site shell.
 function App() {
   const [location, setLocation] = useState(() => ({ pathname: window.location.pathname, search: window.location.search }));
   const [publicContent, setPublicContent] = useState({ results: content.results, pillars: {} });

@@ -1,3 +1,4 @@
+/* React impact page and Leaflet map; same-origin feed validation and approved-record normalization keep public markers within the reviewed data contract. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -13,6 +14,7 @@ const CATEGORY_LABELS = Object.freeze({
   business: 'Business',
 });
 
+// Creates and cleans up Leaflet layers while keeping selectable markers synchronized with the accessible result list.
 function LocationMap({ items, selectedId, onSelect, markersRef }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
@@ -106,6 +108,7 @@ function LocationMap({ items, selectedId, onSelect, markersRef }) {
   );
 }
 
+// Loads the public feed, filters its normalized records, and reports loading, empty, invalid-config, or failure states.
 export default function ImpactMap({ banner }) {
   const copy = useSiteCopy();
   const [items, setItems] = useState([]);

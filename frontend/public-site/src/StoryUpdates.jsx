@@ -1,7 +1,9 @@
+/* Loads and displays the separate public story feed, normalizing records to presentation fields and showing explicit loading or failure states. */
 import React, { useEffect, useState } from 'react';
 import { normalizeStories, storyPillar } from './site-copy.js';
 
 // Stories have their own reviewed feed. They never use private field notes as copy.
+// Loads reviewed public stories, filters by program when requested, and distinguishes empty from unavailable results.
 export default function StoryUpdates({pillar = ''}) {
   const [state, setState] = useState({status:'loading', items:[]});
   useEffect(() => {

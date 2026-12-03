@@ -1,4 +1,6 @@
+/* Vite preview configuration and fictional data for checking impact-map filtering without live beneficiary records. */
 import { defineConfig } from 'vite';
+// Produces a fictional record with the shared shape used by impact-map preview cases.
 const baseItem = (id, type, title, latitude, longitude, label) => ({
   id, type, title, summary: `LOCAL QA ONLY: fictional ${type} record for browser acceptance.`,
   visibility: 'public', approved: true,
