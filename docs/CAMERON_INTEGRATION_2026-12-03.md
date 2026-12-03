@@ -9,7 +9,7 @@ All examples use fictional data. Nothing here is deployed to AWS. Do not merge i
 | Repository | `cameronjohnboyle2-hub/is404intex` |
 | Branch | `feat/finalize-admin-photos-20261203` (base: `main` at `5a2d192`, no newer commits on `main` at publish time) |
 | Tested revision | `49dbafc` (this document and any later docs-only commits sit on top of it; `git log` on the branch shows the head) |
-| PR | https://github.com/cameronjohnboyle2-hub/is404intex/compare/main...feat/finalize-admin-photos-20261203?expand=1 (see PR link in the final report once opened) |
+| PR | https://github.com/cameronjohnboyle2-hub/is404intex/compare/main...feat/finalize-admin-photos-20261203?expand=1 — PR: https://github.com/cameronjohnboyle2-hub/is404intex/pull/28 |
 
 Not in this release (kept out on purpose): `.env` files, credentials, `node_modules`, the old Beanstalk ZIP and patch in `aws-handoff-for-teammate/`, local-only handoff briefs, logo/branding changes and MFA (both deferred).
 
