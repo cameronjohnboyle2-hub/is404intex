@@ -1,3 +1,4 @@
+// Shared Vitest setup: register DOM matchers for the staff component suites.
 import "@testing-library/jest-dom/vitest";
 import "fake-indexeddb/auto";
 import { cleanup } from "@testing-library/react";

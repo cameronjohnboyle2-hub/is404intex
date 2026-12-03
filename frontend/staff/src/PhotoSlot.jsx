@@ -1,3 +1,4 @@
+// Connected media editor for project, business, and story images with consent-aware publication controls.
 import React, { useEffect, useState } from "react";
 import { request } from "./api.js";
 import { useApp } from "./context.jsx";
@@ -6,6 +7,7 @@ import { useApp } from "./context.jsx";
 // Publish, Withdraw and (Admin) Download. A new upload is private until an Admin publishes it.
 
 async function sendForm(url, formData) {
+  // Upload multipart image data with the same-origin session cookie and reject unconfirmed responses.
   const response = await fetch(url, { method: "POST", credentials: "same-origin", body: formData, redirect: "error" });
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error(data?.error || "The photo could not be saved. Your form is still filled in.");
@@ -15,6 +17,7 @@ async function sendForm(url, formData) {
 const blankPerson = () => ({ reference: "", isChild: false, guardianReference: "" });
 
 export function PhotoSlot({ kind, targetId, label }) {
+  // Keeps uploaded media private until an authorized reviewer publishes it; withdrawal removes public access.
   const { can, notify } = useApp();
   const url = `/api/staff/photo-slots/${kind}/${encodeURIComponent(targetId)}`;
   const [slot, setSlot] = useState(null);
@@ -98,6 +101,7 @@ export function PhotoSlot({ kind, targetId, label }) {
 
 // Picker for project, business and story photos on the website content page.
 export function PhotosPanel() {
+  // Chooses a supported content target before mounting its individual photo workflow.
   const [targets, setTargets] = useState(null);
   const [kind, setKind] = useState("project");
   const [targetId, setTargetId] = useState("");

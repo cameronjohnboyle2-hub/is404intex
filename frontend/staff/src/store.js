@@ -1,3 +1,4 @@
+// Fictional staff-demo persistence and simulated offline sync; this database is not a production queue.
 const DB_NAME = "srnc-staff-field-demo";
 const DB_VERSION = 1;
 const STORES = ["fieldEntries", "inquiries", "content", "preferences"];
@@ -119,6 +120,7 @@ function requestResult(request) {
 }
 
 function openDatabase() {
+  // Create only the demo stores needed for field entries, inquiries, content, and local preferences.
   return new Promise((resolve, reject) => {
     if (!("indexedDB" in window)) return reject(new Error("This browser does not support the local field queue."));
     const request = indexedDB.open(DB_NAME, DB_VERSION);
@@ -169,6 +171,7 @@ async function deleteOne(storeName, id) {
 }
 
 export async function initializeDemoStore() {
+  // Seed fictional examples once and preserve any existing local demo records.
   const seed = await readOne("preferences", "seeded-v1");
   if (seed?.value) return;
   const [fieldEntries, inquiries, content] = await Promise.all([readAll("fieldEntries"), readAll("inquiries"), readAll("content")]);
@@ -179,6 +182,7 @@ export async function initializeDemoStore() {
 }
 
 export async function readDemoSnapshot() {
+  // Read and order local demo records together with the simulated network preferences.
   const [fieldEntries, inquiries, content, offlinePref, failPref] = await Promise.all([
     readAll("fieldEntries"), readAll("inquiries"), readAll("content"), readOne("preferences", "offline-mode"), readOne("preferences", "fail-next-sync"),
   ]);
@@ -223,6 +227,7 @@ export async function updateContentItem(id, update) {
 }
 
 export async function simulateSync(id, { online, failNext } = {}) {
+  // Model offline, retry, and conflict statuses locally; no request leaves this browser.
   if (syncLocks.has(id)) return "already-syncing";
   if (!online) {
     await updateFieldEntry(id, { syncStatus: "saved_locally", syncError: null });

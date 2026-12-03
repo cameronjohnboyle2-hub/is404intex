@@ -1,8 +1,10 @@
+// Inquiry assignment and removal-request controls; notification items are previews, not sent email.
 import React, { useEffect, useState } from 'react';
 import { useApp } from './context.jsx';
 import { request as staffRequest } from './api.js';
 
 export function InquiryOwnership({ inquiry, refresh, notify }) {
+  // Admins assign owners; assigned staff can request removal while responsibility stays active.
   const { can } = useApp();
   const admin = can('inquiry.assign');
   const base = `/api/staff/inquiries/${encodeURIComponent(inquiry.id)}`;
@@ -30,6 +32,7 @@ export function InquiryOwnership({ inquiry, refresh, notify }) {
     load().catch(error => setError(error.message));
   }, [inquiry.id, inquiry.ownerId, inquiry.removalRequestedAt, admin]);
   async function act(url, body, message) {
+    // Refresh the inquiry after a confirmed mutation and distinguish save success from refresh failure.
     setBusy(true); setError('');
     try {
       await request(url, 'POST', body);

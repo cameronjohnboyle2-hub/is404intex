@@ -1,3 +1,4 @@
+// Compact phone-first field app with local queue state and explicit connected submission boundaries.
 import React, { useEffect, useState } from "react";
 import { Link, makeId, today, useApp } from "./context.jsx";
 import { deletePhotoFile, readPhotoFile, savePhotoFile } from "./phoneStore.js";
@@ -67,6 +68,7 @@ async function send(url, body) {
 }
 
 export function FieldPhone() {
+  // Coordinates sign-in, project lookup, temporary attachments, local persistence, and retry behavior.
   const { online: browserOnline } = useApp();
   const [pretendOffline, setPretendOffline] = useState(false);
   const online = browserOnline && !pretendOffline;
@@ -105,6 +107,7 @@ export function FieldPhone() {
   // Send one report: first the text (the server ignores a repeat of the same clientId), then its photo
   // (the server ignores a repeat of the same photo code). So a retry never creates a second copy.
   async function sendOne(item) {
+    // Send one queued report and preserve retry state when the server does not confirm acceptance.
     let serverId = item.serverId;
     if (!serverId) {
       const result = await send("/api/staff/field-entries", item.entry);
@@ -142,6 +145,7 @@ export function FieldPhone() {
 
   // Send every waiting report. Stops at the first sign-in or connection problem.
   async function sendAll(items = waiting) {
+    // Attempt the currently queued items in order and refresh the phone queue afterward.
     setBusy(true);
     let sentCount = 0;
     try {
@@ -178,6 +182,7 @@ export function FieldPhone() {
   }
 
   async function saveReport(form, photo) {
+    // Validate and persist a phone report before attempting any connected upload.
     const kind = KINDS[form.type];
     const entry = {
       clientId: makeId("client"),
@@ -210,6 +215,7 @@ export function FieldPhone() {
   }
 
   async function signInSubmit(email, password) {
+    // Submit credentials to the staff sign-in endpoint; the server creates and validates the session.
     const result = await send("/auth/password", { email, password }).catch(() => null);
     if (!result) return "Could not reach the server. Check your connection.";
     if (!result.ok) return result.data?.error || "Sign-in did not work. Try again.";

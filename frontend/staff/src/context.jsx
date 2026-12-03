@@ -1,3 +1,4 @@
+// Shared React state, lightweight history navigation, session loading, and field-shell registration.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { appPort, DEMO_MODE } from "./api.js";
 
@@ -8,6 +9,7 @@ export const today = () => new Date().toISOString().slice(0, 10);
 export const useApp = () => useContext(AppContext);
 
 export function usePath() {
+  // Keep pathname state in sync with pushState navigation and browser back/forward.
   const [path, setPath] = useState(window.location.pathname);
   const navigate = useCallback((to, replace = false) => {
     if (replace) window.history.replaceState({}, "", to);
@@ -24,6 +26,7 @@ export function usePath() {
 }
 
 export function Link({ to, children, className, ...props }) {
+  // Preserve native modified-click behavior while routing ordinary same-app clicks locally.
   const { navigate } = useApp();
   return <a href={to} className={className} onClick={(event) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
@@ -33,6 +36,7 @@ export function Link({ to, children, className, ...props }) {
 }
 
 export function AppProvider({ children }) {
+  // Load either fictional demo storage or the authenticated production session and permitted snapshot.
   const [path, navigate] = usePath();
   const [snapshot, setSnapshot] = useState(emptySnapshot);
   const [loadError, setLoadError] = useState("");
@@ -121,6 +125,7 @@ export function AppProvider({ children }) {
   }, [navigate, path]);
 
   useEffect(() => {
+    // Register only within the field route scope, then ask the worker to cache the current shell assets.
     if (!("serviceWorker" in navigator) || !path.startsWith("/staff/field/")) return;
     navigator.serviceWorker.register("/staff/field/sw.js", { scope: "/staff/field/" }).then(async (registration) => {
       const ready = await navigator.serviceWorker.ready;

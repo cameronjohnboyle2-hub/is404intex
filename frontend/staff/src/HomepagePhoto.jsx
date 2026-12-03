@@ -1,3 +1,4 @@
+// Admin homepage image editor with participant and guardian permission details.
 import React, { useEffect, useState } from "react";
 import { request } from "./api.js";
 
@@ -30,6 +31,7 @@ async function prepareImage(file) {
 }
 
 export function HomepagePhoto({ onChanged = () => {} }) {
+  // Loads and updates the fixed homepage image slot through authenticated media endpoints.
   const [photo, setPhoto] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [file, setFile] = useState(null);
@@ -56,6 +58,7 @@ export function HomepagePhoto({ onChanged = () => {} }) {
     );
   }
   async function save(event) {
+    // Submit image and permission metadata together; server validation decides whether it can be published.
     event.preventDefault();
     if (busy) return;
     setBusy(true);
@@ -91,6 +94,7 @@ export function HomepagePhoto({ onChanged = () => {} }) {
     }
   }
   async function remove() {
+    // Remove only the image currently displayed, using its identity to detect concurrent changes.
     if (busy) return;
     setBusy(true);
     setError("");
