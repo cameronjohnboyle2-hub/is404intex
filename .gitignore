@@ -8,3 +8,6 @@ dist/
 
 # Local copies of pre-alignment files; never ship as application source.
 .local-backups/
+
+# Private local image files are never application source.
+.local-uploads/

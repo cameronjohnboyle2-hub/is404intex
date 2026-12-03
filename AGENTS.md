@@ -16,6 +16,11 @@ This is the starting point for agents working on BYU’s Fall 2026 INTEX project
 
 Use the [staff admin scope file](STAFF_ADMIN_FEATURES.md) for the priorities and acceptance details referenced in issue #1.
 
+## Current policy decisions (these override older documents)
+
+- **Field submission approval (decided December 2, 2026).** Only an **Admin** can approve or reject a field submission, and an **Admin may approve their own submission**. Submissions from every other role (Editor and below) need an Admin's approval; a Viewer cannot submit or review. The server enforces this (`local-field.js`) and field-linked stories follow it (`project-stories.js`); the database schema does not. Older handoff notes that say "a different Admin must review" or "self-approval is denied" are out of date. Public results still require approval plus the applicable sharing and guardian consent.
+- **Photo and receipt uploads** are not available in connected mode until private, persistent file storage exists (Lex's AWS work). Do not fake them.
+
 ## UI mockups and design handoff
 
 For each SR&C concept, deliver three labeled screens: the desktop admin portal overview, the desktop public homepage, and the portrait staff mobile home. Use fictional data. Show what staff need to act on in the admin portal, how the public can understand SR&C’s impact and get involved, and how field staff record work and see offline or sync status. Use the sketch only for the task assigned to follow it. Independent concepts should use their own layout and visual direction.

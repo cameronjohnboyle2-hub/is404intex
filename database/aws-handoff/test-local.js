@@ -1,0 +1,64 @@
+// Disposable database only. Never alters the configured database's application schema.
+require('dotenv').config({quiet:true});
+const fs=require('node:fs');const path=require('node:path');const assert=require('node:assert/strict');
+const {spawn,spawnSync}=require('node:child_process');const {once}=require('node:events');
+const {randomUUID,randomBytes}=require('node:crypto');const {Pool}=require('pg');
+const {connectionOptions}=require('../connection');
+async function main(){
+ const options=connectionOptions({target:'local'});const admin=new Pool(options);
+ const name='srca_handoff_qa_'+Date.now();const secret=randomBytes(24).toString('hex');
+ let db,child,created=false,roleCreated=false;
+ try{
+  assert.equal((await admin.query("SELECT 1 FROM pg_roles WHERE rolname='srca_app'")).rowCount,0,'Refuse to touch an existing srca_app role');
+  await admin.query(`CREATE DATABASE "${name}"`);created=true;
+  const ownerUrl=new URL(options.connectionString);ownerUrl.pathname='/'+name;
+  db=new Pool({connectionString:ownerUrl.toString()});
+  for(const file of ['01-schema.sql','02-seed.sql','03-aws-permissions.sql']){await db.query(fs.readFileSync(path.join(__dirname,file),'utf8')); if(file.startsWith('03'))roleCreated=true;console.log('PASS fresh database:',file)}
+  await db.query(`ALTER ROLE srca_app PASSWORD '${secret}'`);
+  const appUrl=new URL(ownerUrl);appUrl.username='srca_app';appUrl.password=secret;
+  const runtime=new Pool({connectionString:appUrl.toString()});
+  try{await runtime.query(fs.readFileSync(path.join(__dirname,'04-verify.sql'),'utf8'));console.log('PASS runtime SQL verification with actual non-owner login');}finally{await runtime.end()}
+  const env={...process.env,LOCAL_DATABASE_URL:appUrl.toString(),DATABASE_TARGET:'local',FIELD_PROJECT_ID:'AWS-FIELD-001',ENABLE_SUPABASE_LOCAL_TESTING:'false',ENABLE_LOCAL_STAFF_AUTH:'true',ENABLE_LOCAL_INQUIRIES:'true',NODE_ENV:'test',HOST:'127.0.0.1',PORT:'3484'};
+  for(const n of [1,2]){
+   const result=spawnSync(process.execPath,[path.join(__dirname,'bootstrap-admin.js')],{cwd:path.join(__dirname,'../..'),env:{...env,BOOTSTRAP_ADMIN_EMAIL:`handoff-admin-${n}@example.invalid`,BOOTSTRAP_ADMIN_NAME:`Fictional Admin ${n}`,BOOTSTRAP_ADMIN_PASSWORD:secret},encoding:'utf8'});
+   assert.equal(result.status,0,'Secure Admin bootstrap succeeds');
+  }
+  await new Promise((resolve,reject)=>{const s=require('node:net').createServer();s.once('error',reject);s.listen(3484,'127.0.0.1',()=>s.close(resolve))});
+  child=spawn(process.execPath,['server.js','--local-http'],{cwd:path.join(__dirname,'../..'),env,stdio:'ignore'});
+  const origin='http://127.0.0.1:3484';
+  let cookie='';
+  async function req(route,method='GET',body){const r=await fetch(origin+route,{method,headers:{Origin:origin,...(cookie?{Cookie:cookie}:{}),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(15000)}); const text=await r.text();let json;try{json=JSON.parse(text)}catch{}return{status:r.status,json,headers:r.headers}}
+  let ready=false;for(let i=0;i<100;i++){if(child.exitCode!==null)throw Error('TEST_SERVER_EXITED');try{ready=(await req('/auth/me')).status===401}catch{}if(ready)break;await new Promise(r=>setTimeout(r,100))}assert(ready);
+  assert.equal((await req('/api/staff/inquiries')).status,401);
+  const login=async(n)=>{const r=await req('/auth/password','POST',{email:`handoff-admin-${n}@example.invalid`,password:secret});assert.equal(r.status,200);cookie=r.headers.get('set-cookie').split(';')[0]};
+  await login(1);
+  for(const route of ['/','/staff/admin','/staff/field/school_fee','/staff/field/wash_station','/api/staff/content','/api/staff/site-content','/api/staff/project-stories','/api/staff/inquiries','/api/staff/users']){
+   assert.equal((await req(route)).status,200,route);
+  }
+  const inquiry=await req('/api/inquiries','POST',{contact:{name:'Fictional handoff QA',email:'handoff-qa@example.invalid',phone:''},organization:'',location:'',supportInterests:['volunteer'],givingRange:'',program:'',message:'Disposable handoff verification',consentToContact:true});assert.equal(inquiry.status,201);
+  const staff=(await db.query("SELECT staff_id FROM srca_demo.staff WHERE staff_email='handoff-admin-2@example.invalid'")).rows[0];
+  assert.equal((await req(`/api/staff/inquiries/${inquiry.json.id}/assign`,'POST',{staffId:staff.staff_id})).status,204);
+  assert.equal((await req(`/api/staff/inquiries/${inquiry.json.id}`,'PATCH',{status:'responded'})).status,204);
+  assert.equal((await req('/api/staff/inquiries-export')).status,200);
+  assert.equal((await req('/api/staff/content/LOCAL-MISSION','PATCH',{action:'save',body:'Fictional draft for handoff verification'})).status,204);
+  for(const type of ['school_fee','wash_station']){
+   await login(1);const entry={clientId:randomUUID(),type,title:'Fictional handoff '+type,community:'Fictional',site:'Fictional',visitDate:'2026-12-02',participantReference:'',notes:'Private QA only',amount:null,involvesChild:false,consent:{participant:true,guardian:false,publicShare:true},peopleInMedia:[],privateEvidence:[]};
+   const saved=await req('/api/staff/field-entries','POST',entry);assert.equal(saved.status,201);const id=saved.json.item.id;
+   const retry=await req('/api/staff/field-entries','POST',entry);assert.equal(retry.json.item.id,id);
+   assert.equal((await req(`/api/staff/field-entries/${id}`,'PATCH',{status:'approved'})).status,204);
+   await login(2);assert.equal((await req(`/api/staff/field-entries/${id}`,'PATCH',{status:'approved'})).status,409);
+   const results=await req('/api/staff/public-results');assert.equal(results.status,200);assert(results.json.items.some(x=>String(x.id)===String(id)));
+   assert(!JSON.stringify(results.json).includes('Private QA only'));
+   console.log('PASS actual Express + runtime role:',type,'save/retry/Admin self-approval/private-data filtering');
+  }
+  assert.equal((await req('/auth/logout','POST')).status,200);assert.equal((await req('/auth/me')).status,401);
+  console.log('PASS actual Express: login, anonymous denial, pages, inquiries, assignment/response/CSV, draft save, logout');
+ }finally{
+  if(child&&child.exitCode===null){const stopped=once(child,'exit');child.kill();await stopped}
+  if(db)await db.end();
+  if(created)await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
+  if(roleCreated)await admin.query('DROP ROLE srca_app');
+  await admin.end();console.log('Disposable database/role removed; configured local database untouched.');
+ }
+}
+main().catch(e=>{console.error('Handoff local test failed:',e.code||e.name);if(e.code==='ERR_ASSERTION')console.error(e.message);process.exitCode=1});

@@ -46,4 +46,4 @@ MFA, production authentication/deployment and arbitrary inquiry CRUD were not ad
 
 ## Subsequent permission policy
 
-The user subsequently approved tighter record visibility, Admin-only independent field review, Admin-only consent verification, and Editor assignment-removal requests. See [the enforced permission policy](PERMISSION_POLICY.md) for current rules; earlier test counts above describe the staff-management implementation before this policy update.
+The user subsequently approved tighter record visibility, Admin-only field review (superseded December 2, 2026: Admins may now approve their own submissions), Admin-only consent verification, and Editor assignment-removal requests. See [the enforced permission policy](PERMISSION_POLICY.md) for current rules; earlier test counts above describe the staff-management implementation before this policy update.

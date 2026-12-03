@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import outline from './map-data/solomon-islands-outline.json';
 import { normalizePublicImpactItems, sameOriginFeedPath } from './impact-map-data.js';
 import './impact-map.css';
+import {useSiteCopy} from './SiteCopy.jsx';
 
 const SOLOMON_ISLANDS_BOUNDS = Object.freeze({
   west: 155.2,
@@ -111,6 +112,7 @@ function LocationMap({ items, selectedId, onSelect }) {
 }
 
 export default function ImpactMap() {
+  const copy = useSiteCopy();
   const [items, setItems] = useState([]);
   const [filter, setFilter] = useState('all');
   const [selectedId, setSelectedId] = useState('');
@@ -169,8 +171,8 @@ export default function ImpactMap() {
     <section className="impact-map" aria-labelledby="impact-map-title">
       <header className="impact-map__intro">
         <p className="eyebrow">Our work across the islands</p>
-        <h1 id="impact-map-title">A closer look at where work is happening.</h1>
-        <p>Explore projects and community businesses approved for public sharing.</p>
+        <h1 id="impact-map-title">{copy("impact", "intro").title}</h1>
+        <p>{copy("impact", "intro").body}</p>
       </header>
 
       <div className="impact-map__toolbar" aria-label="Filter map locations">

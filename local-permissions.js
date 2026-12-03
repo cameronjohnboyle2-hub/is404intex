@@ -13,7 +13,6 @@ const editorPermissions = {
   'content.edit': true,
   'content.publish': true,
   'inquiry.owned.update': true,
-  'inquiry.owned.export': true,
   'inquiry.details': true,
   'inquiry.removal.request': true,
 };

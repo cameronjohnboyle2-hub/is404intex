@@ -379,7 +379,12 @@ async function handleRequest(request, response) {
       "cache-control": "no-store",
       "x-content-type-options": "nosniff",
     });
-    let renderedPage = page.replace("__FACEBOOK_APP_ID__", facebookAppId);
+    let prefill = null;
+    try { prefill = await require('./local-test-login')(request, localStaffPool); }
+    catch { /* An unavailable prefill must never prevent normal sign-in. */ }
+    const safePrefill = JSON.stringify(prefill).replace(/</g, "\\u003c");
+    let renderedPage = page.replace("__LOCAL_TEST_LOGIN_PREFILL__", () => safePrefill);
+    renderedPage = renderedPage.replace("__FACEBOOK_APP_ID__", facebookAppId);
     renderedPage = renderedPage.replace("__LOCAL_STAFF_AUTH__", String(localStaffAuth));
     if (localStaffAuth) {
       renderedPage = renderedPage.replace('<script src="https://accounts.google.com/gsi/client" async defer></script>', '');
@@ -481,10 +486,13 @@ if (localStaffAuth) {
   app.use('/api', mediaRouter);
   app.use('/api', fieldRouter);
   app.use('/api', publicContentRouter);
+  app.use('/api', require('./simple-site-content')(express, localStaffPool, requireLocalStaff, isSameOrigin));
+  app.use('/api', require('./homepage-photo')(express, localStaffPool, requireLocalStaff, isSameOrigin));
+  app.use('/api', require('./project-stories')(express, localStaffPool, requireLocalStaff, isSameOrigin));
   const inquiryAccess = {
     read: requirePermission('inquiry.read'),
     manage: requireInquiryPermission('inquiry.update', 'inquiry.owned.update'),
-    export: requireInquiryPermission('inquiry.export', 'inquiry.owned.export'),
+    export: requirePermission('inquiry.export'),
     assign: requirePermission('inquiry.assign'),
     requestRemoval: requirePermission('inquiry.removal.request'),
   };

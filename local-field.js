@@ -2,6 +2,7 @@ const { sendError, databaseError, recordId } = require('./api-errors');
 // Fictional local-only online entries. These flags do not establish real consent or offline sync.
 const { randomUUID, createHash } = require('node:crypto');
 const { normalizeRole } = require('./local-permissions');
+const { createFieldStory, storyErrors } = require('./project-stories');
 
 function boundedText(value, max) {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= max;
@@ -30,6 +31,13 @@ function entryErrors(entry) {
   if (!Array.isArray(entry.peopleInMedia) || entry.peopleInMedia.length > 1 ||
       !entry.peopleInMedia.every(person => person && person.consent === true && typeof person.isChild === 'boolean' && (!person.isChild || person.guardianConsent === true))) fields.peopleInMedia = 'Complete consent for each person shown in media.';
   if (entry.privateEvidence?.length > 0) fields.privateEvidence = 'Photo and evidence uploads are not connected for this workflow.';
+  if (entry.story) {
+    Object.assign(fields, storyErrors({title:entry.story.title,body:entry.story.body,consent:{
+      participant:entry.consent?.participant,publicShare:entry.consent?.publicShare,
+      involvesChild:entry.involvesChild,guardian:entry.consent?.guardian,
+      subjectRef:entry.story.subjectRef,guardianRef:entry.story.guardianRef,
+    }}));
+  }
   return fields;
 }
 
@@ -108,12 +116,17 @@ module.exports = (express, pool, requireStaff, sameOrigin, permissions = {}) => 
         if (previous.rows[0].request_hash === hash) return res.status(200).json({ item: { id: String(previous.rows[0].field_entry_id) } });
         return sendError(res, 409, 'This client ID already belongs to a different entry.');
       }
+      const projectId = entry.projectId || process.env.FIELD_PROJECT_ID || 'LOCAL-MAP-DEMO-001';
+      if (typeof projectId !== 'string' || !(await client.query('SELECT 1 FROM srca_demo.project WHERE project_id=$1',[projectId])).rowCount) {
+        await client.query('ROLLBACK');
+        return sendError(res,400,'Choose an existing project.',{projectId:'Choose an existing project.'});
+      }
       const saved = await client.query(`
         INSERT INTO srca_demo.field_entry
           (offline_entry_uuid, project_id, entered_by_staff_id, entry_type, activity_on,
            captured_at, last_edited_at, server_version, field_received_at, field_review_status)
         VALUES ($1, $2, $3, $4, $5, now(), now(), 1, now(), 'pending')
-        RETURNING field_entry_id`, [randomUUID(), process.env.FIELD_PROJECT_ID || 'LOCAL-MAP-DEMO-001',
+        RETURNING field_entry_id`, [randomUUID(), projectId,
           req.localStaff.staff_id, entry.type, entry.visitDate]);
       const id = saved.rows[0].field_entry_id;
       // Keep fictional test details separate from existing non-test field records.
@@ -128,12 +141,14 @@ module.exports = (express, pool, requireStaff, sameOrigin, permissions = {}) => 
       await client.query(`
         INSERT INTO srca_demo.audit_log (audit_id, actor_staff_id, action, entity_type, entity_id, occurred_at)
         VALUES ($1, $2, 'field_submitted', 'field_entry', $3, now())`, [randomUUID(), req.localStaff.staff_id, String(id)]);
+      const storyId = await createFieldStory(client, req.localStaff, id, projectId, entry);
       await client.query('COMMIT');
-      res.status(201).json({ item: { id: String(id) } });
+      res.status(201).json({ item: { id: String(id), ...(storyId ? {storyId} : {}) } });
     } catch (error) {
       if (client) await client.query('ROLLBACK').catch(() => {});
       console.error('Local field save:', error.code || 'DATABASE_ERROR');
-      databaseError(res, error, 'Field entry could not be saved. Please try again.');
+      if (error.statusCode) sendError(res,error.statusCode,error.message,error.fields);
+      else databaseError(res, error, 'Field entry could not be saved. Please try again.');
     } finally { client?.release(); }
   });
 
@@ -157,9 +172,11 @@ module.exports = (express, pool, requireStaff, sameOrigin, permissions = {}) => 
         return sendError(res, 404, 'Entry not found.');
       }
       const entry = record.rows[0];
-      if (normalizeRole(req.localStaff.staff_role) !== 'Admin' || entry.entered_by_staff_id === req.localStaff.staff_id) {
+      // Policy (user decision, Dec 2 2026): Admins may approve their own submissions;
+      // submissions from every other role still need an Admin's approval.
+      if (normalizeRole(req.localStaff.staff_role) !== 'Admin') {
         await client.query('ROLLBACK');
-        return sendError(res, 403, 'A different Admin must review this submission.');
+        return sendError(res, 403, 'Only an Admin can review this submission.');
       }
       const incompleteConsent = !entry.participant_consent || (entry.involves_child && !entry.guardian_consent);
       if (entry.field_review_status !== 'pending' || (decision.status === 'approved' && incompleteConsent)) {

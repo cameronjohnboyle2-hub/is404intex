@@ -41,7 +41,8 @@ export default defineConfig({
       command: 'npm start',
       url: 'http://127.0.0.1:3088/staff/sign-in',
       cwd: '../..',
-      env: { NODE_ENV: 'production', HOST: '127.0.0.1', PORT: '3088' },
+      // Keep fixture rendering independent of ignored local database flags.
+      env: { NODE_ENV: 'production', HOST: '127.0.0.1', PORT: '3088', ENABLE_LOCAL_STAFF_AUTH: 'false', ENABLE_LOCAL_INQUIRIES: 'false', GOOGLE_CLIENT_ID: '', FACEBOOK_APP_ID: '', FACEBOOK_APP_SECRET: '' },
       reuseExistingServer: false,
       timeout: 20_000,
     },

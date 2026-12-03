@@ -1,0 +1,151 @@
+{
+  "tables": [
+    "audit_log",
+    "business",
+    "consent",
+    "content",
+    "evidence",
+    "field_entry",
+    "field_photo_link",
+    "field_result",
+    "field_story_link",
+    "file_upload",
+    "inquiry",
+    "inquiry_pillar",
+    "inquiry_removal_request",
+    "inquiry_support_interest",
+    "local_field_test_detail",
+    "local_media_review",
+    "local_notification_outbox",
+    "page",
+    "photo",
+    "pillar",
+    "project",
+    "project_photo_link",
+    "project_story_link",
+    "staff",
+    "staff_login_credentials",
+    "story",
+    "sync_conflict"
+  ],
+  "permissions": {
+    "staff": [
+      "SELECT",
+      "INSERT",
+      "UPDATE",
+      "DELETE"
+    ],
+    "staff_login_credentials": [
+      "SELECT",
+      "INSERT",
+      "UPDATE"
+    ],
+    "inquiry": [
+      "SELECT",
+      "INSERT",
+      "UPDATE"
+    ],
+    "inquiry_support_interest": [
+      "SELECT",
+      "INSERT"
+    ],
+    "inquiry_removal_request": [
+      "SELECT",
+      "INSERT",
+      "UPDATE"
+    ],
+    "local_notification_outbox": [
+      "SELECT",
+      "INSERT"
+    ],
+    "field_entry": [
+      "SELECT",
+      "INSERT",
+      "UPDATE"
+    ],
+    "local_field_test_detail": [
+      "SELECT",
+      "INSERT"
+    ],
+    "page": [
+      "SELECT",
+      "INSERT"
+    ],
+    "content": [
+      "SELECT",
+      "INSERT",
+      "UPDATE"
+    ],
+    "story": [
+      "SELECT",
+      "INSERT",
+      "UPDATE"
+    ],
+    "photo": [
+      "SELECT",
+      "INSERT",
+      "UPDATE"
+    ],
+    "consent": [
+      "SELECT",
+      "INSERT",
+      "UPDATE"
+    ],
+    "project_story_link": [
+      "SELECT",
+      "INSERT"
+    ],
+    "field_story_link": [
+      "SELECT",
+      "INSERT"
+    ],
+    "local_media_review": [
+      "SELECT",
+      "INSERT",
+      "UPDATE"
+    ],
+    "audit_log": [
+      "SELECT",
+      "INSERT"
+    ],
+    "pillar": [
+      "SELECT"
+    ],
+    "project": [
+      "SELECT"
+    ],
+    "business": [
+      "SELECT"
+    ],
+    "project_photo_link": [
+      "SELECT"
+    ],
+    "field_photo_link": [
+      "SELECT"
+    ],
+    "evidence": [
+      "SELECT"
+    ],
+    "file_upload": [
+      "SELECT"
+    ],
+    "sync_conflict": [
+      "SELECT"
+    ],
+    "field_result": [
+      "SELECT"
+    ],
+    "inquiry_pillar": [
+      "SELECT"
+    ]
+  },
+  "sequenceUsage": [
+    "field_entry_field_entry_id_seq",
+    "field_story_link_field_story_link_id_seq",
+    "inquiry_support_interest_inquiry_support_interest_id_seq",
+    "project_story_link_project_story_link_id_seq",
+    "staff_id_seq"
+  ],
+  "fieldProjectId": "AWS-FIELD-001",
+  "baseline": "local 27-table schema plus current code; main d4c8933 included"
+}

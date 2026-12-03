@@ -1,4 +1,4 @@
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { test, expect } from '@playwright/test';
 
@@ -184,7 +184,7 @@ test('local fixture failure preserves values and never shows saved success', asy
   await page.goto('http://127.0.0.1:4186/inquire?type=business');
   await fillValidInquiry(page, 'failure@example.invalid');
   await page.getByRole('button', { name: 'Send inquiry' }).click();
-  await expect(page.getByRole('alert')).toContainText('We could not send your inquiry');
+  await expect(page.getByRole('alert')).toContainText('We could not confirm your inquiry');
   await expect(page.locator('#inquiry-name')).toHaveValue('Fictional Browser Visitor');
   await expect(page.locator('#inquiry-email')).toHaveValue('failure@example.invalid');
   await expect(page.locator('#interest-business')).toBeChecked();
@@ -283,5 +283,45 @@ test('impact map separates empty-feed state from failed and malformed feed state
     await expect(announcement).toContainText(message);
     await expect(page.locator('.impact-map__marker, .impact-map__location, .impact-map__plot')).toHaveCount(0);
     await expect(page.getByText(/LOCAL QA ONLY|PRIVATE QA RECORD|fictional/i)).toHaveCount(0);
+  }
+});
+
+
+test('reviewed section headings and paragraphs appear on every existing public page', async ({ page }) => {
+  const catalog = JSON.parse(await readFile(resolve('../../public-page-sections.json'), 'utf8'));
+  const pages = catalog.pages.map(item => ({...item,sections:item.sections.map(section =>
+    section.key === (item.key === 'home' ? 'hero' : 'intro')
+      ? {...section,title:item.key + ' reviewed heading',body:'Reviewed paragraph for ' + item.key}
+      : section)}));
+  await page.route('**/api/public/site-content', route => route.fulfill({json:{pages}}));
+  await page.route('**/api/public/stories', route => route.fulfill({json:{items:[]}}));
+  for (const item of catalog.pages) {
+    await page.goto(item.path);
+    await expect(page.getByRole('heading',{level:1,name:item.key + ' reviewed heading',exact:true})).toBeVisible();
+    await expect(page.getByText('Reviewed paragraph for ' + item.key,{exact:true})).toBeVisible();
+  }
+});
+
+test('Our Work lists public stories and distinguishes empty, unavailable and malformed feeds', async ({ page }) => {
+  let mode = 'ready';
+  await page.route('**/api/public/stories', route => {
+    if (mode === 'error') return route.fulfill({status:503,json:{error:'Unavailable'}});
+    if (mode === 'malformed') return route.fulfill({json:{unexpected:[]}});
+    return route.fulfill({json:{items:mode === 'empty' ? [] : [{
+      id:'reviewed-story',title:'Fictional reviewed community story',body:'The story was reviewed before public sharing.',
+      projectId:'fictional-project',projectName:'Fictional project',pillar:'EDU',privateEvidence:'PRIVATE EVIDENCE MUST NOT RENDER',
+    }]}});
+  });
+  await page.goto('/work');
+  await expect(page.getByRole('heading',{name:'Fictional reviewed community story'})).toBeVisible();
+  await expect(page.getByText('The story was reviewed before public sharing.',{exact:true})).toBeVisible();
+  await expect(page.getByText('PRIVATE EVIDENCE MUST NOT RENDER')).toHaveCount(0);
+  mode = 'empty';
+  await page.reload();
+  await expect(page.getByText('No stories are ready to share yet.',{exact:true})).toBeVisible();
+  for (mode of ['error','malformed']) {
+    await page.reload();
+    await expect(page.getByText('Stories could not be loaded. Please try again later.',{exact:true})).toBeVisible();
+    await expect(page.getByText('No stories are ready to share yet.',{exact:true})).toHaveCount(0);
   }
 });
