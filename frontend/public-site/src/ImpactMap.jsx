@@ -25,11 +25,11 @@ function LocationMap({ items, selectedId, onSelect, markersRef }) {
     }).setView(ISLANDS_CENTER, ISLANDS_ZOOM);
     mapRef.current = map;
 
-    // Leaflet makes the OpenStreetMap-based CARTO Voyager tiles interactive without an API key.
+    // Leaflet uses OpenStreetMap's public tile URL because it requires no API key.
     // Beanstalk can serve the production bundle without provisioning a separate map credential.
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-      subdomains: 'abcd',
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      subdomains: 'abc',
       maxZoom: 12,
     }).addTo(map);
 
