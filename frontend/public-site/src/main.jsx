@@ -404,7 +404,6 @@ function PrivacyPage() {
       <p>{copy("privacy", "intro").body}</p>
     </PageIntro>
     <section className="content-section privacy-draft">
-      <p className="review-label">DRAFT · SR&amp;C REVIEW REQUIRED</p>
       <h2>{copy("privacy", "information").title}</h2>
       <p>{copy("privacy", "information").body}</p>
       <h2>{copy("privacy", "media").title}</h2>

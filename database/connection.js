@@ -81,6 +81,22 @@ function createPool(options) {
 // Keep prototype Supabase access on a loopback development server; other application routes stay local-only.
 function applicationConnectionOptions() {
   const target = process.env.DATABASE_TARGET || 'local';
+  // Production path (Elastic Beanstalk + RDS/Aurora). It only runs in production mode, so the
+  // laptop-only Supabase and local-database switches below can never be reached on Beanstalk.
+  if (target === 'aws') {
+    if (process.env.NODE_ENV !== 'production') {
+      throw new Error('DATABASE_TARGET=aws requires NODE_ENV=production.');
+    }
+    if (process.env.ENABLE_SUPABASE_LOCAL_TESTING === 'true') {
+      throw new Error('ENABLE_SUPABASE_LOCAL_TESTING must not be set in production.');
+    }
+    // TLS to RDS is always verified against the AWS CA bundle; refuse to start without it
+    // rather than silently falling back to an unverified or system-trust connection.
+    if (!process.env.DATABASE_CA_FILE || !fs.existsSync(process.env.DATABASE_CA_FILE)) {
+      throw new Error('DATABASE_CA_FILE must point to the AWS RDS CA bundle in production.');
+    }
+    return { ...connectionOptions({ target }), max: Number.parseInt(process.env.DATABASE_POOL_MAX || '10', 10) };
+  }
   if (target === 'supabase' && process.env.ENABLE_SUPABASE_LOCAL_TESTING === 'true') {
     if (process.env.NODE_ENV === 'production' || process.env.HOST !== '127.0.0.1') {
       throw new Error('Supabase development testing requires non-production mode and HOST=127.0.0.1.');

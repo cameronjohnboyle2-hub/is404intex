@@ -1,6 +1,6 @@
 // Compact phone-first field app with local queue state and explicit connected submission boundaries.
 import React, { useEffect, useState } from "react";
-import { Link, makeId, today, useApp } from "./context.jsx";
+import { makeId, today, useApp } from "./context.jsx";
 import { deletePhotoFile, readPhotoFile, savePhotoFile } from "./phoneStore.js";
 import "./fieldphone.css";
 
@@ -11,8 +11,9 @@ import "./fieldphone.css";
  *
  * - Offline: a report is saved on the "phone" (browser localStorage) and no
  *   sign-in is needed.
- * - Online: the first send asks for the same email and password as the staff
- *   website, so the server knows who submitted. Then saved reports are sent to
+ * - Online: if the staff website is already signed in on this device, that
+ *   sign-in (a cookie) is reused. Otherwise the app asks for the same email and
+ *   password as soon as it is online, so the server knows who submitted. Then saved reports are sent to
  *   the existing field-entries service for Admin review.
  * - Photos are real: shrunk on the phone, kept in IndexedDB until the server
  *   confirms, then stored as private evidence in the database. A dropped
@@ -86,9 +87,32 @@ export function FieldPhone() {
   const sent = queue.filter((item) => item.status === "sent");
 
 
-  // Coming back online with saved reports: ask who is sending them.
+  // Whenever the phone is online (on open, or when the signal comes back), check for an existing
+  // sign-in first. The session cookie is kept on this device (8 hours), so someone already signed in
+  // to the staff site is recognised and is not asked again. If nobody is signed in, ask now, before
+  // they fill in a report. Offline, nobody is asked: reports simply save on the phone.
   useEffect(() => {
-    if (online && waiting.length && !user) setSignIn(true);
+    if (!online) { setSignIn(false); return undefined; }
+    let cancelled = false;
+    (async () => {
+      let me = null;
+      try {
+        const response = await fetch("/auth/me", { credentials: "same-origin", headers: { Accept: "application/json" } });
+        if (response.ok) me = await response.json();
+      } catch { /* could not reach the server: treat as not signed in for now */ }
+      if (cancelled) return;
+      if (me?.email) {
+        setUser({ name: me.name || me.email, email: me.email });
+        setSignIn(false);
+        loadProjects();
+        const items = queue.filter((row) => row.status === "waiting" || row.status === "failed");
+        if (items.length) sendAll(items);
+      } else {
+        setUser(null);
+        setSignIn(true);
+      }
+    })();
+    return () => { cancelled = true; };
   }, [online]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function loadProjects() {
@@ -231,13 +255,13 @@ export function FieldPhone() {
   return (
     <main className="phone-page">
       <aside className="phone-explainer">
-        <Link to="/staff/admin" className="phone-back">← Back to admin</Link>
+        <a href="/staff/admin" className="phone-back">← Back to admin</a>
         <p className="eyebrow">FIELD APP PREVIEW</p>
         <h1>How the field app works</h1>
         <p>This is a preview of the phone app, shown on a phone-sized screen. Try it both ways:</p>
         <ol>
           <li><strong>Offline.</strong> Turn the connection off, fill in a report and save it. No sign-in is needed. It waits on the phone.</li>
-          <li><strong>Online.</strong> Turn the connection on. The app asks for your staff email and password so the office knows who sent the report, then sends it for Admin review.</li>
+          <li><strong>Online.</strong> Turn the connection on. If you are already signed in to the staff site it uses that; otherwise it asks for your staff email and password right away, then sends reports for Admin review.</li>
         </ol>
         <label className="phone-switch">
           <input type="checkbox" checked={pretendOffline} onChange={(event) => setPretendOffline(event.target.checked)} />
@@ -253,7 +277,7 @@ export function FieldPhone() {
             {/* Shown only on a real phone-sized screen (see fieldphone.css); on a computer the side panel has these controls. */}
             <div className="ph-tools">
               <button type="button" className="ph-tool" onClick={() => setPretendOffline(!pretendOffline)} disabled={!browserOnline}>{online ? "Go offline" : "Go online"}</button>
-              <Link to="/staff/admin" className="ph-tool">Back to admin</Link>
+              <a href="/staff/admin" className="ph-tool">Back to admin</a>
             </div>
             {screen === "home" ? (
               <Home online={online} user={user} waiting={waiting} review={review} sent={sent} busy={busy} notice={notice} onConflict={addConflictDemo} onResolve={resolveConflict}
@@ -293,7 +317,7 @@ function Home({ online, user, waiting, review, sent, busy, notice, onConflict, o
       </div>
       <div className={"ph-status " + (online ? "" : "ph-status-off")}>
         <strong>{online ? (waiting.length ? `${waiting.length} waiting to send` : "Everything is sent") : "Offline: reports save on this phone"}</strong>
-        <p>{online ? (user ? "Signed in. Reports send automatically." : "You will be asked to sign in when you send.") : "No sign-in needed until you are back online."}</p>
+        <p>{online ? (user ? "Signed in. Reports send automatically." : "Sign in to send your reports.") : "No sign-in needed until you are back online."}</p>
         <button type="button" className="ph-button" onClick={onSync} disabled={busy || !waiting.length}>{busy ? "Sending…" : "Send now"}</button>
       </div>
       {notice && <p className="ph-notice" role="status">{notice} <button type="button" onClick={onDismiss} aria-label="Dismiss message">✕</button></p>}
@@ -411,12 +435,12 @@ function SignInSheet({ pending, onSubmit, onCancel }) {
   return (
     <div className="ph-sheet" role="dialog" aria-modal="true" aria-labelledby="ph-signin-title">
       <form className="ph-sheet-card" onSubmit={submit}>
-        <h2 id="ph-signin-title">Sign in to send</h2>
-        <p>{pending ? `${pending} report${pending === 1 ? " is" : "s are"} waiting. ` : ""}Use your staff email and password so the office knows who sent them.</p>
+        <h2 id="ph-signin-title">Sign in</h2>
+        <p>{pending ? `${pending} report${pending === 1 ? " is" : "s are"} waiting. ` : ""}Use your staff email and password so the office knows who sent your reports.</p>
         <label>Email<input required type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
         <label>Password<input required type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
         {error && <p className="ph-error" role="alert">{error}</p>}
-        <button className="ph-button ph-big" disabled={working}>{working ? "Signing in…" : "Sign in and send"}</button>
+        <button className="ph-button ph-big" disabled={working}>{working ? "Signing in…" : (pending ? "Sign in and send" : "Sign in")}</button>
         <button type="button" className="ph-link" onClick={onCancel}>Not now</button>
       </form>
     </div>

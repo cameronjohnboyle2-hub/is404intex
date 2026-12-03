@@ -12,8 +12,8 @@ const { connectionOptions } = require('../database/connection');
 
 const handoff = path.join(__dirname, '../database/aws-handoff');
 const migrations = path.join(__dirname, '../database/migrations');
-// The schema as it was before this feature (last commit that has no deletion tables).
-const oldFile = (name) => execFileSync('git', ['show', `HEAD:database/aws-handoff/${name}`], { cwd: path.join(__dirname, '..'), encoding: 'utf8' });
+// The schema as it was before this feature (a5ba4e4~1: the commit just before the deletion feature).
+const oldFile = (name) => execFileSync('git', ['show', `a5ba4e4~1:database/aws-handoff/${name}`], { cwd: path.join(__dirname, '..'), encoding: 'utf8' });
 
 async function main() {
   const options = connectionOptions({ target: 'local' });

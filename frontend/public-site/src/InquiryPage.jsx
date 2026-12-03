@@ -183,7 +183,7 @@ export default function InquiryPage() {
         <button className="btn inquiry-submit" type="submit" disabled={status === 'submitting'}>
           {status === 'submitting' ? 'Sending…' : endpointAvailable ? 'Send inquiry' : 'Submission unavailable'} <span aria-hidden="true">↗</span>
         </button>
-        <p>Your information is used to respond to this inquiry. It is not saved by this page.</p>
+        <p>When you send this form, your inquiry is saved by SR&amp;C so staff can read and reply to it. See our <a href="/privacy">Privacy</a> page.</p>
       </div>
     </form>}
     <aside className="inquiry-contact-note"><p>Solomon Rise &amp; Care Association</p><p>Honiara, Solomon Islands · <a href="mailto:solomonriseandcare@gmail.com">solomonriseandcare@gmail.com</a></p><nav aria-label="Inquiry page links"><a href="/privacy">Privacy</a><a href="/">Back to SR&amp;C</a></nav></aside>
