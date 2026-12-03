@@ -1,3 +1,4 @@
+// Staff/field verification uses React Testing Library and Vitest to check IndexedDB demo persistence and simulated offline retries. Fixtures are test evidence, not proof of deployed services.
 import React from "react";
 import { expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";

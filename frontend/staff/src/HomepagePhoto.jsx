@@ -1,6 +1,8 @@
+// The staff React photo editor validates and resizes a homepage image with browser APIs, then sends consent metadata to the guarded local API.
 import React, { useEffect, useState } from "react";
 import { request } from "./api.js";
 
+// Check file type, bytes and dimensions, then resize/encode with browser canvas before uploading the homepage photo.
 async function prepareImage(file) {
   if (
     !file ||
@@ -9,6 +11,7 @@ async function prepareImage(file) {
   ) {
     throw new Error("Choose a JPEG, PNG or WebP image under 8 MB.");
   }
+  // Decode before uploading so unsupported dimensions can be rejected and the browser can reduce transfer size.
   const bitmap = await createImageBitmap(file);
   try {
     if (bitmap.width * bitmap.height > 40000000)
@@ -27,6 +30,7 @@ async function prepareImage(file) {
   }
 }
 
+// Manage homepage image preparation, per-person permissions and confirmed save/removal state.
 export function HomepagePhoto({ onChanged = () => {} }) {
   const [photo, setPhoto] = useState(null);
   const [loaded, setLoaded] = useState(false);
@@ -38,6 +42,7 @@ export function HomepagePhoto({ onChanged = () => {} }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  // Load the current homepage photo metadata and update React state after the service responds.
   async function load() {
     const result = await request("/api/staff/homepage-photo");
     setPhoto(result.photo);
@@ -46,6 +51,7 @@ export function HomepagePhoto({ onChanged = () => {} }) {
   useEffect(() => {
     load().catch((error) => setError(error.message));
   }, []);
+  // Update one person's permission metadata in the photo form without replacing the others.
   function updatePerson(index, key, value) {
     setPeople((current) =>
       current.map((person, position) =>
@@ -53,6 +59,7 @@ export function HomepagePhoto({ onChanged = () => {} }) {
       ),
     );
   }
+  // Prepare the image and submit its alt text and per-person consent once, then display the confirmed photo.
   async function save(event) {
     event.preventDefault();
     if (busy) return;
@@ -86,6 +93,7 @@ export function HomepagePhoto({ onChanged = () => {} }) {
       setBusy(false);
     }
   }
+  // Withdraw the expected current photo only after confirmation and preserve server failures in the editor.
   async function remove() {
     if (busy) return;
     setBusy(true);

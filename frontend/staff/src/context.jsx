@@ -1,14 +1,20 @@
+// The staff/field React context coordinates navigation, sessions, capability-based loading and connectivity so protected state clears when authentication expires.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { appPort, DEMO_MODE } from "./api.js";
 
 export const AppContext = createContext(null);
 export const emptySnapshot = { fieldEntries: [], inquiries: [], content: [], publicResults: [], available: { fieldEntries: false, inquiries: false, content: false, publicResults: false }, offlineOverride: false, failNextSync: false };
+// Create a prefixed client identity for local drafts, preferring the browser UUID API.
 export const makeId = (prefix) => prefix + "-" + (crypto.randomUUID?.() || (Date.now() + "-" + Math.random().toString(36).slice(2, 8)));
+// Return today's UTC date in the date-input format.
 export const today = () => new Date().toISOString().slice(0, 10);
+// Read the shared staff/field React context.
 export const useApp = () => useContext(AppContext);
 
+// Track browser history changes and return the current path plus a client-side navigation function.
 export function usePath() {
   const [path, setPath] = useState(window.location.pathname);
+  // Update browser history and React navigation together while preserving normal Back/Forward behavior.
   const navigate = useCallback((to, replace = false) => {
     if (replace) window.history.replaceState({}, "", to);
     else window.history.pushState({}, "", to);
@@ -16,6 +22,7 @@ export function usePath() {
     window.scrollTo({ top: 0, behavior: "instant" });
   }, []);
   useEffect(() => {
+    // Refresh the React path when the browser Back or Forward button changes history.
     const onPop = () => setPath(window.location.pathname);
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -23,6 +30,7 @@ export function usePath() {
   return [path, navigate];
 }
 
+// Render a normal link that uses client-side navigation for an unmodified primary click.
 export function Link({ to, children, className, ...props }) {
   const { navigate } = useApp();
   return <a href={to} className={className} onClick={(event) => {
@@ -32,6 +40,7 @@ export function Link({ to, children, className, ...props }) {
   }} {...props}>{children}</a>;
 }
 
+// Load the authenticated snapshot or explicit demo data and provide navigation, permissions and online state.
 export function AppProvider({ children }) {
   const [path, navigate] = usePath();
   const [snapshot, setSnapshot] = useState(emptySnapshot);
@@ -45,6 +54,7 @@ export function AppProvider({ children }) {
   const [online, setOnline] = useState(navigator.onLine);
   const bootStarted = useRef(false);
 
+  // Reload only session-permitted feeds; an expired session must clear protected records rather than leave stale data visible.
   const refresh = useCallback(async () => {
     try {
       setSnapshot(await appPort.snapshot({ capabilities: session?.capabilities || {} }));
@@ -59,11 +69,13 @@ export function AppProvider({ children }) {
     }
   }, [session]);
 
+  // Show a transient status message, replacing the previous timeout so a newer message gets its full display period.
   const notify = useCallback((message) => {
     setToast(message);
     window.clearTimeout(notify.timeout);
     notify.timeout = window.setTimeout(() => setToast(""), 4200);
   }, []);
+  // Navigate to sign-in only after logout is acknowledged; keep failures visible so staff can retry.
   const signOut = useCallback(async () => {
     try {
       await appPort.signOut();
@@ -74,6 +86,7 @@ export function AppProvider({ children }) {
   }, [notify]);
 
   useEffect(() => {
+    // Guard the initial asynchronous load so React development remount checks do not start duplicate initialization.
     if (bootStarted.current) return;
     bootStarted.current = true;
     (async () => {
@@ -96,6 +109,7 @@ export function AppProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    // Mirror browser connection events into React state for field status and demo retry decisions.
     const updateConnection = () => setOnline(navigator.onLine);
     window.addEventListener("online", updateConnection);
     window.addEventListener("offline", updateConnection);
@@ -106,6 +120,7 @@ export function AppProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    // Clear protected records and session identity when the API reports expired authentication.
     const expireSession = (event) => {
       setSnapshot(emptySnapshot);
       setSession(null);
@@ -121,6 +136,7 @@ export function AppProvider({ children }) {
   }, [navigate, path]);
 
   useEffect(() => {
+    // Register only for field routes so the public website and desktop portal keep their normal network behavior.
     if (!("serviceWorker" in navigator) || !path.startsWith("/staff/field/")) return;
     navigator.serviceWorker.register("/staff/field/sw.js", { scope: "/staff/field/" }).then(async (registration) => {
       const ready = await navigator.serviceWorker.ready;
@@ -131,6 +147,7 @@ export function AppProvider({ children }) {
   }, [notify, path]);
 
   useEffect(() => {
+    // Automatic reconnect retries are demo-only; they do not establish a connected offline synchronization service.
     if (!DEMO_MODE || !online || snapshot.offlineOverride || !snapshot.fieldEntries.length) return;
     const pending = snapshot.fieldEntries.filter((entry) => ["saved_locally", "waiting_to_sync", "failed"].includes(entry.syncStatus));
     if (!pending.length) return;
@@ -143,7 +160,7 @@ export function AppProvider({ children }) {
   const value = useMemo(() => ({
     path, navigate, snapshot, refresh, signOut, role: DEMO_MODE ? role : (session?.user?.role || "Staff"),
     setRole, capabilities: session?.capabilities || {}, session, isDemo: DEMO_MODE,
-    can: (capability) => DEMO_MODE ? role !== "Viewer" : session?.capabilities?.[capability] === true,
+    can: /* Return whether the active demo role or connected session permits the requested capability. */ (capability) => DEMO_MODE ? role !== "Viewer" : session?.capabilities?.[capability] === true,
     search, setSearch, toast, notify, online,
     isOnline: online && !snapshot.offlineOverride,
   }), [path, navigate, snapshot, refresh, signOut, role, session, search, toast, notify, online]);
@@ -153,6 +170,7 @@ export function AppProvider({ children }) {
   return <AppContext.Provider value={value}>{children}{toast && <div className="toast" role="status" aria-live="polite">{toast}</div>}</AppContext.Provider>;
 }
 
+// Render a recoverable service/sign-in failure with links back to staff login and the public website.
 export function ServiceUnavailable({ detail, signedOut = false }) {
   // Always offer a way out: the staff sign-in page, and the public website at the root route.
   const exits = <div className="unavailable-actions"><a className="button button-primary" href="/staff/sign-in">Go to staff sign-in</a><a className="button button-secondary" href="/">Go to the public website</a></div>;

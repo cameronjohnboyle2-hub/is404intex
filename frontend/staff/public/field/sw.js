@@ -1,20 +1,25 @@
+// The field service worker uses Cache Storage for a narrowly scoped offline screen shell. API responses and private records are not cached here.
 const CACHE_NAME = "srnc-field-shell-v2";
 const FIELD_SCOPE = "/staff/field/";
 const STAFF_ASSETS_PREFIX = "/staff/assets/";
 
+// Identify navigations inside the field route so the worker does not intercept the public site or admin portal.
 function isFieldNavigation(pathname) {
   return pathname === "/staff/field" || pathname.startsWith(FIELD_SCOPE);
 }
 
+// Limit cacheable paths to the field shell and shared staff build assets.
 function isFieldShellAsset(pathname) {
   return pathname.startsWith(FIELD_SCOPE) || pathname.startsWith(STAFF_ASSETS_PREFIX);
 }
 
+// Prime the field shell cache and activate this worker for subsequent offline use.
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.add(FIELD_SCOPE)));
   self.skipWaiting();
 });
 
+// Remove only superseded field caches and claim clients without deleting unrelated application caches.
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith("srnc-field-") && key !== CACHE_NAME).map((key) => caches.delete(key))))
@@ -22,6 +27,7 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
+// Cache explicitly supplied same-origin field assets; retain the old shell if an asset cannot be fetched.
 self.addEventListener("message", (event) => {
   if (event.data?.type !== "CACHE_FIELD_ASSETS" || !Array.isArray(event.data.urls)) return;
   event.waitUntil((async () => {
@@ -40,6 +46,7 @@ self.addEventListener("message", (event) => {
   })());
 });
 
+// Use network-first field navigation and cached static assets; leave non-GET, API and other-origin traffic alone.
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;

@@ -1,3 +1,4 @@
+// Staff/field verification uses React Testing Library and Vitest to check React session/capability gates and confirmed saves against fictional HTTP fixtures. Fixtures are test evidence, not proof of deployed services.
 import React from "react";
 import { beforeAll, afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";

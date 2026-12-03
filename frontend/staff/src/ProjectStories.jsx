@@ -1,7 +1,9 @@
+// The staff React story editor separates writing from Admin review and uses request IDs and fingerprints to protect retries and stale decisions.
 import React, { useEffect, useRef, useState } from "react";
 import { request } from "./api.js";
 import { useApp } from "./context.jsx";
 
+// Return a fresh story draft with sharing and guardian permission initially unconfirmed.
 const blank = () => ({
   projectId: "",
   title: "",
@@ -15,6 +17,7 @@ const blank = () => ({
 });
 
 // Story submission is separate from editing the fixed wording of website pages.
+// Manage consented story drafts and role-gated review/publication with stale-record protection.
 export function ProjectStories() {
   const { role } = useApp();
   const admin = role === "Admin";
@@ -28,6 +31,7 @@ export function ProjectStories() {
   const [confirmed, setConfirmed] = useState({});
   const requestId = useRef(null);
   const inFlight = useRef(false);
+  // Load the story list and project options and update React state after the service responds.
   async function load() {
     const result = await request("/api/staff/project-stories");
     setItems(result.items);
@@ -36,9 +40,11 @@ export function ProjectStories() {
   useEffect(() => {
     load().catch((error) => setError(error.message));
   }, []);
+  // Update one local form value without mutating the current React state object.
   function field(key, value) {
     setForm((current) => ({ ...current, [key]: value }));
   }
+  // Submit a consented draft with a stable request ID so retrying cannot silently create duplicate stories.
   async function submit(event) {
     event.preventDefault();
     if (inFlight.current) return;
@@ -47,6 +53,7 @@ export function ProjectStories() {
     setError("");
     setMessage("");
     try {
+      // Reuse the draft request ID after an uncertain response so the server can distinguish a retry from a new story.
       requestId.current ??= crypto.randomUUID();
       await request("/api/staff/project-stories", {
         method: "POST",
@@ -82,6 +89,7 @@ export function ProjectStories() {
       setBusy(false);
     }
   }
+  // Send the selected story review action with its fingerprint so stale decisions can be rejected.
   async function review(item, action) {
     if (inFlight.current) return;
     inFlight.current = true;

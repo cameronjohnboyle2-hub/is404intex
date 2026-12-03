@@ -1,3 +1,4 @@
+// The staff frontend entry uses React DOM to mount the shared application provider and screens in the Vite-built page.
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { AppProvider } from "./context.jsx";

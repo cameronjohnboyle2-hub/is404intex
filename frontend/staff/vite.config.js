@@ -1,3 +1,4 @@
+// The staff/field build uses Vite to bundle React assets and configure route bases, aliases and test settings for this application.
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({

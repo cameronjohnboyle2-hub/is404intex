@@ -1,8 +1,11 @@
+// The staff React access editor submits Admin account changes to Express and retains field errors for correction when the server rejects a save.
 import React, { useEffect, useRef, useState } from 'react';
 import { request as staffRequest } from './api.js';
 
+// Return a blank staff-account form with active access initially selected.
 const emptyForm = () => ({ firstName: '', lastName: '', email: '', role: '', password: '', active: true });
 
+// Render Admin account creation, editing and deletion with field errors and confirmed-save feedback.
 export function StaffManagement() {
   const [staff, setStaff] = useState([]);
   const [editing, setEditing] = useState(null);
@@ -14,25 +17,31 @@ export function StaffManagement() {
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(null);
 
+  // Forward the supplied path, method and body through the shared authenticated staff request helper.
   async function request(path = '', method = 'GET', body) {
     return staffRequest('/api/staff/users' + path, { method, body });
   }
+  // Load the staff account list and update React state after the service responds.
   async function load() {
     const result = await request();
     if (!Array.isArray(result?.items)) throw new Error('The staff list could not be read. Please refresh it.');
     setStaff(result.items);
   }
   useEffect(() => { load().catch(error => setError(error.message)); }, []);
+  // Clear editing/deletion selection, form values and field errors after the current operation.
   function reset() { setEditing(null); setForm(emptyForm()); setDeleting(null); setFields({}); }
+  // Populate the account form from the selected staff record while leaving its password blank.
   function edit(person) {
     setEditing(person.id); setForm({ ...person, password: '' });
     setError(''); setMessage(''); setDeleting(null); setFields({});
   }
+  // Reload staff accounts and display a recoverable error if the list cannot be read.
   async function refreshList() {
     setError('');
     try { await load(); }
     catch (error) { setError(error.message); }
   }
+  // Create or update the selected staff account once, retain server field errors and reload after acknowledgment.
   async function save(event) {
     event.preventDefault();
     if (inFlight.current) return;
@@ -49,6 +58,7 @@ export function StaffManagement() {
       setError(error.message); setFields(error.details?.fields || {});
     } finally { inFlight.current = false; setBusy(false); }
   }
+  // Request deletion of the selected account and let server reference/access safeguards decide whether it can be removed.
   async function remove(person) {
     if (inFlight.current) return;
     inFlight.current = true; setBusy(true); setError(''); setMessage('');
@@ -60,13 +70,16 @@ export function StaffManagement() {
     } catch (error) { setError(error.message); }
     finally { inFlight.current = false; setBusy(false); }
   }
+  // Update one local form value without mutating the current React state object.
   function field(key, value) {
     setForm(current => ({ ...current, [key]: value }));
     setFields(current => ({ ...current, [key]: undefined }));
   }
+  // Return accessibility attributes linking a staff field to its server validation message.
   function fieldProps(key) {
     return { 'aria-invalid': Boolean(fields[key]), 'aria-describedby': fields[key] ? `staff-${key}-error` : undefined };
   }
+  // Render the server validation message associated with the specified field.
   function fieldError(key) {
     return fields[key] && <p id={`staff-${key}-error`} className="error-note">{fields[key]}</p>;
   }

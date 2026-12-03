@@ -1,10 +1,13 @@
+// The mobile field React screen manages visits, consent and drafts for intermittent connectivity, distinguishing demo storage/sync from connected API saves.
 import React, { useEffect, useRef, useState } from "react";
 import { appPort, request } from "./api.js";
 import { Link, useApp, makeId, today } from "./context.jsx";
 import { Status } from "./admin.jsx";
 
+// Return fresh visit form defaults with explicit consent fields for field capture.
 const initialForm = () => ({ projectId: "", includeStory: false, storyTitle: "", storyBody: "", storySubjectRef: "", storyGuardianRef: "", type: "school_fee", title: "", community: "", site: "", visitDate: today(), participantReference: "", project: "School access", amount: "", notes: "", participantConsent: false, guardianConsent: false, publicShare: false, involvesChild: false, peopleShown: false });
 
+// Render mobile capture, saved entries and sync/conflict actions using the active adapter.
 export function FieldApp() {
   const { path, navigate, snapshot, refresh, isOnline, notify, isDemo, can, session, signOut } = useApp();
   const [projects, setProjects] = useState([]);
@@ -30,6 +33,7 @@ export function FieldApp() {
     if (routeType) setForm(current => ({ ...current, type: routeType }));
     setFieldErrors({});
   }, [path, routeType]);
+  // Keep an immediate ref lock as well as UI state so a second submit cannot slip in before React rerenders.
   const submissionInFlight = useRef(false);
   const visitDraft = useRef(null);
   const noteDraft = useRef(null);
@@ -39,10 +43,12 @@ export function FieldApp() {
   // simulated sync do not establish a production note, upload or sync service.
   const fieldSyncReady = isDemo;
   const visibleEntries = isDemo ? pending : snapshot.fieldEntries;
+  // Reuse a draft's client identity across retries instead of generating a duplicate record.
   function draftIdentity(ref, prefix) {
     ref.current ??= { id: makeId(prefix), clientId: makeId("client"), createdAt: new Date().toISOString() };
     return ref.current;
   }
+  // Prepare a new visit of the selected type and move the mobile workflow to its capture screen.
   function startVisit(type = "school_fee") {
     if (!canSubmit) return;
     visitDraft.current = null;
@@ -50,6 +56,7 @@ export function FieldApp() {
     setEvidence([]); setFieldErrors({});
     navigate("/staff/field/" + type);
   }
+  // Save through the active adapter and report success only when the entry is acknowledged.
   async function submitFieldEntry(entry, onSaved, message) {
     submissionInFlight.current = true;
     setSaving(true); setFieldErrors({});
@@ -72,10 +79,13 @@ export function FieldApp() {
       setSaving(false);
     }
   }
+  // Update the chosen form field without mutating the current React state object.
   const update = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+  // Validate the visit form and save the captured field record without discarding rejected input.
   const saveRecord = async (event) => {
     event.preventDefault();
     if (submissionInFlight.current || !canSubmit) return;
+    // Connected visits require an online acknowledgment; keeping the form open retains unsent input in this screen.
     if (!isDemo && !isOnline) return notify("Connect to the internet before submitting. Keep this form open to retain your entries.");
     if (!form.title.trim() || !form.community.trim() || !form.site.trim()) return notify("Add a record title, community, and school or station.");
     if (!form.participantConsent) return notify("Record participant consent before saving this entry.");
@@ -89,6 +99,7 @@ export function FieldApp() {
       setEvidence([]);
     }, isDemo ? "Saved on this phone. It will wait here until sync is available." : "Field entry sent to the staff service.");
   };
+  // Save the field note using its existing draft identity and retain input when saving fails.
   const saveNote = async (event) => {
     event.preventDefault();
     if (!isDemo || submissionInFlight.current || !canSubmit || !note.trim()) return;
@@ -98,6 +109,7 @@ export function FieldApp() {
       setNote("");
     }, isDemo ? "Note saved on this phone." : "Field note submitted to the staff service.");
   };
+  // Retry pending entries through the active adapter and refresh the displayed sync state.
   const sync = async () => {
     if (submissionInFlight.current || !fieldSyncReady || !can("field.sync")) return;
     if (!isOnline) return notify("You’re offline. Try syncing again when connected.");
@@ -117,6 +129,7 @@ export function FieldApp() {
       setSaving(false);
     }
   };
+  // Apply the selected conflict version through the adapter before refreshing the entry list.
   const resolveConflict = async (entry, choice) => {
     if (!isDemo || !can("field.sync")) return;
     const local = choice === "local";

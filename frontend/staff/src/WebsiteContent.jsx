@@ -1,3 +1,4 @@
+// The staff React website editor edits fixed text sections and coordinates story/photo tools, preserving revisions so stale text cannot overwrite newer work.
 import React, { useEffect, useState } from "react";
 import { useApp } from "./context.jsx";
 import { request } from "./api.js";
@@ -5,6 +6,7 @@ import { HomepagePhoto } from "./HomepagePhoto.jsx";
 import { ProjectStories } from "./ProjectStories.jsx";
 
 // The page and section choices are fixed. This form changes words, not the layout.
+// Manage the fixed-section text editor and related photo/story panels, protecting unsaved changes and revisions.
 export function WebsiteContent() {
   const { role } = useApp();
   const admin = role === "Admin";
@@ -44,6 +46,7 @@ export function WebsiteContent() {
     return () => controller.abort();
   }, [admin]);
 
+  // Load the chosen catalog section and its revision into the website editor form.
   function select(nextPage, nextSection) {
     const targetPage = pages.find((item) => item.key === nextPage);
     const target = targetPage?.sections.find(
@@ -58,10 +61,12 @@ export function WebsiteContent() {
     setFields({});
     setMessage("");
   }
+  // Defer section navigation when unsaved edits need a user decision.
   function choose(nextPage, nextSection) {
     if (dirty) setPending({ page: nextPage, section: nextSection });
     else select(nextPage, nextSection);
   }
+  // Save trimmed section text with its expected revision, preserving edits when the server reports a conflict.
   async function save(event) {
     event.preventDefault();
     if (busy || !section) return;
@@ -70,6 +75,7 @@ export function WebsiteContent() {
     setFields({});
     setMessage("");
     try {
+      // Send the saved section revision with edited text so a newer staff edit can be rejected as a conflict rather than overwritten.
       const title = form.title.trim();
       const body = form.body.trim();
       const result = await request(

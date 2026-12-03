@@ -1,3 +1,4 @@
+// Staff/field verification uses Node.js to check built field-shell caching, offline reload and route isolation in a local browser. Fixtures are test evidence, not proof of deployed services.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile, stat, mkdir, writeFile } from "node:fs/promises";

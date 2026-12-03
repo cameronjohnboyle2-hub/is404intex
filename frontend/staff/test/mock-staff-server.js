@@ -1,3 +1,4 @@
+// Staff/field verification uses Node.js to check fictional cookie-session, permission and delayed-save HTTP responses for staff UI verification. Fixtures are test evidence, not proof of deployed services.
 import { createServer, request as httpRequest } from "node:http";
 
 export const makeFeeRecord = (overrides = {}) => ({

@@ -1,3 +1,4 @@
+// Staff/field verification uses React Testing Library and Vitest to check React image preparation, consent and confirmed photo changes. Fixtures are test evidence, not proof of deployed services.
 import React from 'react';
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 import {render,screen,waitFor} from '@testing-library/react';

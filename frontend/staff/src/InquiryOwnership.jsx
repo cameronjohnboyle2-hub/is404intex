@@ -1,7 +1,9 @@
+// The staff React inquiry panel manages assignment, removal requests and notification previews through the shared authenticated request helper.
 import React, { useEffect, useState } from 'react';
 import { useApp } from './context.jsx';
 import { request as staffRequest } from './api.js';
 
+// Render permitted inquiry assignment/removal actions and local notification previews for the selected record.
 export function InquiryOwnership({ inquiry, refresh, notify }) {
   const { can } = useApp();
   const admin = can('inquiry.assign');
@@ -13,9 +15,11 @@ export function InquiryOwnership({ inquiry, refresh, notify }) {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Forward the supplied path, method and body through the shared authenticated staff request helper.
   async function request(url, method = 'GET', body) {
     return staffRequest(url, { method, body });
   }
+  // Load the inquiry notification previews and Admin assignment/removal options and update React state after the service responds.
   async function load() {
     setPreviews((await request(base + '/notifications')).items);
     if (admin) {
@@ -29,6 +33,7 @@ export function InquiryOwnership({ inquiry, refresh, notify }) {
     setOwner(inquiry.ownerId || '');
     load().catch(error => setError(error.message));
   }, [inquiry.id, inquiry.ownerId, inquiry.removalRequestedAt, admin]);
+  // Submit an inquiry action once and distinguish a failed write from a confirmed write whose refresh failed.
   async function act(url, body, message) {
     setBusy(true); setError('');
     try {
