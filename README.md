@@ -1,5 +1,9 @@
 # SRCA INTEX Project
 
+## Brand assets
+
+The SR&C logo combines a teal water drop, golden rising sun, and green leaf above the stacked Solomon / Rise & Care / ASSOCIATION wordmark. The [SVG masters, transparent PNGs, and vector PDFs](frontend/public-site/public/brand/) are included in the submission code zip at `frontend/public-site/public/brand/`. Use `srnc-wordmark-color.svg` for the full lockup and `srnc-mark-color.svg` for compact placements. Both have black and white versions and come with 512 px mark and 1200 px wide lockup PNGs. The public favicon uses the same mark. See [BRAND.md](frontend/public-site/BRAND.md) for palette, usage, and export instructions.
+
 Thursday’s remaining work for Lex and Nolan is in [What Lex and Nolan still need to do](docs/LEX_NOLAN_DEADLINE_HANDOFF.md).
 
 ## Shared test database

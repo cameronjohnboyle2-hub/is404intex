@@ -8,7 +8,7 @@
         {
           "key": "hero",
           "label": "Main heading and lead photo",
-          "title": "A future with dignity,\nfaith, and self-reliance.",
+          "title": "Locally led support for Solomon Islands families.",
           "body": "Solomon Rise and Care works alongside families and communities in the Solomon Islands through education, safe homes, clean water, and humanitarian support.",
           "image": true,
           "legacySlot": "mission"
@@ -25,37 +25,37 @@
           "key": "pillar-education",
           "label": "Education",
           "title": "Education",
-          "body": "Helping children and young people take part in learning."
+          "body": "School fees and essentials to help learners continue their education."
         },
         {
           "key": "pillar-basic-needs",
           "label": "Safe homes and clean water",
           "title": "Safe homes and clean water",
-          "body": "Practical support for safer homes, water, sanitation, and urgent needs."
+          "body": "Home repairs, clean water, sanitation, and emergency support."
         },
         {
           "key": "pillar-livelihoods",
           "label": "Livelihoods",
           "title": "Livelihoods",
-          "body": "Building capacity for families to sustain their own progress."
+          "body": "Supporting self-reliance through community participation."
         },
         {
           "key": "results",
           "label": "Results introduction",
-          "title": "What we can account for.",
-          "body": "Public results are drawn from reviewed records. Receipts and personal details remain private."
+          "title": "Reviewed results",
+          "body": "Receipts and personal details remain private."
         },
         {
           "key": "map",
           "label": "Impact map introduction",
-          "title": "Community-led work across the Solomon Islands.",
-          "body": "Project locations and profiles will appear when details are approved for public sharing."
+          "title": "Where we work",
+          "body": "Approved project locations will appear here."
         },
         {
           "key": "support",
           "label": "Support invitation",
-          "title": "What could we\nmake possible together?",
-          "body": "Tell us what you have in mind. Our team will follow up about a next step."
+          "title": "How would you\nlike to help?",
+          "body": "Each option opens our inquiry form with your choice already selected."
         },
         {
           "key": "community-update",

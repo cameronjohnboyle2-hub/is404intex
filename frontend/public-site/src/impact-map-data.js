@@ -1,5 +1,13 @@
 const PUBLIC_TYPES = new Set(['project', 'business']);
 
+export const DEFAULT_PUBLIC_IMPACT_FEED_URL = '/api/public/impact';
+
+// The same-site default lets production builds load the approved feed without a local .env file.
+export function configuredImpactFeedUrl(envValue) {
+  const trimmed = typeof envValue === 'string' ? envValue.trim() : '';
+  return trimmed || DEFAULT_PUBLIC_IMPACT_FEED_URL;
+}
+
 const SOLOMON_ISLANDS_BOUNDS = Object.freeze({
   west: 155.2,
   east: 167.8,

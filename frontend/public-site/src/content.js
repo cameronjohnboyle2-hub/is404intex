@@ -4,7 +4,7 @@ import localSampleResults from './sample-results.js';
 const content = {
   organization: 'Solomon Rise & Care Association',
   eyebrow: 'Solomon Islands / community rooted',
-  headline: 'A future with dignity,\nfaith, and self-reliance.',
+  headline: 'Locally led support for Solomon Islands families.',
   mission:
     'Solomon Rise and Care works alongside families and communities in the Solomon Islands through education, safe homes, clean water, and humanitarian support.',
   vision:
@@ -158,9 +158,7 @@ export function normalizePublicContent(payload) {
 }
 
 export function publicContentEndpoint() {
-  let endpoint = import.meta.env?.VITE_PUBLIC_CONTENT_FEED_ENDPOINT;
-  if (!endpoint && import.meta.env?.VITE_LOCAL_HOME_CONTENT === 'true') {
-    endpoint = '/api/public-content';
-  }
+  // Fetch reviewed results from the same-origin API even in builds without a Vite override.
+  const endpoint = import.meta.env?.VITE_PUBLIC_CONTENT_FEED_ENDPOINT || '/api/public-content';
   return sameOriginFeedPath(endpoint, window.location.origin);
 }

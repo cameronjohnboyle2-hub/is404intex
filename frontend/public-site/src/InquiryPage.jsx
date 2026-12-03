@@ -177,7 +177,7 @@ export default function InquiryPage() {
       {submitError && <p className="inquiry-submit-error" role="alert" tabIndex="-1" ref={alertRef}>{submitError}</p>}
       {status === 'invalid' && <p className="inquiry-summary-error" role="status">Please check the fields marked above.</p>}
       <div className="inquiry-submit-row">
-        <button className="inquiry-submit" type="submit" disabled={status === 'submitting'}>
+        <button className="btn inquiry-submit" type="submit" disabled={status === 'submitting'}>
           {status === 'submitting' ? 'Sending…' : endpointAvailable ? 'Send inquiry' : 'Submission unavailable'} <span aria-hidden="true">↗</span>
         </button>
         <p>Your information is used to respond to this inquiry. It is not saved by this page.</p>

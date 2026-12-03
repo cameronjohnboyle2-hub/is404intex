@@ -9,14 +9,14 @@
   text-align: center;
 }
 .inquiry-kicker {
-  font: 10px var(--mono, monospace);
+  font: 13px var(--mono, monospace);
   letter-spacing: 0.07em;
   text-transform: uppercase;
 }
 .inquiry-heading h1 {
   margin: 18px 0;
-  font: 400 clamp(42px, 6vw, 70px) / 1 var(--serif, Georgia, serif);
-  letter-spacing: -0.045em;
+  font: 400 clamp(42px, 6vw, 70px) / 1.12 var(--serif, Georgia, serif);
+  letter-spacing: -.025em;
 }
 .inquiry-heading > p:last-child {
   max-width: 600px;
@@ -45,7 +45,7 @@
   border-bottom: 2px solid var(--ink, #20211e);
   padding: 0 0 12px;
   margin: 0 0 22px;
-  font: 10px var(--mono, monospace);
+  font: 13px var(--mono, monospace);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -79,7 +79,7 @@
 .inquiry-choice-group legend small {
   margin-left: 6px;
   color: var(--muted, #555a54);
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 400;
 }
 .inquiry-field input,
@@ -137,7 +137,7 @@
   padding: 13px;
   border: 1px solid var(--line, #b9b9ad);
   background: rgb(255 255 255 / 46%);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.45;
   cursor: pointer;
 }
@@ -157,7 +157,7 @@
   margin: 26px 0;
 }
 .inquiry-hint {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted, #555a54);
   line-height: 1.45;
 }
@@ -173,12 +173,12 @@
   display: flex;
   align-items: flex-start;
   gap: 11px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
 }
 .inquiry-error {
   color: #85261e;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.45;
 }
 .inquiry-submit-error,
@@ -187,7 +187,7 @@
   border-left: 3px solid #85261e;
   background: #faecea;
   color: #672019;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
 }
 .inquiry-submit-row {
@@ -197,22 +197,7 @@
   margin-top: 24px;
 }
 .inquiry-submit {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 26px;
   min-width: 190px;
-  min-height: 50px;
-  padding: 0 17px;
-  border: 1px solid var(--ink, #20211e);
-  background: var(--yellow, #f4e846);
-  color: var(--ink, #20211e);
-  font: 600 13px inherit;
-  cursor: pointer;
-}
-.inquiry-submit:focus-visible {
-  outline: 3px solid #235e4a;
-  outline-offset: 3px;
 }
 .inquiry-submit:disabled {
   cursor: not-allowed;
@@ -223,7 +208,7 @@
 .inquiry-submit-row > p {
   max-width: 360px;
   color: var(--muted, #555a54);
-  font-size: 10px;
+  font-size: 13px;
   line-height: 1.5;
 }
 .inquiry-success {
@@ -238,7 +223,7 @@
   outline-offset: 4px;
 }
 .inquiry-success h2 {
-  font: 400 34px/1.1 var(--serif, Georgia, serif);
+  font: 400 34px/1.12 var(--serif, Georgia, serif);
 }
 .inquiry-success p:not(.inquiry-kicker) {
   line-height: 1.6;
@@ -248,7 +233,7 @@
 .inquiry-contact-note > a {
   display: inline-block;
   margin-top: 12px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -262,7 +247,7 @@
   margin: 48px auto 0;
   padding-top: 16px;
   border-top: 1px solid var(--line, #b9b9ad);
-  font-size: 10px;
+  font-size: 13px;
 }
 .inquiry-contact-note p {
   margin: 0;
@@ -275,7 +260,7 @@
   gap: 16px;
 }
 .inquiry-contact-note nav a {
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -295,10 +280,10 @@
     font-size: 46px;
   }
   .inquiry-heading > p:last-child {
-    font-size: 13px;
+    font-size: var(--body-size);
   }
   .inquiry-form-intro {
-    font-size: 9px;
+    font-size: 13px;
     align-items: flex-start;
   }
   .inquiry-form-intro span:last-child {
