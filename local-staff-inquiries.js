@@ -1,12 +1,15 @@
+// The staff inquiry API uses Express and PostgreSQL for ownership, follow-up, Admin CSV exports and local notification previews; previews do not send email.
 const { sendError, databaseError, recordId } = require('./api-errors');
 // Staff inquiry workflows use the authenticated staff identity supplied by access middleware.
 const { randomBytes } = require('node:crypto');
 const { normalizeRole } = require('./local-permissions');
 
+// Join available name parts into a display label without empty placeholders.
 function fullName(firstName, lastName) {
   return [firstName, lastName].filter(Boolean).join(' ');
 }
 
+// Map a database inquiry and owner details to the staff response shape.
 function serializeInquiry(inquiry) {
   return {
     id: inquiry.inquiry_id,
@@ -31,6 +34,7 @@ function serializeInquiry(inquiry) {
   };
 }
 
+// Quote a CSV cell and neutralize spreadsheet formula prefixes in user-supplied text.
 function escapeCsvCell(value) {
   let text = String(value ?? '');
   // A leading quote keeps spreadsheet applications from evaluating contact input as formulas.
@@ -38,6 +42,7 @@ function escapeCsvCell(value) {
   return '"' + text.replaceAll('"', '""') + '"';
 }
 
+// Return inquiry fields in the export column order before CSV escaping.
 function inquiryCsvRow(inquiry) {
   return [
     fullName(inquiry.first_name, inquiry.last_name),
@@ -54,13 +59,16 @@ function inquiryCsvRow(inquiry) {
   ];
 }
 
+// Build and return an Express router using the injected database/access helpers for this local staff inquiries workflow.
 module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin) {
   const router = express.Router();
 
+  // Check the authenticated database role rather than a browser-supplied role.
   function isAdmin(req) {
     return normalizeRole(req.localStaff?.staff_role) === 'Admin';
   }
 
+  // Read and optionally lock an inquiry, rejecting access when the actor lacks ownership or Admin rights.
   async function checkOwnership(client, req, lock = true) {
     const result = await client.query(`
       SELECT inquiry_owner_staff_id FROM srca_demo.inquiry WHERE inquiry_id=$1
@@ -72,6 +80,7 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
     }
   }
 
+  // Read inquiries with role/ownership restrictions and return the inbox items and response summary.
   async function listInquiries(req, res) {
     try {
       const { rows } = await pool.query(`
@@ -102,6 +111,7 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
     }
   }
 
+  // Read exportable inquiry rows and stream a CSV response; route middleware restricts this action to Admins.
   async function exportInquiries(req, res) {
     try {
       const { rows } = await pool.query(`
@@ -128,6 +138,7 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
     }
   }
 
+  // Return active staff eligible for assignment without exposing their login credentials.
   async function listAssignableStaff(_req, res) {
     try {
       const { rows } = await pool.query(`
@@ -147,6 +158,7 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
     }
   }
 
+  // Return stored notification previews after checking inquiry ownership; no email is sent.
   async function listNotificationPreviews(req, res) {
     try {
       await checkOwnership(pool, req, false);
@@ -166,6 +178,7 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
     }
   }
 
+  // Validate the proposed owner and save assignment, audit and notification-preview changes transactionally.
   async function assignInquiry(req, res) {
     if (!isSameOrigin(req, req.headers.origin)) {
       return sendError(res, 403, 'Request origin could not be verified.');
@@ -177,6 +190,7 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
     let client;
     try {
       client = await pool.connect();
+      // Keep related data, consent and audit changes in one transaction so a failed step cannot leave a partially completed action.
       await client.query('BEGIN');
       await checkOwnership(client, req);
       // Lock eligibility while assignment, audit and local notification preview are saved together.
@@ -235,6 +249,7 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
     }
   }
 
+  // Record an assigned Editor's removal request after origin, role and ownership checks.
   async function requestRemoval(req, res) {
     if (!isSameOrigin(req, req.headers.origin)) return sendError(res, 403, 'Request origin could not be verified.');
     if (normalizeRole(req.localStaff.staff_role) !== 'Editor') return sendError(res, 403, 'Only an assigned Editor can request removal.');
@@ -260,6 +275,7 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
     } finally { if (client) client.release(); }
   }
 
+  // Return pending removal requests for the requested inquiry to authorized staff.
   async function listRemovalRequests(req, res) {
     try {
       const result = await pool.query(`
@@ -271,6 +287,7 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
     } catch { sendError(res, 503, 'Removal requests unavailable.'); }
   }
 
+  // Lock the inquiry and save a removal-request decision and audit entry in one transaction.
   async function declineRemoval(req, res) {
     if (!isSameOrigin(req, req.headers.origin)) return sendError(res, 403, 'Request origin could not be verified.');
     let client;
@@ -292,6 +309,7 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
     } finally { if (client) client.release(); }
   }
 
+  // Verify origin and ownership, then save the response timestamp and its audit record atomically.
   async function markResponded(req, res) {
     if (!isSameOrigin(req, req.headers.origin)) {
       return sendError(res, 403, 'Request origin could not be verified.');
@@ -329,14 +347,23 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
     }
   }
 
+  // List role-filtered inquiries and response counts through the authenticated inbox handler.
   router.get('/staff/inquiries', access.read, listInquiries);
+  // Require the Admin export capability before returning escaped inquiry CSV.
   router.get('/staff/inquiries-export', access.export, exportInquiries);
+  // Return active staff who can own inquiries, using the assignment capability gate.
   router.get('/staff/assignable-staff', access.assign, listAssignableStaff);
+  // Return permitted local notification previews for this inquiry without sending email.
   router.get('/staff/inquiries/:id/notifications', access.manage, recordId(), listNotificationPreviews);
+  // Require assignment permission and update the owner with an audit entry and local notification preview.
   router.post('/staff/inquiries/:id/assign', access.assign, recordId(), express.json({ limit: '4kb' }), assignInquiry);
+  // Let an assigned Editor request removal while leaving the actual decision to an Admin.
   router.post('/staff/inquiries/:id/removal-request', access.requestRemoval, recordId(), express.json({ limit: '4kb' }), requestRemoval);
+  // List pending removal requests behind the assignment/Admin access gate.
   router.get('/staff/inquiries/:id/removal-requests', access.assign, recordId(), listRemovalRequests);
+  // Save an Admin decision on the specified pending removal request.
   router.post('/staff/inquiries/:id/removal-requests/:requestId/decline', access.assign, recordId(), recordId('requestId'), declineRemoval);
+  // Mark a permitted inquiry as responded after ownership and origin validation.
   router.patch('/staff/inquiries/:id', access.manage, recordId(), express.json({ limit: '4kb' }), markResponded);
   return router;
 };

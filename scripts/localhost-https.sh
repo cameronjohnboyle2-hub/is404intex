@@ -1,4 +1,5 @@
 #!/bin/sh
+# The API development launcher uses POSIX shell and OpenSSL for a reusable local HTTPS certificate so secure browser features can be tested.
 set -eu
 
 # Keep the development key private and reuse the certificate between runs.

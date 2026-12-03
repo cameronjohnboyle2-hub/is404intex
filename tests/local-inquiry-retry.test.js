@@ -1,3 +1,4 @@
+// API/database verification uses Node.js to check idempotent inquiry retry handling against local PostgreSQL. Fixtures are test evidence, not proof of deployed services.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');

@@ -1,26 +1,32 @@
+// The website text API uses Express and parameterized PostgreSQL queries so Admins can edit approved page sections without changing layout or navigation.
 // Fixed page sections only: Admins edit words without changing page layout or links.
 const { randomUUID } = require("node:crypto");
 const { normalizeRole } = require("./local-permissions");
 const { sendError, databaseError } = require("./api-errors");
 const catalog = require("./public-page-sections.json");
 
+// Derive a stable content key from the fixed page and section identifiers.
 function contentId(page, section) {
   return `simple-site-${page}-${section}`;
 }
+// Convert a saved timestamp to its ISO revision token, or return null when no revision exists.
 function revision(value) {
   return value ? new Date(value).toISOString() : null;
 }
+// Look up an allowed catalog page/section pair and return null for unknown edit targets.
 function definition(pageKey, sectionKey) {
   const page = catalog.pages.find((item) => item.key === pageKey);
   const section = page?.sections.find((item) => item.key === sectionKey);
   return section ? { page, section } : null;
 }
 
+// Merge catalog defaults, legacy homepage text and published saved sections; return revision tokens for editing.
 async function readPages(db) {
   const pages = structuredClone(catalog.pages);
   const ids = pages.flatMap((page) =>
     page.sections.map((section) => contentId(page.key, section.key)),
   );
+  // Bind catalog content IDs as values rather than concatenating editable browser input into SQL.
   const saved = await db.query(
     `SELECT content_id,content_title,content_live_text,content_draft_saved_at
     FROM srca_demo.content WHERE content_id=ANY($1::text[])
@@ -57,6 +63,7 @@ async function readPages(db) {
   return pages;
 }
 
+// Build and return an Express router using the injected database/access helpers for this simple site content workflow.
 module.exports = function simpleSiteContent(
   express,
   pool,
@@ -64,6 +71,7 @@ module.exports = function simpleSiteContent(
   sameOrigin,
 ) {
   const router = express.Router();
+  // Return published fixed-section copy and the eligible homepage photo without private editor metadata.
   router.get("/public/site-content", async (_req, res) => {
     try {
       const pages = await readPages(pool);
@@ -74,6 +82,7 @@ module.exports = function simpleSiteContent(
       databaseError(res, error, "Website text is temporarily unavailable.");
     }
   });
+  // Require an Admin and return the fixed page catalog with current saved text and edit revisions.
   router.get("/staff/site-content", requireStaff, async (req, res) => {
     if (normalizeRole(req.localStaff.staff_role) !== "Admin")
       return sendError(res, 403, "Only an Admin can edit website pages.");
@@ -85,6 +94,7 @@ module.exports = function simpleSiteContent(
       databaseError(res, error, "Website text is temporarily unavailable.");
     }
   });
+  // Require an Admin, a known section and its current revision before publishing new bounded text.
   router.patch(
     "/staff/site-content/:page/:section",
     requireStaff,

@@ -1,3 +1,4 @@
+// API/database verification uses Node.js to check development-only login guards and staff identity validation. Fixtures are test evidence, not proof of deployed services.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const localTestLogin = require("../local-test-login");

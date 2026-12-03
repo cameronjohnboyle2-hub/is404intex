@@ -1,3 +1,4 @@
+// The local homepage-photo API uses Express, Sharp and PostgreSQL to validate images and sharing consent. Files use local disk; this is not persistent cloud media storage.
 // Only the existing homepage lead-photo area uses this upload workflow.
 const fs = require("node:fs/promises");
 const path = require("node:path");
@@ -6,17 +7,21 @@ const sharp = require("sharp");
 const { normalizeRole } = require("./local-permissions");
 const { sendError, databaseError } = require("./api-errors");
 
+// Local disk is a development storage boundary; these files are not replicated or durable across cloud instances.
 const uploadRoot = path.resolve(__dirname, ".local-uploads/simple-site");
 const slotId = "simple-site-home-photo";
 const pageId = "simple-site-home";
 const maximumBytes = 8 * 1024 * 1024;
+// Create an error carrying an HTTP status for the route error handler.
 function problem(status, message) {
   return Object.assign(new Error(message), { statusCode: status });
 }
+// Return a path under the local upload directory only for an allowed generated WebP filename.
 function filePath(key) {
   if (typeof key !== "string" || !/^[a-f0-9-]+\.webp$/.test(key)) return null;
   return path.join(uploadRoot, key);
 }
+// Read the photo currently linked to the fixed homepage slot, or return null.
 async function selectedPhoto(db) {
   return (
     (
@@ -28,6 +33,7 @@ async function selectedPhoto(db) {
     ).rows[0] || null
   );
 }
+// Compare recorded consent with upload attestations, including required guardian permission for each child.
 async function consentState(db, photo) {
   const consent = (
     await db.query(
@@ -77,6 +83,7 @@ async function consentState(db, photo) {
     .digest("hex");
   return { valid, fingerprint };
 }
+// Return the current homepage photo only when its publication and consent checks allow public display.
 async function readHomepagePhoto(db) {
   const photo = await selectedPhoto(db);
   if (
@@ -115,6 +122,7 @@ async function readHomepagePhoto(db) {
     alt: photo.photo_alt_text,
   };
 }
+// Insert an actor, action and entity audit record through the supplied database connection.
 async function audit(
   db,
   staffId,
@@ -136,6 +144,7 @@ async function audit(
     ],
   );
 }
+// Return validation errors for image description and per-person sharing-permission metadata.
 function metadataErrors(body) {
   if (
     !body ||
@@ -184,6 +193,7 @@ function metadataErrors(body) {
   return null;
 }
 
+// Build and return an Express router using the injected database/access helpers for this homepage photo workflow.
 module.exports = function homepagePhoto(
   express,
   pool,
@@ -191,6 +201,7 @@ module.exports = function homepagePhoto(
   sameOrigin,
 ) {
   const router = express.Router();
+  // Allow only an authenticated Admin to continue to the protected operation.
   function admin(req, res, next) {
     if (normalizeRole(req.localStaff?.staff_role) !== "Admin")
       return sendError(
@@ -200,11 +211,13 @@ module.exports = function homepagePhoto(
       );
     next();
   }
+  // Reject a state-changing browser request whose origin cannot be verified.
   function origin(req, res, next) {
     if (!sameOrigin(req, req.headers.origin))
       return sendError(res, 403, "Request origin could not be verified.");
     next();
   }
+  // Return the current homepage photo and permission metadata to the authenticated Admin editor.
   router.get(
     "/staff/homepage-photo",
     requireStaff,
@@ -233,6 +246,7 @@ module.exports = function homepagePhoto(
       }
     },
   );
+  // Validate/re-encode the image and per-person permission, then replace the homepage slot with audit metadata.
   router.post(
     "/staff/homepage-photo",
     requireStaff,
@@ -381,6 +395,7 @@ module.exports = function homepagePhoto(
       }
     },
   );
+  // Withdraw the expected current photo after Admin and origin checks so a stale editor cannot remove its replacement.
   router.delete(
     "/staff/homepage-photo",
     requireStaff,
@@ -431,6 +446,7 @@ module.exports = function homepagePhoto(
       }
     },
   );
+  // Deliver the currently public, consented homepage image without exposing the local storage path.
   router.get("/public/site-photo", async (_req, res) => {
     try {
       const publicPhoto = await readHomepagePhoto(pool);

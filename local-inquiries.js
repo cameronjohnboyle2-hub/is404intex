@@ -1,3 +1,4 @@
+// The guarded public inquiry API uses Express and PostgreSQL to save consented contact requests with bounded input, rate limits and retry protection.
 const { sendError, databaseError } = require('./api-errors');
 // Local-only proof of the inquiry-to-PostgreSQL workflow.
 const { createApplicationPool, applicationConnectionOptions } = require('./database/connection');
@@ -11,11 +12,13 @@ const ranges = {
   '2500-9999': [2500, 9999], '10000-plus': [10000, null], 'discuss': [null, null],
 };
 
+// Build and return an Express router using the injected database/access helpers for this local inquiries workflow.
 function localInquiryRouter(express, { pool: injectedPool } = {}) {
   applicationConnectionOptions();
   const pool = injectedPool || createApplicationPool();
   const router = express.Router();
   const submissionWindows = new Map();
+  // Enforce same-origin form submission and bounded per-address rate limits before parsing/persisting the inquiry.
   function protectSubmission(req, res, next) {
     // A browser form must submit to its own origin; never trust forwarded headers.
     let origin;
@@ -41,6 +44,7 @@ function localInquiryRouter(express, { pool: injectedPool } = {}) {
     next();
   }
   // Only projects explicitly marked published and map-visible may appear here.
+  // Return map locations only for published projects explicitly marked map-visible.
   router.get('/public/impact', async (_req, res) => {
     try {
       const { rows } = await pool.query(`SELECT project_id, project_name, project_summary,
@@ -59,6 +63,7 @@ function localInquiryRouter(express, { pool: injectedPool } = {}) {
       sendError(res, 503, 'Impact feed unavailable.');
     }
   });
+  // Validate the rate-limited consented form and save its inquiry, selected interests and notification preview atomically.
   router.post('/inquiries', protectSubmission, express.json({ limit: '16kb' }), async (req, res) => {
     const body = req.body;
     const fields = {};
@@ -85,6 +90,7 @@ function localInquiryRouter(express, { pool: injectedPool } = {}) {
     let client;
     try {
       client = await pool.connect();
+      // Keep related data, consent and audit changes in one transaction so a failed step cannot leave a partially completed action.
       await client.query('BEGIN');
       if (body.requestId) {
         // Serialize retries; the audit stores a hash, never another copy of the message.

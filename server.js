@@ -1,3 +1,4 @@
+// The Express/Node.js entry point serves both React applications and staff authentication from one origin so cookie sessions and API permissions share a boundary.
 require("dotenv").config();
 
 const http = require("node:http");
@@ -53,6 +54,7 @@ let localStaffPool;
 if (localStaffAuth) {
   localStaffPool = require('./database/connection').createApplicationPool();
 }
+// Look up one active staff record by normalized email; ambiguous matches do not authenticate.
 async function findLocalStaff(email) {
   const result = await localStaffPool.query(
     'SELECT staff_id, staff_first_name, staff_last_name, staff_email, staff_role FROM srca_demo.staff WHERE lower(trim(staff_email)) = $1 AND staff_access_active = true LIMIT 2',
@@ -60,13 +62,16 @@ async function findLocalStaff(email) {
   );
   return result.rows.length === 1 ? result.rows[0] : null;
 }
+// Sessions live only in this Node.js process; restart or another instance does not share this in-memory session map.
 const sessionCookieName = localHttp ? "src_staff_local_http_session" : "src_staff_session";
 const sessions = new Map();
 const passwordFailures = new Map();
 const sessionLifetimeMs = 8 * 60 * 60 * 1000;
 const passwordLockoutMs = 15 * 60 * 1000;
+// Mark cookies Secure for HTTPS/production; the isolated loopback HTTP mode uses a separate cookie name.
 const secureCookie = localHttps || process.env.NODE_ENV === "production" ? "; Secure" : "";
 
+// Reuse a local TLS key/certificate or create them with OpenSSL for development HTTPS.
 function ensureLocalTlsCertificate() {
   if (existsSync(localTlsKey) && existsSync(localTlsCertificate)) return;
 
@@ -80,6 +85,7 @@ function ensureLocalTlsCertificate() {
   ], { stdio: "ignore" });
 }
 
+// Serialize an HTTP JSON response with no-store and content-type protections.
 function sendJson(response, status, body, headers = {}) {
   if (body?.error) body = { ...errorBody(status, body.error), ...body };
   response.writeHead(status, {
@@ -91,6 +97,7 @@ function sendJson(response, status, body, headers = {}) {
   response.end(JSON.stringify(body));
 }
 
+// Read a bounded request body and reject oversized or malformed JSON before authentication uses it.
 function readJson(request, maxBytes = 16_384) {
   return new Promise((resolve, reject) => {
     let body = "";
@@ -113,6 +120,7 @@ function readJson(request, maxBytes = 16_384) {
   });
 }
 
+// Extract the named cookie value from a request without accepting a partial cookie-name match.
 function cookieValue(request, name) {
   const prefix = `${name}=`;
   return (request.headers.cookie || "")
@@ -122,6 +130,7 @@ function cookieValue(request, name) {
     ?.slice(prefix.length);
 }
 
+// Compare the browser origin to the actual request scheme/host and reject invalid or missing origins.
 function isSameOrigin(request, origin) {
   if (!origin || !request.headers.host) return false;
   try {
@@ -132,6 +141,7 @@ function isSameOrigin(request, origin) {
   }
 }
 
+// Verify staff access, create an expiring in-memory session and set its browser cookie after sign-in.
 async function startStaffSession(response, provider, email, name) {
   let staff = null;
   if (localStaffAuth && provider === 'Email and password') {
@@ -157,6 +167,7 @@ async function startStaffSession(response, provider, email, name) {
   });
 }
 
+// Validate submitted credentials and throttle failures before establishing an authorized staff session.
 async function signInWithPassword(request, response) {
   if (!localStaffAuth && (!staffEmails.size || !Object.keys(staffPasswordHashes).length)) {
     sendJson(response, 503, { error: "Traditional sign-in is not configured on the server." });
@@ -204,6 +215,7 @@ async function signInWithPassword(request, response) {
   }
 }
 
+// Call the Facebook Graph API with an HMAC proof so the server authenticates its token use.
 async function facebookGraph(pathname, params, bearer) {
   const url = new URL(pathname, "https://graph.facebook.com/v25.0/");
   url.search = new URLSearchParams(params);
@@ -222,6 +234,7 @@ async function facebookGraph(pathname, params, bearer) {
   return result.json();
 }
 
+// Verify Facebook identity and staff eligibility before creating a cookie session.
 async function signInWithFacebook(request, response) {
   if (!facebookAppId || !facebookAppSecret || !staffEmails.size) {
     sendJson(response, 503, { error: "Facebook sign-in needs FACEBOOK_APP_ID, FACEBOOK_APP_SECRET, and STAFF_EMAILS on the server." });
@@ -261,10 +274,12 @@ async function signInWithFacebook(request, response) {
   }
 }
 
+// Dispatch authentication/session requests before Express serves application APIs and static pages.
 async function handleRequest(request, response) {
   const url = new URL(request.url, `http://${request.headers.host || "localhost"}`);
   const pathname = url.pathname;
 
+  // Reject cross-origin sign-in before reading credentials to prevent browser requests from creating an unintended session.
   if (request.method === "POST" && ["/auth/google", "/auth/facebook", "/auth/password"].includes(pathname)) {
     if (localStaffAuth && pathname !== "/auth/password") {
       sendJson(response, 503, { error: "Use local email and password sign-in for local database testing." });
@@ -405,6 +420,7 @@ if (localStaffAuth) app.use((_req, res, next) => {
 });
 // These routes are local-only and recheck the staff record for every request.
 if (localStaffAuth) {
+  // Recheck the cookie session and active database account before attaching the staff identity to the request.
   async function requireLocalStaff(req, res, next) {
     const sessionId = cookieValue(req, sessionCookieName);
     const session = sessionId && sessions.get(sessionId);
@@ -428,9 +444,10 @@ if (localStaffAuth) {
   }
 
   // Every protected operation checks its capability on the server, not just in React.
+  // Return middleware that authenticates staff and checks a named server-side capability.
   function requirePermission(permission) {
-    return function checkPermission(req, res, next) {
-      requireLocalStaff(req, res, function staffVerified() {
+    return /* Authenticate the current database-backed staff identity and deny missing capabilities before continuing. */ function checkPermission(req, res, next) {
+      requireLocalStaff(req, res, /* Check the required capability after staff authentication has successfully refreshed the identity. */ function staffVerified() {
         const capabilities = permissionsForRole(req.localStaff.staff_role);
         if (capabilities[permission] !== true) {
           return sendError(res, 403, 'Your role cannot perform this action.');
@@ -440,8 +457,9 @@ if (localStaffAuth) {
     };
   }
 
+  // Return middleware allowing global inquiry access or a capability whose record ownership is checked by the route.
   function requireInquiryPermission(globalPermission, ownedPermission) {
-    return function checkInquiryPermission(req, res, next) {
+    return /* Authenticate staff and require either global inquiry rights or the owned-record capability. */ function checkInquiryPermission(req, res, next) {
       requireLocalStaff(req, res, () => {
         const capabilities = permissionsForRole(req.localStaff.staff_role);
         if (capabilities[globalPermission] || capabilities[ownedPermission]) return next();
@@ -450,6 +468,7 @@ if (localStaffAuth) {
     };
   }
 
+  // Mount Admin account management with a callback that invalidates sessions after access changes.
   app.use('/api', require('./staff-management')(
     express, localStaffPool, requirePermission('staff.manage'), isSameOrigin,
     staffId => {
@@ -482,12 +501,19 @@ if (localStaffAuth) {
   const publicContentRouter = require('./local-public-content')(
     express, localStaffPool, mediaRouter.readPublicItem,
   );
+  // Mount the guarded draft/live text workflow under the shared API prefix.
   app.use('/api', contentRouter);
+  // Mount local fictional media review without implying connected upload storage.
   app.use('/api', mediaRouter);
+  // Mount the guarded field submission and Admin review API.
   app.use('/api', fieldRouter);
+  // Mount the approved/consented public-content response assembled from local workflows.
   app.use('/api', publicContentRouter);
+  // Mount the fixed-section website text editor and public copy feed.
   app.use('/api', require('./simple-site-content')(express, localStaffPool, requireLocalStaff, isSameOrigin));
+  // Mount the local homepage-photo editor and consent-gated image delivery.
   app.use('/api', require('./homepage-photo')(express, localStaffPool, requireLocalStaff, isSameOrigin));
+  // Mount project-story creation, review and approved public delivery.
   app.use('/api', require('./project-stories')(express, localStaffPool, requireLocalStaff, isSameOrigin));
   const inquiryAccess = {
     read: requirePermission('inquiry.read'),
@@ -496,15 +522,18 @@ if (localStaffAuth) {
     assign: requirePermission('inquiry.assign'),
     requestRemoval: requirePermission('inquiry.removal.request'),
   };
+  // Mount inquiry follow-up with separate read, owner-update, export and assignment capabilities.
   app.use('/api', require('./local-staff-inquiries')(
     express, localStaffPool, inquiryAccess, isSameOrigin,
   ));
 }
 if (process.env.ENABLE_LOCAL_INQUIRIES === 'true') {
+  // Mount public inquiry submission only when its explicit development feature flag is enabled.
   app.use('/api', require('./local-inquiries').localInquiryRouter(express, { pool: localStaffPool }));
 }
 app.disable("x-powered-by");
 
+// Serve an existing application HTML file with explicit cache headers or report that the build is missing.
 function sendHtmlFile(response, filePath, missingMessage, cacheControl = "no-cache") {
   if (!existsSync(filePath)) {
     response.status(503).type("text/plain; charset=utf-8").send(missingMessage);
@@ -530,49 +559,59 @@ app.use((request, response, next) => {
   next();
 });
 
+// Redirect the staff root to sign-in so deep links enter the same authentication flow.
 app.get(["/staff", "/staff/"], (_request, response) => {
   response.redirect(302, "/staff/sign-in");
 });
 
 // Unified staff bundle static assets (/staff/assets/*, /staff/field/sw.js, manifest, icon).
+// Serve the shared staff assets, manifest and worker without using static index fallback for protected routes.
 app.use(
   "/staff",
   express.static(staffDistDir, {
     index: false,
-    setHeaders: (response, filePath) => {
+    setHeaders: /* Force service-worker revalidation so a stale shell can be replaced after deployment. */ (response, filePath) => {
       if (path.basename(filePath) === "sw.js") response.setHeader("Cache-Control", "no-cache");
     },
   })
 );
 
+// Keep missing staff assets as 404 responses instead of returning application HTML as JavaScript or CSS.
 app.use("/staff/assets", (_request, response) => {
   response.status(404).type("text/plain; charset=utf-8").send("Not found");
 });
 
+// Serve the desktop React shell for GET routes; authenticated APIs still enforce every protected data operation.
 app.use("/staff/admin", (request, response, next) => {
   if (request.method !== "GET") return next();
   sendHtmlFile(response, staffIndexPath, "Staff admin build not found. Run `npm --prefix frontend/staff run build`.");
 });
 
+// Serve the mobile React shell for nested field GET routes and leave other methods to later handlers.
 app.use("/staff/field", (request, response, next) => {
   if (request.method !== "GET") return next();
   sendHtmlFile(response, staffIndexPath, "Staff field build not found. Run `npm --prefix frontend/staff run build`.");
 });
 
+// Reserve unknown API/auth/staff paths as JSON 404s before public single-page routing can claim them.
 app.use(["/api", "/auth", "/staff"], (_request, response) => {
   sendError(response, 404, 'The requested staff service or page was not found.');
 });
 
+// Serve public build assets before falling back to the React public-page shell.
 app.use("/", express.static(publicDistDir, { index: false }));
+// Return 404 for a missing public asset so the public SPA fallback cannot hide a broken bundle URL.
 app.use("/assets", (_request, response) => {
   response.status(404).type("text/plain; charset=utf-8").send("Not found");
 });
 
+// Return the public React shell for remaining GET page routes so direct navigation and reloads work.
 app.use((request, response, next) => {
   if (request.method !== "GET") return next();
   sendHtmlFile(response, publicIndexPath, "Public homepage build not found. Run `npm --prefix frontend/public-site run build`.");
 });
 
+// Return a plain 404 for requests that matched neither an API nor an application page.
 app.use((_request, response) => {
   response.status(404).type("text/plain; charset=utf-8").send("Not found");
 });

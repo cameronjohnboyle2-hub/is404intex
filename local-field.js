@@ -1,19 +1,23 @@
+// The guarded field API uses Express and PostgreSQL transactions for validated submissions, retry deduplication and Admin review before public sharing.
 const { sendError, databaseError, recordId } = require('./api-errors');
 // Fictional local-only online entries. These flags do not establish real consent or offline sync.
 const { randomUUID, createHash } = require('node:crypto');
 const { normalizeRole } = require('./local-permissions');
 const { createFieldStory, storyErrors } = require('./project-stories');
 
+// Return whether the input is nonblank text within the allowed length.
 function boundedText(value, max) {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= max;
 }
 
+// Validate an actual calendar date by round-tripping its ISO date representation.
 function validDate(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00.000Z`);
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value && value.slice(0, 4) !== '0000';
 }
 
+// Return field errors for supported activity types, bounded values and required participant/guardian consent.
 function entryErrors(entry) {
   if (!entry || typeof entry !== 'object') return { entry: 'Enter the field record details.' };
   const fields = {};
@@ -41,6 +45,7 @@ function entryErrors(entry) {
   return fields;
 }
 
+// Convert a joined PostgreSQL field row to the staff API shape without inventing stored evidence.
 function staffEntry(row) {
   return {
     id: String(row.field_entry_id), clientId: row.client_id, type: row.entry_type, title: row.title,
@@ -62,6 +67,7 @@ function staffEntry(row) {
   };
 }
 
+// Build and return an Express router using the injected database/access helpers for this local field workflow.
 module.exports = (express, pool, requireStaff, sameOrigin, permissions = {}) => {
   const router = express.Router();
   const canRead = permissions.read || requireStaff;
@@ -69,6 +75,7 @@ module.exports = (express, pool, requireStaff, sameOrigin, permissions = {}) => 
   const canReview = permissions.review || requireStaff;
   const canReadResults = permissions.results || requireStaff;
 
+  // Return role-filtered field entries, reducing other staff records to approved summaries without private details.
   router.get('/staff/field-entries', canRead, async (req, res) => {
     try {
       const { rows } = await pool.query(`
@@ -96,6 +103,7 @@ module.exports = (express, pool, requireStaff, sameOrigin, permissions = {}) => 
     }
   });
 
+  // Validate a visit and consent, deduplicate its client ID and atomically save details, audit and any optional story.
   router.post('/staff/field-entries', canSubmit, express.json({ limit: '16kb' }), async (req, res) => {
     if (!sameOrigin(req, req.headers.origin)) return sendError(res, 403, 'Request origin could not be verified.');
     const entry = req.body;
@@ -106,6 +114,7 @@ module.exports = (express, pool, requireStaff, sameOrigin, permissions = {}) => 
     let client;
     try {
       client = await pool.connect();
+      // Keep related data, consent and audit changes in one transaction so a failed step cannot leave a partially completed action.
       await client.query('BEGIN');
       // Serialize matching client IDs so concurrent retries cannot create two entries.
       await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [entry.clientId]);
@@ -152,6 +161,7 @@ module.exports = (express, pool, requireStaff, sameOrigin, permissions = {}) => 
     } finally { client?.release(); }
   });
 
+  // Lock a pending submission and save an Admin approval/rejection; Admin self-approval is permitted but consent is still required.
   router.patch('/staff/field-entries/:id', canReview, recordId('id', true), express.json({ limit: '8kb' }), async (req, res) => {
     if (!sameOrigin(req, req.headers.origin)) return sendError(res, 403, 'Request origin could not be verified.');
     const decision = req.body;
@@ -178,6 +188,7 @@ module.exports = (express, pool, requireStaff, sameOrigin, permissions = {}) => 
         await client.query('ROLLBACK');
         return sendError(res, 403, 'Only an Admin can review this submission.');
       }
+      // Admin review alone does not permit public sharing: child involvement still requires guardian consent.
       const incompleteConsent = !entry.participant_consent || (entry.involves_child && !entry.guardian_consent);
       if (entry.field_review_status !== 'pending' || (decision.status === 'approved' && incompleteConsent)) {
         await client.query('ROLLBACK');
@@ -205,6 +216,7 @@ module.exports = (express, pool, requireStaff, sameOrigin, permissions = {}) => 
   });
 
   // Results omit participant references, private notes, evidence and precise locations.
+  // Return approved shareable field summaries with private references, notes and evidence excluded.
   router.get('/staff/public-results', canReadResults, async (_req, res) => {
     try {
       const { rows } = await pool.query(`
@@ -224,6 +236,7 @@ module.exports = (express, pool, requireStaff, sameOrigin, permissions = {}) => 
     }
   });
 
+  // Return counts only for reviewed activities with public-sharing and required guardian consent.
   router.get('/public/local-field-results', async (_req, res) => {
     try {
       const { rows } = await pool.query(`

@@ -1,3 +1,4 @@
+// API/database verification uses Node.js to check loopback-only development HTTP guards, cookies and origin checks. Fixtures are test evidence, not proof of deployed services.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');

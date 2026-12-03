@@ -1,3 +1,4 @@
+// API/database verification uses Node.js to check guarded Supabase development workflows using fictional records. Fixtures are test evidence, not proof of deployed services.
 // Opt-in local Express -> shared Supabase check. Uses fictional, run-owned fixtures only.
 // No schema changes, resets, existing content edits, or stored password changes.
 require('dotenv').config({ quiet: true });

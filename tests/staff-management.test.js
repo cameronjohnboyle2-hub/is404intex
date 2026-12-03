@@ -1,3 +1,4 @@
+// API/database verification uses Node.js to check Admin account lifecycle, role changes, last-Admin protection and related ownership behavior. Fixtures are test evidence, not proof of deployed services.
 // Full local HTTP integration test. Creates only uniquely named fictional staff/inquiries.
 const test = require('node:test');
 const assert = require('node:assert/strict');

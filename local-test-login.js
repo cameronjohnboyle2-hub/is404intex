@@ -1,3 +1,4 @@
+// The API development login uses Node.js and PostgreSQL to resolve an optional loopback-only test identity from ignored environment configuration.
 // The optional test prefill is served only by a local development server.
 // Its values come from the ignored environment file, never the committed frontend.
 const { findPassword, verifyPassword } = require("./staff-passwords");
@@ -9,6 +10,7 @@ const loopback = new Set([
   "[::1]",
 ]);
 
+// Validate environment, network binding and credentials before returning an optional local test-login identity.
 module.exports = async function localTestLogin(
   request,
   pool,

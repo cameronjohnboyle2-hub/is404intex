@@ -1,3 +1,4 @@
+// The Admin staff API uses Express and PostgreSQL transactions to manage access, preserve referenced accounts and invalidate affected sessions.
 const { sendError, databaseError, recordId } = require('./api-errors');
 // Admin-only staff records. Existing references prevent destructive account deletion.
 const { randomUUID } = require('node:crypto');
@@ -5,6 +6,7 @@ const { hashPassword } = require('./staff-passwords');
 const { normalizeRole } = require('./local-permissions');
 const validation = require('./validation');
 
+// Return staff-account field errors before account creation or modification reaches SQL.
 function validate(body, creating) {
   const fields = {};
   const values = body || {};
@@ -17,9 +19,11 @@ function validate(body, creating) {
   return fields;
 }
 
+// Build and return an Express router using the injected database/access helpers for this staff management workflow.
 module.exports = function staffManagement(express, pool, requireAdmin, sameOrigin, invalidateSessions) {
   const router = express.Router();
 
+  // Serialize staff-account edits and recheck Admin access after waiting for the database lock.
   async function lockStaffChanges(client, req) {
     // Serialize account changes and recheck the actor after waiting for the lock.
     await client.query('LOCK TABLE srca_demo.staff IN SHARE ROW EXCLUSIVE MODE');
@@ -31,16 +35,21 @@ module.exports = function staffManagement(express, pool, requireAdmin, sameOrigi
       throw Object.assign(new Error('Active Admin access is required.'), { statusCode: 403 });
     }
   }
+  // Require current Admin access for every account-management route.
   router.use('/staff/users', requireAdmin);
+  // Validate account IDs before a matching record action can query PostgreSQL.
   router.use('/staff/users/:id', recordId());
+  // Check browser origin on every state-changing account request to reject cross-site writes.
   router.use('/staff/users', (req, res, next) => {
     if (req.method !== 'GET' && !sameOrigin(req, req.headers.origin)) {
       return sendError(res, 403, 'Request origin could not be verified.');
     }
     next();
   });
+  // Bound account JSON payloads before validating credential and role fields.
   router.use('/staff/users', express.json({ limit: '8kb' }));
 
+  // List staff account details for Admin access management without returning password hashes.
   router.get('/staff/users', async (_req, res) => {
     try {
       const result = await pool.query(`
@@ -54,6 +63,7 @@ module.exports = function staffManagement(express, pool, requireAdmin, sameOrigi
     } catch { sendError(res, 503, 'Staff records are unavailable.'); }
   });
 
+  // Validate and transactionally create/update the account, protecting the last active Admin and invalidating changed sessions.
   async function save(req, res) {
     const creating = req.method === 'POST';
     const fields = validate(req.body, creating);
@@ -64,6 +74,7 @@ module.exports = function staffManagement(express, pool, requireAdmin, sameOrigi
     try {
       const password = body.password ? await hashPassword(body.password) : null;
       client = await pool.connect();
+      // Keep related data, consent and audit changes in one transaction so a failed step cannot leave a partially completed action.
       await client.query('BEGIN');
       await lockStaffChanges(client, req);
       let id = req.params.id;
@@ -110,9 +121,12 @@ module.exports = function staffManagement(express, pool, requireAdmin, sameOrigi
       return databaseError(res, error, 'Staff changes could not be saved. Please try again.');
     } finally { if (client) client.release(); }
   }
+  // Create an account through the shared transactional staff-save handler.
   router.post('/staff/users', save);
+  // Update an existing account through the shared handler, retaining last-Admin and session-invalidation safeguards.
   router.patch('/staff/users/:id', save);
 
+  // Delete only an eligible unreferenced staff account while protecting the last active Admin.
   router.delete('/staff/users/:id', async (req, res) => {
     if (req.params.id === req.localStaff.staff_id) return sendError(res, 409, 'You cannot delete your own account.');
     let client;

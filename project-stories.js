@@ -1,14 +1,18 @@
+// The project-story API uses Express and PostgreSQL to separate public stories from private notes and require review, consent and approved linked field reports.
 // Project stories are separate from private field notes. Existing tables hold every record.
 const { randomUUID, createHash } = require("node:crypto");
 const { normalizeRole } = require("./local-permissions");
 const { sendError, databaseError, recordId } = require("./api-errors");
 
+// Read the normalized role from the authenticated staff record.
 function role(staff) {
   return normalizeRole(staff?.staff_role);
 }
+// Create an error carrying an HTTP status for the route error handler.
 function problem(statusCode, message) {
   return Object.assign(new Error(message), { statusCode });
 }
+// Return whether the supplied text meets the allowed length and required-content rules.
 function text(value, maximum) {
   return (
     typeof value === "string" &&
@@ -16,6 +20,7 @@ function text(value, maximum) {
     value.length <= maximum
   );
 }
+// Return story field errors, including public-sharing permission and guardian references for children.
 function storyErrors(body) {
   const fields = {};
   if (!text(body?.title, 200))
@@ -42,6 +47,7 @@ function storyErrors(body) {
       "Record guardian permission and its private reference when a child is involved.";
   return fields;
 }
+// Insert an actor, action and entity audit record through the supplied database connection.
 async function audit(db, staff, action, id, details) {
   await db.query(
     `INSERT INTO srca_demo.audit_log(audit_id,actor_staff_id,action,entity_type,entity_id,occurred_at,details)
@@ -55,6 +61,7 @@ async function audit(db, staff, action, id, details) {
     ],
   );
 }
+// Validate and save a draft story, project links and consent using the caller's transaction.
 async function createStory(
   db,
   staff,
@@ -116,6 +123,7 @@ async function createStory(
 }
 
 // Called inside the field entry's transaction so neither half can save alone.
+// Create an optional draft story from a submitted field entry within the same transaction.
 async function createFieldStory(db, staff, fieldEntryId, projectId, entry) {
   if (!entry.story) return null;
   const story = {
@@ -132,6 +140,7 @@ async function createFieldStory(db, staff, fieldEntryId, projectId, entry) {
   };
   return createStory(db, staff, randomUUID(), projectId, story, fieldEntryId);
 }
+// Read a story with its consent, audit and linked field state for review and stale-decision checks.
 async function inspectStory(db, id) {
   const row = (
     await db.query(
@@ -233,6 +242,7 @@ async function inspectStory(db, id) {
   };
 }
 // Plain-language reason a field-linked story cannot publish, naming each blocking submission.
+// Turn blocked linked field-report states into an explanation for the reviewer.
 function blockedFieldReportMessage(reports) {
   const blocked = reports.filter((report) => report.reason);
   if (!blocked.length)
@@ -255,6 +265,7 @@ function blockedFieldReportMessage(reports) {
       : "")
   );
 }
+// Return only the approved story display fields, excluding private consent references.
 function publicStory(item) {
   return {
     id: item.row.story_id,
@@ -266,6 +277,7 @@ function publicStory(item) {
     publishedAt: item.row.story_published_at,
   };
 }
+// Require consent, field approval, review and current publication before a story can enter the public feed.
 function publicReady(item) {
   return (
     item.validConsent &&
@@ -276,6 +288,7 @@ function publicReady(item) {
     !item.row.story_withdrawn_at
   );
 }
+// Load story candidates and return only records that still pass every public-release gate.
 async function readPublicStories(db) {
   const ids = (
     await db.query(`SELECT DISTINCT s.story_id,s.story_published_at FROM srca_demo.story s JOIN srca_demo.audit_log a
@@ -289,8 +302,10 @@ async function readPublicStories(db) {
   }
   return { items };
 }
+// Build and return an Express router using the injected database/access helpers for this project stories workflow.
 function projectStories(express, pool, requireStaff, sameOrigin) {
   const router = express.Router();
+  // Return stories only after current publication, consent, review and linked-field checks pass.
   router.get("/public/stories", async (_req, res) => {
     try {
       res.set("Cache-Control", "no-store").json(await readPublicStories(pool));
@@ -298,6 +313,7 @@ function projectStories(express, pool, requireStaff, sameOrigin) {
       databaseError(res, error, "Stories are unavailable.");
     }
   });
+  // Authenticate staff before any project-story library or edit action.
   router.use(
     "/staff/project-stories",
     requireStaff,
@@ -315,6 +331,7 @@ function projectStories(express, pool, requireStaff, sameOrigin) {
     },
     express.json({ limit: "16kb" }),
   );
+  // Return role-appropriate story review data and existing project choices to staff.
   router.get("/staff/project-stories", async (req, res) => {
     try {
       const projects =
@@ -384,6 +401,7 @@ function projectStories(express, pool, requireStaff, sameOrigin) {
       databaseError(res, error, "Stories could not be loaded.");
     }
   });
+  // Validate the writer, consent and stable request identity before saving a new project story draft.
   router.post("/staff/project-stories", async (req, res) => {
     const body = req.body;
     if (
@@ -446,6 +464,7 @@ function projectStories(express, pool, requireStaff, sameOrigin) {
       db?.release();
     }
   });
+  // Authorize publication/withdrawal and compare the submitted fingerprint with current story/consent state.
   router.post(
     "/staff/project-stories/:id/:action(publish|withdraw)",
     recordId(),

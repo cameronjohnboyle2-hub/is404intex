@@ -1,9 +1,11 @@
+// The database preparation utility uses Node.js and PostgreSQL to copy local homepage text into shared test drafts without publishing it.
 // User-approved copy of six text slots only, as unpublished drafts.
 // Existing shared rows, photos, consent and publication states are preserved.
 require('dotenv').config({ quiet: true });
 const assert = require('node:assert/strict');
 const { createPool } = require('../database/connection');
 const ids = ['LOCAL-MISSION', 'LOCAL-VISION', 'LOCAL-EDUCATION', 'LOCAL-BASIC-NEEDS', 'LOCAL-LIVELIHOODS', 'LOCAL-HOME-TEXT'];
+// Copy eligible local homepage draft text to shared test drafts and close both database pools after completion.
 async function main() {
   const local = createPool({ target: 'local' });
   const shared = createPool({ target: 'supabase' });

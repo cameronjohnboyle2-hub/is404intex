@@ -1,3 +1,4 @@
+// API/database verification uses Node.js to check draft, publication and withdrawal behavior using isolated database fixtures. Fixtures are test evidence, not proof of deployed services.
 // Local PostgreSQL integration checks. Every write is rolled back, including audits.
 const assert = require('node:assert/strict');
 const express = require('express');

@@ -1,3 +1,4 @@
+// The API role policy uses plain JavaScript capability maps so unknown roles fail closed and routes share the same Admin, Editor and Viewer rules.
 // Local role names follow STAFF_ADMIN_FEATURES.md. Unknown roles grant no access.
 // The old fictional Staff fixture keeps its existing rights as an Editor.
 const readPermissions = {
@@ -27,6 +28,7 @@ const adminPermissions = {
   'media.review': true,
 };
 
+// Normalize known database roles, retaining the legacy Staff-to-Editor mapping and denying unknown roles.
 function normalizeRole(databaseRole) {
   if (typeof databaseRole !== 'string') return null;
 
@@ -37,6 +39,7 @@ function normalizeRole(databaseRole) {
   return null;
 }
 
+// Return a fresh capability map for the normalized role; unknown roles receive no permissions.
 function permissionsForRole(databaseRole) {
   const role = normalizeRole(databaseRole);
   if (role === 'Admin') return { ...adminPermissions };

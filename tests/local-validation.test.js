@@ -1,3 +1,4 @@
+// API/database verification uses Node.js to check staff-account field validation and rollback when credential persistence fails. Fixtures are test evidence, not proof of deployed services.
 // Verify a failed second database write rolls back the first staff INSERT.
 const test = require('node:test');
 const assert = require('node:assert/strict');

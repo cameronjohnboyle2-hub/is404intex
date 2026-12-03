@@ -1,3 +1,4 @@
+// API/database verification uses Node.js to check homepage image validation, consent and publication behavior using isolated local fixtures. Fixtures are test evidence, not proof of deployed services.
 // Real local PostgreSQL plus HTTP/file handling; all rows roll back and exact test files are removed.
 const test = require("node:test");
 const assert = require("node:assert/strict");

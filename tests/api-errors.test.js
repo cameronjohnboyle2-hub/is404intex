@@ -1,3 +1,4 @@
+// API/database verification uses Node.js to check safe API status/error mapping and malformed-request handling. Fixtures are test evidence, not proof of deployed services.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');

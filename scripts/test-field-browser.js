@@ -1,3 +1,4 @@
+// API/database verification uses Node.js to check local field capture and review in a browser. Fixtures are test evidence, not proof of deployed services.
 // Actual browser -> local Express -> PostgreSQL. Use --supabase only after local passes.
 // Fictional run-owned identities/records only; never reset schema or shared data.
 require('dotenv').config({ quiet: true });

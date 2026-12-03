@@ -1,3 +1,4 @@
+// API/database verification uses Node.js to check approved-only public summaries and exclusion of private field details. Fixtures are test evidence, not proof of deployed services.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');

@@ -1,3 +1,4 @@
+// API/database verification uses Node.js to check inquiry persistence, validation and transaction behavior using a disposable local PostgreSQL schema. Fixtures are test evidence, not proof of deployed services.
 // Run locally: node --test test/inquiries.integration.test.js
 // Every write is contained in one outer transaction, rolled back on completion.
 require('dotenv').config();

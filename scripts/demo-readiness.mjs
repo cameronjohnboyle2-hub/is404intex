@@ -1,14 +1,17 @@
 #!/usr/bin/env node
+// The deployment diagnostic uses Node.js HTTP checks to report anonymous route delivery; passing checks do not prove authenticated workflows or AWS configuration.
 import { writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
 const PUBLIC_ROUTES = ["/", "/about", "/work/education", "/contact", "/privacy", "/impact", "/inquire"];
 
+// Identify an HTML content type so a single-page fallback cannot masquerade as an API response.
 export function isHtml(contentType = "") {
   return /^text\/html(?:\s*;|$)/i.test(contentType);
 }
 
+// Compare observed status, type and redirect location with the route check's expectations.
 export function assessResponse(check, response, contentType) {
   const html = isHtml(contentType);
   let pass = response.status === check.status;
@@ -39,11 +42,13 @@ export function assessResponse(check, response, contentType) {
   };
 }
 
+// Return only protocol and host so report URLs do not retain credentials, paths or query data.
 export function redactOrigin(input) {
   const url = new URL(input);
   return `${url.protocol}//${url.host}`;
 }
 
+// Build anonymous public, staff-redirect and reserved-API route checks for the selected origin.
 function checksForOrigin() {
   const routes = PUBLIC_ROUTES.map((path) => ({ name: `Public route ${path}`, path, status: 200, contentType: "html" }));
   return [
@@ -60,6 +65,7 @@ function checksForOrigin() {
   ];
 }
 
+// Run an anonymous GET with a timeout and manual redirects and return structured route evidence.
 async function requestCheck(baseUrl, check, timeoutMs) {
   const url = new URL(check.path, baseUrl);
   const controller = new AbortController();
@@ -89,11 +95,13 @@ async function requestCheck(baseUrl, check, timeoutMs) {
   }
 }
 
+// Read the runner's Git commit or return null when Git metadata is unavailable.
 function getCommit() {
   try { return execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); }
   catch { return null; }
 }
 
+// Execute the route checks and attach commit/time evidence without claiming authenticated workflow coverage.
 export async function buildReport({ baseUrl, timeoutMs = 5000, fetchImpl = requestCheck, runnerCommit = getCommit(), testedTargetCommit = null, now = new Date() }) {
   const results = [];
   for (const check of checksForOrigin()) results.push(await fetchImpl(baseUrl, check, timeoutMs));
@@ -116,6 +124,7 @@ export async function buildReport({ baseUrl, timeoutMs = 5000, fetchImpl = reque
   };
 }
 
+// Render the structured readiness report as a reviewable Markdown document.
 function markdown(report) {
   const lines = [
     "# Demo readiness evidence", "",
@@ -132,6 +141,7 @@ function markdown(report) {
   return lines.join("\n");
 }
 
+// Parse supported CLI options and reject invalid input before checks run.
 function parseArgs(argv) {
   const options = {};
   for (let i = 0; i < argv.length; i += 1) {
@@ -155,6 +165,7 @@ function parseArgs(argv) {
   return options;
 }
 
+// Parse CLI options, run anonymous route checks and write the selected report format with a meaningful exit code.
 async function main() {
   let options;
   try { options = parseArgs(process.argv.slice(2)); }

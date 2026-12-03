@@ -1,3 +1,4 @@
+// API/database verification uses Node.js to check anonymous route checks and report/CLI evidence boundaries. Fixtures are test evidence, not proof of deployed services.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";

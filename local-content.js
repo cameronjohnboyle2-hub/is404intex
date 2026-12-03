@@ -1,3 +1,4 @@
+// The guarded staff content API uses Express and PostgreSQL to keep drafts separate from published text and record changes atomically.
 const { sendError, databaseError, recordId } = require('./api-errors');
 // Editorial text stays private until publication. Media has a separate consent workflow.
 const { randomUUID } = require('node:crypto');
@@ -11,11 +12,13 @@ const eligibleContent = `
   AND c.content_business_id IS NULL AND c.content_project_id IS NULL
 `;
 
+// Convert a database timestamp into the API timestamp representation.
 function timestamp(value) {
   const milliseconds = value == null ? NaN : new Date(value).getTime();
   return Number.isFinite(milliseconds) ? milliseconds : null;
 }
 
+// Map stored content and publication metadata into the staff editor response.
 function staffItem(row) {
   return {
     id: row.content_id,
@@ -32,10 +35,13 @@ function staffItem(row) {
 }
 
 // A middleware may finish a denied response instead of calling next().
+// Adapt existing access middleware to an awaited decision before the content operation proceeds.
 function authorize(middleware, req, res) {
   return new Promise((resolve, reject) => {
+    // Resolve authorization as denied if middleware has already finished the HTTP response.
     const finished = () => resolve(false);
     res.once('finish', finished);
+    // Resolve middleware authorization or propagate its error to the awaiting route.
     const next = error => {
       res.removeListener('finish', finished);
       if (error) reject(error);
@@ -47,6 +53,7 @@ function authorize(middleware, req, res) {
   });
 }
 
+// Build and return an Express router using the injected database/access helpers for this local content workflow.
 module.exports = function localContentRouter(express, pool, requireStaff, isSameOrigin, access = {}) {
   const router = express.Router();
   const permissions = {
@@ -55,6 +62,7 @@ module.exports = function localContentRouter(express, pool, requireStaff, isSame
     publish: access.publish || requireStaff,
   };
 
+  // Return only live, unwithdrawn homepage text in the supported slots and additional text sections.
   router.get('/public/home-content', async (_req, res) => {
     try {
       const { rows } = await pool.query(`
@@ -78,6 +86,7 @@ module.exports = function localContentRouter(express, pool, requireStaff, isSame
     }
   });
 
+  // Return eligible text drafts and live-state metadata to staff with content-read permission.
   router.get('/staff/content', permissions.read, async (_req, res) => {
     try {
       const { rows } = await pool.query(`
@@ -90,6 +99,7 @@ module.exports = function localContentRouter(express, pool, requireStaff, isSame
     }
   });
 
+  // Insert the staff content action into the audit log using the caller's transaction.
   async function writeAudit(client, staffId, action, entityType, id, details = null) {
     await client.query(`
       INSERT INTO srca_demo.audit_log
@@ -98,6 +108,7 @@ module.exports = function localContentRouter(express, pool, requireStaff, isSame
     `, [randomUUID(), staffId, action, entityType, id, details]);
   }
 
+  // Save draft text and editor metadata separately from live published content.
   async function saveDraft(client, id, body, staffId) {
     await client.query(`
       UPDATE srca_demo.content
@@ -107,6 +118,7 @@ module.exports = function localContentRouter(express, pool, requireStaff, isSame
     `, [id, body.trim(), staffId]);
   }
 
+  // Remove the content from public view and withdraw linked media within the caller's transaction.
   async function withdraw(client, row, staffId) {
     await client.query(`
       UPDATE srca_demo.content
@@ -126,6 +138,7 @@ module.exports = function localContentRouter(express, pool, requireStaff, isSame
     }
   }
 
+  // Validate the content action/revision and required capability, then save, publish or withdraw transactionally.
   router.patch('/staff/content/:id', requireStaff, recordId(), express.json({ limit: '16kb' }), async (req, res) => {
     if (normalizeRole(req.localStaff.staff_role) !== 'Admin') return sendError(res, 403, 'Only an Admin can edit public page text.');
     if (!isSameOrigin(req, req.headers.origin)) {
@@ -155,11 +168,13 @@ module.exports = function localContentRouter(express, pool, requireStaff, isSame
     let client;
     try {
       client = await pool.connect();
+      // Keep related data, consent and audit changes in one transaction so a failed step cannot leave a partially completed action.
       await client.query('BEGIN');
       const current = await client.query(`
         SELECT c.* FROM srca_demo.content c JOIN srca_demo.page p ON p.page_id = c.page_id
         WHERE c.content_id = $1 AND ${eligibleContent} FOR UPDATE OF c
       `, [req.params.id]);
+      // Roll back the current content operation and return the specified HTTP failure.
       const fail = async (status, error) => {
         await client.query('ROLLBACK');
         sendError(res, status, error);

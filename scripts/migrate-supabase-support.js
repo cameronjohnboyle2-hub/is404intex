@@ -1,3 +1,4 @@
+// The database maintenance utility uses Node.js and PostgreSQL to apply workflow support in a transaction and compare schema compatibility. Run only with team coordination.
 // One additive migration. Without --apply, every change is rolled back.
 require('dotenv').config({ quiet: true });
 const assert = require('node:assert/strict');
@@ -13,6 +14,7 @@ const addedTables = [
 ];
 const apply = process.argv.includes('--apply');
 
+// Read schema metadata through the supplied PostgreSQL client without application record values.
 async function readSchema(client) {
   const schema = {};
   for (const [name, query] of Object.entries(schemaQueries)) {
@@ -22,10 +24,12 @@ async function readSchema(client) {
 }
 
 // PostgreSQL 18 catalogs NOT NULL separately; PostgreSQL 17 does not.
+// Exclude engine-specific not-null constraint entries before comparing PostgreSQL versions.
 function comparableConstraints(rows) {
   return rows.filter(row => row.contype !== 'n');
 }
 
+// Apply the support migration in a transaction, compare schema compatibility and roll back if verification fails.
 async function main() {
   const local = (await snapshot('local')).schema;
   const pool = createPool({ target: 'supabase' });

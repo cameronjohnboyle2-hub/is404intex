@@ -1,3 +1,4 @@
+// API/database verification uses Node.js to check local sign-in, sessions and protected API workflows. Fixtures are test evidence, not proof of deployed services.
 // Run locally with: node --test tests/local-server.test.js
 // Uses the existing local schema; removes only records created by this test.
 const test = require('node:test');

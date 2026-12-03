@@ -1,3 +1,4 @@
+// API/database verification uses Node.js to check explicit database targets, loopback guards and hosted TLS validation without connecting to a database. Fixtures are test evidence, not proof of deployed services.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Client } = require('pg');

@@ -1,3 +1,4 @@
+// The database diagnostic uses Node.js and PostgreSQL read-only snapshots to compare schema structure without modifying application records.
 // Read-only catalog comparison: no application rows, migrations or credentials are printed.
 require('dotenv').config({ path: require('node:path').join(__dirname, '..', '.env'), quiet: true });
 const { createPool } = require('../database/connection');
@@ -98,6 +99,7 @@ const schemaQueries = {
   `,
 };
 
+// Read a consistent, read-only PostgreSQL schema snapshot and release the connection after inspection.
 async function snapshot(target) {
   const pool = createPool({ target });
   let client;
@@ -119,6 +121,7 @@ async function snapshot(target) {
   }
 }
 
+// Compare local and remote schema snapshots and return their structural differences.
 function differences(local, remote) {
   const result = [];
   for (const category of Object.keys(schemaQueries)) {
@@ -133,6 +136,7 @@ function differences(local, remote) {
   return result;
 }
 
+// Compare the local schema with the configured hosted test schema and report structural differences without changing records.
 async function main() {
   const local = await snapshot('local');
   console.log('Local engine:', local.version);

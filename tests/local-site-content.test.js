@@ -1,3 +1,4 @@
+// API/database verification uses Node.js to check fixed-section editing, role checks and stale-revision rejection. Fixtures are test evidence, not proof of deployed services.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const express = require("express");

@@ -1,3 +1,4 @@
+// API/database verification uses Node.js to check story consent, review, linked field approval and public withdrawal with isolated fixtures. Fixtures are test evidence, not proof of deployed services.
 // HTTP and PostgreSQL integration. Every fixture and write is rolled back after the test.
 const test = require("node:test");
 const assert = require("node:assert/strict");

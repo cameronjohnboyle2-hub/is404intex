@@ -1,9 +1,11 @@
+// The guarded media prototype uses Express and PostgreSQL to demonstrate review, consent and withdrawal with fictional local media, not connected uploads.
 const { sendError, databaseError } = require('./api-errors');
 // Limited to two fictional records. No real images are uploaded or published.
 const { randomUUID, createHash } = require('node:crypto');
 const path = require('node:path');
 const { normalizeRole } = require('./local-permissions');
 
+// Build and return an Express router using the injected database/access helpers for this local media workflow.
 module.exports = function localMedia(express, pool, requireStaff, sameOrigin, permissions = {}) {
   const router = express.Router();
   const canRead = permissions.read || requireStaff;
@@ -11,6 +13,7 @@ module.exports = function localMedia(express, pool, requireStaff, sameOrigin, pe
   const canPublish = permissions.publish || requireStaff;
   const ids = { story: 'LOCAL-STORY-001', photo: 'LOCAL-PHOTO-001' };
 
+  // Read the selected local story/photo and its review, parent-publication and consent state.
   async function inspect(db, kind) {
     const id = ids[kind];
     if (!id) return null;
@@ -43,6 +46,7 @@ module.exports = function localMedia(express, pool, requireStaff, sameOrigin, pe
     };
   }
 
+  // Return fictional local media with review/consent state for staff inspection.
   router.get('/staff/media', canRead, async (req, res) => {
     try {
       const items = (await Promise.all(Object.keys(ids).map(kind => inspect(pool, kind)))).filter(Boolean);
@@ -54,10 +58,12 @@ module.exports = function localMedia(express, pool, requireStaff, sameOrigin, pe
     } catch { sendError(res, 503, 'Media review unavailable.'); }
   });
 
+  // Use review permission for review actions and publication permission for the other media actions.
   function authorizeAction(req, res, next) {
     return (req.params.action === 'review' ? canReview : canPublish)(req, res, next);
   }
 
+  // Authorize the selected media action and check current consent before changing review/publication state.
   router.post('/staff/media/:kind/:action', authorizeAction, express.json({ limit: '4kb' }), async (req, res) => {
     if (!sameOrigin(req, req.headers.origin)) return sendError(res, 403, 'Request origin could not be verified.');
     const { kind, action } = req.params;
@@ -74,6 +80,7 @@ module.exports = function localMedia(express, pool, requireStaff, sameOrigin, pe
     let client;
     try {
       client = await pool.connect();
+      // Keep related data, consent and audit changes in one transaction so a failed step cannot leave a partially completed action.
       await client.query('BEGIN');
       if (action === 'publish') {
         const parent = await client.query(`
@@ -134,6 +141,7 @@ module.exports = function localMedia(express, pool, requireStaff, sameOrigin, pe
     } finally { client?.release(); }
   });
 
+  // Return local media only when its parent, consent and current publication state allow sharing.
   async function publicItem(kind) {
     const item = await inspect(pool, kind);
     if (!item || item.status !== 'published' || !item.publishedAt || item.withdrawn ||
@@ -148,6 +156,7 @@ module.exports = function localMedia(express, pool, requireStaff, sameOrigin, pe
 
   // Internal reader for the shared feed. Callers must select only safe public fields.
   router.readPublicItem = publicItem;
+  // Return fictional local story/photo metadata only after its publication and consent gates pass.
   router.get('/public/local-media', async (_req, res) => {
     try {
       const [story, photo] = await Promise.all([publicItem('story'), publicItem('photo')]);
@@ -157,6 +166,7 @@ module.exports = function localMedia(express, pool, requireStaff, sameOrigin, pe
       });
     } catch { sendError(res, 503, 'Public media unavailable.'); }
   });
+  // Deliver the fictional local photo only while its current review, consent and parent publication permit sharing.
   router.get('/public/local-photo', async (_req, res) => {
     try {
       if (!await publicItem('photo')) return res.sendStatus(404);

@@ -1,7 +1,9 @@
+// The guarded public feed uses Express and PostgreSQL to expose approved, consented summaries while retaining private field details in staff workflows.
 // Local PostgreSQL implementation of the shared public-content response contract.
 // This router is mounted only by the existing guarded local database mode.
 const pillarSlugs = ['education', 'basic-needs', 'livelihoods'];
 
+// Create empty public collections for each supported pillar so missing data stays explicitly empty.
 function emptyPillars() {
   const pillars = {};
   for (const slug of pillarSlugs) {
@@ -10,6 +12,7 @@ function emptyPillars() {
   return pillars;
 }
 
+// Map known pillar codes/names to public slugs; return null instead of inventing a category.
 function projectPillar(row) {
   const code = (row.pillar_code || '').toLowerCase();
   const name = (row.pillar_name || '').toLowerCase();
@@ -23,6 +26,7 @@ function projectPillar(row) {
   return null;
 }
 
+// Convert an approved activity aggregate into a labeled fictional public result for its supported pillar.
 function resultForRow(row) {
   let pillar;
   let title;
@@ -55,14 +59,17 @@ function resultForRow(row) {
   };
 }
 
+// Return whether media has publication, review and valid unwithdrawn consent.
 function isPublishableMedia(item) {
   return item && item.status === 'published' && item.publishedAt && !item.withdrawn &&
     item.validConsent === true && item.reviewed === true;
 }
 
+// Build and return an Express router using the injected database/access helpers for this local public content workflow.
 module.exports = function localPublicContentRouter(express, pool, readPublicMedia) {
   const router = express.Router();
 
+  // Combine consent-gated field aggregates, published projects and eligible local media into the public response shape.
   router.get('/public-content', async (_request, response) => {
     try {
       const pillars = emptyPillars();

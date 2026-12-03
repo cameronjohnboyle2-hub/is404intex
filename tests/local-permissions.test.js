@@ -1,3 +1,4 @@
+// API/database verification uses Node.js to check server role capabilities and denial of unauthorized record actions. Fixtures are test evidence, not proof of deployed services.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');

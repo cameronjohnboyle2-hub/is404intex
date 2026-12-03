@@ -1,3 +1,4 @@
+// The API setup utility uses Node.js password hashing to emit a salted credential record for configuration rather than storing plaintext.
 const { randomBytes, scryptSync } = require("node:crypto");
 
 const email = process.argv[2]?.trim().toLowerCase();
@@ -7,10 +8,12 @@ if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !process.stdin.isTTY)
 }
 
 process.stdout.write(`Enter a password for ${email}: `);
+// Read keystrokes without terminal echo so the password is not displayed while the salted hash is prepared.
 process.stdin.setRawMode(true);
 process.stdin.resume();
 
 let password = "";
+// Handle cancellation, editing and Enter locally; output only the generated credential configuration after minimum-length validation.
 process.stdin.on("data", (chunk) => {
   const character = chunk.toString();
   if (character === "\u0003") {
