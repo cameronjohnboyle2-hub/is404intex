@@ -109,11 +109,17 @@ function HomePage({ publicContent, publicCopy, homeSections }) {
   const homepageMedia = publicContent.homepage || { stories: [], photos: [] };
   return <>
     <section className="hero" aria-labelledby="hero-title">
+      <div className="hero-photo">
+        {photo ? <img src={photo.url} alt={photo.alt} fetchPriority="high" /> :
+          sampleMode && leadIllustration ? <img src={leadIllustration} alt="Illustration of a person at a shared wash station." fetchPriority="high" /> :
+            <picture>
+              <source media="(max-width: 620px)" srcSet="/photos/home-repair-after-800.jpg" />
+              <img src="/photos/home-repair-after-1600.jpg" alt="Raised blue house with a front porch and steps." fetchPriority="high" />
+            </picture>}
+      </div>
       <div className="hero-meta"><span>Solomon Islands / community rooted</span></div>
       <h1 id="hero-title"><LineBreaks text={hero.title}/></h1>
       {hero.body && <p className="mission">{hero.body}</p>}
-      {photo ? <figure className="lead-figure"><img src={photo.url} alt={photo.alt}/></figure> : sampleMode && leadIllustration ? <figure className="lead-figure"><img src={leadIllustration} alt="Concept illustration of a community member at a shared wash station." /><figcaption><span>Practical community support, shaped by local needs.</span><span>AI-generated concept illustration · not a field photograph</span></figcaption></figure> :
-        <figure className="lead-placeholder"><div aria-hidden="true">SR&amp;C</div><figcaption>Lead photograph pending client approval and documented permission.</figcaption></figure>}
     </section>
     <div className="editorial-grid">
       <section className="dispatch" aria-labelledby="story-title">
