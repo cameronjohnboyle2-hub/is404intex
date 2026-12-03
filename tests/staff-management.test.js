@@ -185,8 +185,8 @@ test('Admin staff lifecycle and Editor inquiry ownership are enforced end to end
       await client.query('DELETE FROM srca_demo.inquiry_support_interest WHERE inquiry_id=ANY($1::text[])', [inquiries]);
       await client.query('DELETE FROM srca_demo.inquiry_removal_request WHERE inquiry_id=ANY($1::text[])', [inquiries]);
       await client.query('DELETE FROM srca_demo.inquiry WHERE inquiry_id=ANY($1::text[])', [inquiries]);
-      const fields = (await client.query('SELECT field_entry_id FROM srca_demo.local_field_test_detail WHERE client_id LIKE $1', [prefix + '%'])).rows.map(row => row.field_entry_id);
-      await client.query('DELETE FROM srca_demo.local_field_test_detail WHERE field_entry_id=ANY($1::bigint[])', [fields]);
+      const fields = (await client.query('SELECT field_entry_id FROM srca_demo.field_entry_detail WHERE client_id LIKE $1', [prefix + '%'])).rows.map(row => row.field_entry_id);
+      await client.query('DELETE FROM srca_demo.field_entry_detail WHERE field_entry_id=ANY($1::bigint[])', [fields]);
       await client.query('DELETE FROM srca_demo.field_entry WHERE field_entry_id=ANY($1::bigint[])', [fields]);
       await client.query('DELETE FROM srca_demo.staff WHERE staff_id=ANY($1::text[])', [staffIds]);
       await client.query('COMMIT');

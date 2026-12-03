@@ -25,3 +25,8 @@ a.button{display:inline-block;text-decoration:none}
 .photo-slot{margin-top:14px}.photo-slot h3{font-size:14px;margin:0 0 8px}.photo-slot-preview{max-width:100%;max-height:240px;object-fit:contain;border-radius:10px;background:#eef2ee}
 .photo-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.photo-form{margin-top:14px;padding-top:12px;border-top:1px solid #e3ebe5}.photo-form h4{margin:0 0 6px;font-size:13px}
 .photo-person{margin:10px 0;padding:10px;border:1px solid #dde7df;border-radius:10px}.photo-confirm{display:flex;gap:8px;margin:12px 0;font-size:13px}.photo-picker{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+/* Activity log table */
+.activity-table{width:100%;border-collapse:collapse;font-size:14px}
+.activity-table th,.activity-table td{padding:10px 12px;text-align:left;border-bottom:1px solid #e3e9e4}
+.activity-table th{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:#53695f}

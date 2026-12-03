@@ -18,10 +18,9 @@ export function EvidencePhotos({ entryId }) {
   if (!photos) return <p className="muted">Loading photos…</p>;
   if (!photos.length) return <div className="empty-state"><strong>No private evidence</strong><p>This entry has no receipt or photo attached.</p></div>;
   const consent = details.permissions;
-  const yesNo = (value) => (value ? "Yes" : "No");
   return <>
     {consent && <div className="photo-permissions"><strong>Permissions recorded for this report</strong>
-      <p>Participant agreed to being recorded: {yesNo(consent.participantConsent)}{consent.involvesChild ? ` · Child involved, guardian agreed: ${yesNo(consent.guardianConsent)}` : ""} · OK to share results publicly: {yesNo(consent.publicShare)}</p>
+      <p>Recording this activity: {consent.recordText}{consent.involvesChild ? " · A child is involved" : ""} · Sharing results publicly without names: {consent.shareText}</p>
       <p>These photos are private evidence. Check these permissions before using an image anywhere else.</p></div>}
     <div className="evidence-photos">{photos.map((photo) => (
       <figure key={photo.id} className="evidence-photo">

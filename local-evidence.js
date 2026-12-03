@@ -1,6 +1,8 @@
 // Private field evidence (receipts and site photos). Only the uploader and Admins can see it;
 // it is never part of the public feed. Uploads are idempotent so a retry from a phone
 // that lost its connection creates exactly one attachment.
+const { STATE_TEXT } = require('./field-consent');
+const { writeAudit } = require('./audit');
 const { randomUUID } = require('node:crypto');
 const { sendError, databaseError, recordId } = require('./api-errors');
 const { normalizeRole } = require('./local-permissions');
@@ -99,13 +101,15 @@ module.exports = (express, pool, requireStaff, sameOrigin, permissions = {}) => 
          WHERE e.field_entry_id = $1 ORDER BY e.evidence_number`, [req.params.id]);
       // The permissions the submitter recorded for this report, shown beside its photos.
       const consent = (await pool.query(
-        `SELECT participant_consent, involves_child, guardian_consent, public_share
-         FROM srca_demo.local_field_test_detail WHERE field_entry_id = $1`, [req.params.id])).rows[0];
+        `SELECT c.record_state, c.share_state, d.involves_child
+         FROM srca_demo.field_entry_consent_status c JOIN srca_demo.field_entry_detail d USING (field_entry_id)
+         WHERE c.field_entry_id = $1`, [req.params.id])).rows[0];
       res.set('Cache-Control', 'no-store').json({
         canDownload: isAdmin(req.localStaff),
+        // Permission states come from srca_demo.consent, in the same words as the review screen.
         permissions: consent && {
-          participantConsent: consent.participant_consent, involvesChild: consent.involves_child,
-          guardianConsent: consent.guardian_consent, publicShare: consent.public_share,
+          recordState: consent.record_state, shareState: consent.share_state, involvesChild: consent.involves_child,
+          recordText: STATE_TEXT[consent.record_state], shareText: STATE_TEXT[consent.share_state],
         },
         items: rows.map(row => ({
         id: String(row.evidence_id), type: row.evidence_type, bytes: row.byte_size,
@@ -134,6 +138,9 @@ module.exports = (express, pool, requireStaff, sameOrigin, permissions = {}) => 
           [randomUUID(), req.localStaff.staff_id, req.params.evidenceId]);
         return sendImage(res, rows[0], { downloadName: `srca-photo-${req.params.evidenceId}.webp` });
       }
+      // Opening a private evidence image is a sensitive read, so it is logged (list pages and thumbnails
+      // of public content are not). Recorded before the image is served.
+      await writeAudit(pool, { actorId: req.localStaff.staff_id, action: 'evidence_viewed', entityType: 'evidence', entityId: req.params.evidenceId });
       sendImage(res, rows[0]);
     } catch (error) { databaseError(res, error, 'The photo could not be loaded.'); }
   });

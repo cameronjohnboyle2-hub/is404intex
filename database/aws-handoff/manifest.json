@@ -7,6 +7,7 @@
     "evidence",
     "evidence_image",
     "field_entry",
+    "field_entry_detail",
     "field_photo_link",
     "field_result",
     "field_story_link",
@@ -15,7 +16,6 @@
     "inquiry_pillar",
     "inquiry_removal_request",
     "inquiry_support_interest",
-    "local_field_test_detail",
     "local_media_review",
     "local_notification_outbox",
     "page",
@@ -65,7 +65,7 @@
       "INSERT",
       "UPDATE"
     ],
-    "local_field_test_detail": [
+    "field_entry_detail": [
       "SELECT",
       "INSERT"
     ],
@@ -150,6 +150,12 @@
     "evidence_image": [
       "SELECT",
       "INSERT"
+    ],
+    "field_entry_consent_status": [
+      "SELECT"
+    ],
+    "public_field_activity": [
+      "SELECT"
     ]
   },
   "sequenceUsage": [
@@ -161,5 +167,13 @@
     "evidence_evidence_id_seq"
   ],
   "fieldProjectId": "AWS-FIELD-001",
-  "baseline": "local 27-table schema plus current code; main d4c8933 included"
+  "baseline": "local 27-table schema plus current code; main d4c8933 included",
+  "views": [
+    "field_entry_consent_status",
+    "public_field_activity"
+  ],
+  "functions": [
+    "report_consent_state",
+    "consent_default_purpose"
+  ]
 }

@@ -76,14 +76,7 @@ module.exports = function localPublicContentRouter(express, pool, readPublicMedi
       const activity = await pool.query(`
         SELECT e.entry_type, count(*)::int AS count,
                max(e.field_reviewed_at) AS reviewed_at
-        FROM srca_demo.field_entry e
-        JOIN srca_demo.local_field_test_detail d USING (field_entry_id)
-        WHERE e.field_review_status = 'approved'
-          AND e.field_public_release_at IS NOT NULL
-          AND e.field_reviewed_at IS NOT NULL
-          AND d.participant_consent = true
-          AND d.public_share = true
-          AND (d.involves_child = false OR d.guardian_consent = true)
+        FROM srca_demo.public_field_activity e
         GROUP BY e.entry_type
         ORDER BY e.entry_type
       `);

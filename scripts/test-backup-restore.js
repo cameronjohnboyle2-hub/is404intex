@@ -91,7 +91,7 @@ async function main() {
     const staff = (await source.query("INSERT INTO srca_demo.staff(staff_first_name,staff_email,staff_role) VALUES('Fictional restore proof','restore-proof@example.invalid','Admin') RETURNING staff_id")).rows[0].staff_id;
     await source.query("INSERT INTO srca_demo.inquiry(inquiry_id,inquiry_submitted_at,first_name,inquiry_email,inquiry_message) VALUES('RESTORE-PROOF',now(),'Fictional restore proof','restore-proof@example.invalid','Fictional backup validation only')");
     const field = (await source.query("INSERT INTO srca_demo.field_entry(offline_entry_uuid,project_id,entered_by_staff_id,entry_type,activity_on,field_received_at,field_review_status) VALUES($1,'AWS-FIELD-001',$2,'school_fee',current_date,now(),'pending') RETURNING field_entry_id", [randomUUID(), staff])).rows[0].field_entry_id;
-    await source.query("INSERT INTO srca_demo.local_field_test_detail(field_entry_id,client_id,request_hash,title,community,site,participant_consent,involves_child,guardian_consent,public_share,people_in_media) VALUES($1,'restore-proof','fictional','Restore proof','Fictional','Fictional',true,false,false,false,false)", [field]);
+    await source.query("INSERT INTO srca_demo.field_entry_detail(field_entry_id,client_id,request_hash,title,community,site,participant_consent,involves_child,guardian_consent,public_share,people_in_media) VALUES($1,'restore-proof','fictional','Restore proof','Fictional','Fictional',true,false,false,false,false)", [field]);
     // Real image bytes (a small valid WebP-sized blob) must survive dump and restore byte for byte.
     const imageBytes = require('node:crypto').randomBytes(4096);
     const imageSha = createHash('sha256').update(imageBytes).digest('hex');
@@ -99,6 +99,9 @@ async function main() {
     await source.query("INSERT INTO srca_demo.photo_image(photo_id,image_bytes,mime_type,byte_size,sha256,width_px,height_px) VALUES('RESTORE-PHOTO',$1,'image/webp',$2,$3,10,10)", [imageBytes, imageBytes.length, imageSha]);
     const evidence = (await source.query("INSERT INTO srca_demo.evidence(field_entry_id,evidence_number,evidence_type,evidence_file_key) VALUES($1,1,'site_photo','database:restore-proof') RETURNING evidence_id", [field])).rows[0].evidence_id;
     await source.query("INSERT INTO srca_demo.evidence_image(evidence_id,client_attachment_id,image_bytes,mime_type,byte_size,sha256,width_px,height_px) VALUES($1,'restore-proof-attachment',$2,'image/webp',$3,$4,10,10)", [evidence, imageBytes, imageBytes.length, imageSha]);
+    // Consent rows that point at a report and at an evidence photo, plus the derived state they produce.
+    await source.query("INSERT INTO srca_demo.consent(consent_id,field_entry_id,purpose,origin,subject_ref,guardian_required,recorded_by_staff_id,decision,recorded_at,method) VALUES('restore-consent-record',$1,'record_activity','recorded','RESTORE-REF',false,$2,'granted',now(),'verbal'),('restore-consent-share',$1,'share_anonymous_result','recorded','RESTORE-REF',false,$2,'granted',now(),'written')", [field, staff]);
+    await source.query("INSERT INTO srca_demo.consent(consent_id,evidence_id,purpose,origin,subject_ref,guardian_required,recorded_by_staff_id,decision,recorded_at,method) VALUES('restore-consent-evidence',$1,'record_activity','recorded','RESTORE-REF',false,$2,'granted',now(),'verbal')", [evidence, staff]);
     const expected = await snapshot(source);
     temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'srca-restore-proof-'));
     await fs.chmod(temporary, 0o700);
@@ -114,6 +117,10 @@ async function main() {
     assert(JSON.stringify(actual) === JSON.stringify(expected), 'Restored metadata, row fingerprints or sequence states differ');
     assert.equal((await target.query("SELECT count(*)::int AS n FROM srca_demo.inquiry WHERE inquiry_id='RESTORE-PROOF'")).rows[0].n, 1);
     assert.equal((await target.query('SELECT count(*)::int AS n FROM srca_demo.field_entry WHERE field_entry_id=$1 AND entered_by_staff_id=$2', [field, staff])).rows[0].n, 1);
+    const states = async (db) => JSON.stringify((await db.query('SELECT record_state, share_state FROM srca_demo.field_entry_consent_status WHERE field_entry_id=$1', [field])).rows);
+    assert.equal(await states(target), await states(source), 'Restored consent state differs');
+    assert.equal(JSON.parse(await states(target))[0].share_state, 'recorded');
+    assert.equal((await target.query('SELECT count(*)::int AS n FROM srca_demo.consent WHERE field_entry_id=$1 OR evidence_id=$2', [field, evidence])).rows[0].n, 3);
     for (const table of ['photo_image', 'evidence_image']) {
       const restoredImage = (await target.query(`SELECT image_bytes, sha256 FROM srca_demo.${table}`)).rows[0];
       assert(Buffer.compare(restoredImage.image_bytes, imageBytes) === 0 && restoredImage.sha256 === imageSha, `Restored ${table} bytes differ`);

@@ -79,14 +79,14 @@ DO $$ DECLARE r record; BEGIN
  IF has_table_privilege(current_user,'srca_demo.field_entry','TRUNCATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_entry.TRUNCATE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.field_entry','REFERENCES') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_entry.REFERENCES'; END IF;
  IF has_table_privilege(current_user,'srca_demo.field_entry','TRIGGER') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_entry.TRIGGER'; END IF;
- IF NOT EXISTS(SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='srca_demo' AND c.relname='local_field_test_detail' AND c.relrowsecurity AND c.relowner<>(SELECT oid FROM pg_roles WHERE rolname=current_user)) THEN RAISE EXCEPTION 'Missing/RLS-disabled/runtime-owned table: local_field_test_detail'; END IF;
- IF has_table_privilege(current_user,'srca_demo.local_field_test_detail','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege local_field_test_detail.SELECT'; END IF;
- IF has_table_privilege(current_user,'srca_demo.local_field_test_detail','INSERT') <> true THEN RAISE EXCEPTION 'Unexpected privilege local_field_test_detail.INSERT'; END IF;
- IF has_table_privilege(current_user,'srca_demo.local_field_test_detail','UPDATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege local_field_test_detail.UPDATE'; END IF;
- IF has_table_privilege(current_user,'srca_demo.local_field_test_detail','DELETE') <> false THEN RAISE EXCEPTION 'Unexpected privilege local_field_test_detail.DELETE'; END IF;
- IF has_table_privilege(current_user,'srca_demo.local_field_test_detail','TRUNCATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege local_field_test_detail.TRUNCATE'; END IF;
- IF has_table_privilege(current_user,'srca_demo.local_field_test_detail','REFERENCES') <> false THEN RAISE EXCEPTION 'Unexpected privilege local_field_test_detail.REFERENCES'; END IF;
- IF has_table_privilege(current_user,'srca_demo.local_field_test_detail','TRIGGER') <> false THEN RAISE EXCEPTION 'Unexpected privilege local_field_test_detail.TRIGGER'; END IF;
+ IF NOT EXISTS(SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='srca_demo' AND c.relname='field_entry_detail' AND c.relrowsecurity AND c.relowner<>(SELECT oid FROM pg_roles WHERE rolname=current_user)) THEN RAISE EXCEPTION 'Missing/RLS-disabled/runtime-owned table: field_entry_detail'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.field_entry_detail','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege field_entry_detail.SELECT'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.field_entry_detail','INSERT') <> true THEN RAISE EXCEPTION 'Unexpected privilege field_entry_detail.INSERT'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.field_entry_detail','UPDATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_entry_detail.UPDATE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.field_entry_detail','DELETE') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_entry_detail.DELETE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.field_entry_detail','TRUNCATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_entry_detail.TRUNCATE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.field_entry_detail','REFERENCES') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_entry_detail.REFERENCES'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.field_entry_detail','TRIGGER') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_entry_detail.TRIGGER'; END IF;
  IF NOT EXISTS(SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='srca_demo' AND c.relname='page' AND c.relrowsecurity AND c.relowner<>(SELECT oid FROM pg_roles WHERE rolname=current_user)) THEN RAISE EXCEPTION 'Missing/RLS-disabled/runtime-owned table: page'; END IF;
  IF has_table_privilege(current_user,'srca_demo.page','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege page.SELECT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.page','INSERT') <> true THEN RAISE EXCEPTION 'Unexpected privilege page.INSERT'; END IF;
@@ -276,8 +276,15 @@ DO $$ DECLARE sid text; fid bigint; BEGIN
  UPDATE srca_demo.staff SET staff_last_name='Rollback fixture' WHERE staff_id=sid;
  INSERT INTO srca_demo.field_entry(offline_entry_uuid,project_id,entered_by_staff_id,entry_type,activity_on,field_received_at,field_review_status)
  VALUES(gen_random_uuid(),'AWS-FIELD-001',sid,'school_fee',current_date,now(),'pending') RETURNING field_entry_id INTO fid;
- INSERT INTO srca_demo.local_field_test_detail(field_entry_id,client_id,request_hash,title,community,site,participant_consent,involves_child,guardian_consent,public_share,people_in_media)
+ INSERT INTO srca_demo.field_entry_detail(field_entry_id,client_id,request_hash,title,community,site,participant_consent,involves_child,guardian_consent,public_share,people_in_media)
  VALUES(fid,gen_random_uuid()::text,'verification','Verification only','Fictional','Fictional',true,false,false,false,false);
+ -- Consent model: a recorded permission is readable through the single eligibility rule.
+ INSERT INTO srca_demo.consent(consent_id,field_entry_id,purpose,origin,subject_ref,guardian_required,recorded_by_staff_id,decision,recorded_at,method)
+ VALUES(gen_random_uuid()::text,fid,'record_activity','recorded','VERIFY-REF',false,sid,'granted',now(),'verbal');
+ IF (SELECT record_state FROM srca_demo.field_entry_consent_status WHERE field_entry_id=fid) <> 'recorded' THEN RAISE EXCEPTION 'Consent state view failed'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.public_field_activity','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege public_field_activity.SELECT'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.public_field_activity','INSERT') <> false THEN RAISE EXCEPTION 'Unexpected privilege public_field_activity.INSERT'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.audit_log','UPDATE') <> false OR has_table_privilege(current_user,'srca_demo.audit_log','DELETE') <> false THEN RAISE EXCEPTION 'audit_log must stay append-only'; END IF;
  UPDATE srca_demo.field_entry SET field_review_status='rejected',field_rejection_reason='Rollback verification' WHERE field_entry_id=fid;
  IF NOT EXISTS(SELECT FROM srca_demo.field_entry WHERE field_entry_id=fid AND field_review_status='rejected') THEN RAISE EXCEPTION 'Runtime read/update failed'; END IF;
 END $$;

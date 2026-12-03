@@ -42,7 +42,7 @@ async function main(){
   assert.equal((await req('/api/staff/inquiries-export')).status,200);
   assert.equal((await req('/api/staff/content/LOCAL-MISSION','PATCH',{action:'save',body:'Fictional draft for handoff verification'})).status,204);
   for(const type of ['school_fee','wash_station']){
-   await login(1);const entry={clientId:randomUUID(),type,title:'Fictional handoff '+type,community:'Fictional',site:'Fictional',visitDate:'2026-12-02',participantReference:'',notes:'Private QA only',amount:null,involvesChild:false,consent:{participant:true,guardian:false,publicShare:true},peopleInMedia:[],privateEvidence:[]};
+   await login(1);const entry={clientId:randomUUID(),type,title:'Fictional handoff '+type,community:'Fictional',site:'Fictional',visitDate:'2026-12-02',participantReference:'',notes:'Private QA only',amount:null,involvesChild:false,consent:{participant:true,guardian:false,publicShare:true,method:'verbal',subjectRef:'QA-REF'},peopleInMedia:[],privateEvidence:[]};
    const saved=await req('/api/staff/field-entries','POST',entry);assert.equal(saved.status,201);const id=saved.json.item.id;
    const retry=await req('/api/staff/field-entries','POST',entry);assert.equal(retry.json.item.id,id);
    // Real photo bytes through the runtime role: private evidence upload (idempotent), listing and Admin download.
@@ -55,6 +55,11 @@ async function main(){
    await login(2);assert.equal((await req(`/api/staff/field-entries/${id}`,'PATCH',{status:'approved'})).status,409);
    const results=await req('/api/staff/public-results');assert.equal(results.status,200);assert(results.json.items.some(x=>String(x.id)===String(id)));
    assert(!JSON.stringify(results.json).includes('Private QA only'));
+   // Consent withdrawal and the Admin Activity log through the real runtime role.
+   const consents=await req(`/api/staff/field-entries/${id}/consents`);const shareRow=consents.json.items.find(c=>c.purpose==='share_anonymous_result');
+   assert.equal((await req(`/api/staff/consents/${shareRow.id}/withdraw`,'POST',{})).status,200);
+   assert(!(await req('/api/staff/public-results')).json.items.some(x=>String(x.id)===String(id)),'withdrawal must remove the report from public results');
+   const activity=await req('/api/staff/activity?action=consent_withdrawn&pageSize=5');assert.equal(activity.status,200);assert(activity.json.total>=1);
    console.log('PASS actual Express + runtime role:',type,'save/retry/Admin self-approval/private-data filtering');
   }
   // Public photo journey with the runtime role: private draft -> Admin publish -> public bytes -> withdraw -> closed.

@@ -228,7 +228,7 @@ test(
         involvesChild: false,
         peopleInMedia: [],
         privateEvidence: [],
-        consent: { participant: true, guardian: false, publicShare: true },
+        consent: { participant: true, guardian: false, publicShare: true, method: "verbal", subjectRef: "QA-REF" },
         story: {
           title: "Fictional field story",
           body: "Public field story only.",
@@ -293,7 +293,7 @@ test(
       assert.equal(
         (
           await db.query(
-            "SELECT 1 FROM srca_demo.local_field_test_detail WHERE client_id=$1",
+            "SELECT 1 FROM srca_demo.field_entry_detail WHERE client_id=$1",
             [badField.clientId],
           )
         ).rowCount,

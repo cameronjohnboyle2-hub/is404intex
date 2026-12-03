@@ -31,7 +31,7 @@ const KINDS = {
 const readJson = (key, fallback) => {
   try { return JSON.parse(window.localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
 };
-const blankForm = (type) => ({ type, community: "", site: "", visitDate: today(), participantReference: "", amount: "", notes: "", projectId: "", participantConsent: false, involvesChild: false, guardianConsent: false, publicShare: false, photoKind: "site_photo" });
+const blankForm = (type) => ({ type, community: "", site: "", visitDate: today(), participantReference: "", amount: "", notes: "", projectId: "", participantConsent: false, involvesChild: false, guardianRef: "", subjectRef: "", consentMethod: "verbal", publicShare: false, photoKind: "site_photo" });
 
 // Shrink a photo on the phone before it is queued, to save mobile data.
 async function preparePhoto(file) {
@@ -189,7 +189,7 @@ export function FieldPhone() {
       participantReference: form.participantReference.trim(),
       amount: form.type === "school_fee" ? Number(form.amount) : null,
       notes: form.notes.trim(),
-      consent: { participant: true, guardian: form.involvesChild && form.guardianConsent, publicShare: form.publicShare },
+      consent: { participant: true, guardian: form.involvesChild, publicShare: form.publicShare, method: form.consentMethod, subjectRef: form.subjectRef.trim(), guardianRef: form.involvesChild ? form.guardianRef.trim() : "" },
       involvesChild: form.involvesChild,
       peopleInMedia: [],
       ...(form.projectId ? { projectId: form.projectId } : {}),
@@ -379,7 +379,10 @@ function ReportForm({ type, projects, onCancel, onSave }) {
         <legend>Consent</legend>
         <label className="ph-check"><input required type="checkbox" checked={form.participantConsent} onChange={set("participantConsent")} /><span>The person or community agreed to this being recorded</span></label>
         <label className="ph-check"><input type="checkbox" checked={form.involvesChild} onChange={set("involvesChild")} /><span>A child is involved</span></label>
-        {form.involvesChild && <label className="ph-check"><input required type="checkbox" checked={form.guardianConsent} onChange={set("guardianConsent")} /><span>A parent or guardian agreed</span></label>}
+        {form.involvesChild && <label>Guardian reference (no full name)<input required maxLength={200} value={form.guardianRef} onChange={set("guardianRef")} autoComplete="off" /></label>}
+        <label>Who gave permission (private reference)<input required maxLength={200} value={form.subjectRef} onChange={set("subjectRef")} autoComplete="off" /></label>
+        <label>How was permission given?<select value={form.consentMethod} onChange={set("consentMethod")}><option value="verbal">Said aloud</option><option value="written">Written</option></select></label>
+        <p className="ph-hint">We record who asked (you), when, and how. The reference lets the office find the permission later without storing a name.</p>
         <label className="ph-check"><input type="checkbox" checked={form.publicShare} onChange={set("publicShare")} /><span>OK to share results publicly without names</span></label>
       </fieldset>
       <p className="ph-hint">Saves on this phone first. Sends when you are online and signed in.</p>
