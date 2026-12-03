@@ -1,3 +1,13 @@
+/*
+ * Public website styles for the Solomon Rise & Care Association React site (Vite).
+ *
+ * Brand palette: forest green #235E4A, charcoal #20211E, paper #F7F6F0, and
+ * signal yellow #F4E846 (charcoal text on yellow; never yellow text on a light
+ * background). Type: DM Sans for interface copy, Playfair Display for headings,
+ * and DM Mono for eyebrows and metadata. Wordmark images are sized by height
+ * only so the stacked SVG lockup keeps its aspect ratio.
+ */
+
 :root{font-family:'DM Sans',Arial,sans-serif;color:#20211e;background:#f7f6f0;font-synthesis:none;text-rendering:optimizeLegibility;--ink:#20211e;--paper:#f7f6f0;--muted:#555a54;--line:#b9b9ad;--yellow:#f4e846;--mono:'DM Mono',monospace;--serif:'Playfair Display',Georgia,serif}*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:18px}body{margin:0;min-width:320px}a{color:inherit;text-decoration:none}a:hover{text-decoration:underline;text-underline-offset:4px}button,a{-webkit-tap-highlight-color:transparent}a:focus-visible,button:focus-visible{outline:3px solid #235e4a;outline-offset:4px}.page-shell{max-width:1600px;margin:auto;padding:0 clamp(20px,4vw,58px)}.skip-link{position:absolute;z-index:20;left:16px;top:-80px;padding:12px 16px;background:#fff;color:#111}.skip-link:focus{top:12px}.sample-banner{margin:0 calc(clamp(20px,4vw,58px)*-1);padding:9px 20px;background:#ffed68;text-align:center;font:500 13px var(--mono);letter-spacing:.05em}.topline{min-height:34px;border-bottom:1px solid var(--ink);display:flex;justify-content:space-between;align-items:center;font:13px var(--mono);letter-spacing:.055em;text-transform:uppercase}.site-header{position:relative;min-height:82px;border-bottom:3px solid var(--ink);display:flex;align-items:center;justify-content:space-between;gap:24px}.wordmark{font-size:28px;font-weight:700;letter-spacing:-.09em}.primary-nav{display:flex;align-items:center;gap:clamp(18px,2.4vw,38px);font-size:13px;font-weight:600}.staff-link{color:#30332e;font-size:14px}.menu-toggle{display:none}.hero {
   position: relative;
   isolation: isolate;
@@ -25,7 +35,7 @@
 
 .site-footer nav a{flex:0 0 auto;white-space:nowrap}
 
-/* Shared interior pages */
+/* Shared interior pages (About, Work, Impact, Contact, Privacy). */
 .page-intro{padding:clamp(44px,8vw,100px) 0 clamp(34px,5vw,66px);max-width:920px}
 .page-intro .eyebrow{margin:0 0 20px}
 .page-intro h1{max-width:880px;margin:0;font:400 clamp(46px,7.4vw,94px)/1.12 var(--serif);letter-spacing:-.025em}
@@ -93,13 +103,14 @@ main:focus{outline:none}
   .btn,.support,.home-map-promo,.pending-details,.approved-content,.value-card,.work-card{border:1px solid CanvasText}
   a:focus-visible,button:focus-visible{outline-color:Highlight}
 }
+/* Height-based wordmark sizing for the stacked Gemini logo lockup. */
 .wordmark img{display:block;width:auto;height:48px}
 .site-footer .wordmark img{height:44px}
 @media(max-width:620px){.wordmark img{height:44px}}
 .pillar-updates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:20px}.pillar-updates article{padding:20px;border:1px solid var(--line)}.pillar-updates article h3{margin:10px 0;font:400 22px/1.2 var(--serif)}.pillar-updates figure{margin:0}.pillar-updates figure img{display:block;width:100%;height:220px;object-fit:cover}.pillar-updates figcaption{padding:8px 0;font-size:14px}.footer-note{width:100%;margin:0;color:#5a5d55;font-size:14px;line-height:1.5}
 @media(max-width:620px){.pillar-updates{grid-template-columns:1fr}}
 
-/* Public typography and homepage sections */
+/* Public typography and homepage sections: readable type, orphan control, and yellow accents. */
 :root { --body-size: 17px; }
 p, li { font-size: var(--body-size); }
 h1, h2, h3, .mission, figcaption { text-wrap: balance; }
@@ -180,7 +191,7 @@ p, li, .support-note, .empty-results p, .result-note { text-wrap: pretty; }
   .eyebrow::before { background: CanvasText; }
 }
 
-/* Shared calls to action */
+/* Shared calls to action: yellow primary buttons, secondary outline, and the contact band. */
 .cta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
 .cta-row .text-link { margin-top: 0; }
 .btn {
@@ -224,7 +235,7 @@ p, li, .support-note, .empty-results p, .result-note { text-wrap: pretty; }
 }
 .contact-band h2 { margin: 0; font: 400 clamp(28px, 4vw, 48px)/1.16 var(--serif); letter-spacing: -.025em; }
 
-/* Field photography */
+/* Field photography: layout and aspect ratios for cleared SR&C photos on public pages. */
 .home-mission, .about-lead {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);

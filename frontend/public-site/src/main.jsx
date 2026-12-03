@@ -1,3 +1,12 @@
+/**
+ * Public website application shell (React + Vite).
+ *
+ * This module is the client-side router and page layout for the Solomon Rise & Care
+ * Association public site. It composes published copy from SiteCopy / the shared
+ * page catalog, optional live feeds from the Express API, and cleared field
+ * photographs served from /photos. Staff sign-in is a server-owned route and is
+ * not handled in this single-page app.
+ */
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import leadIllustration from '@sample-lead-illustration';
@@ -9,17 +18,24 @@ import StoryUpdates from './StoryUpdates.jsx';
 import PublicPhoto, { programGalleries, programPhotos } from './PublicPhoto.jsx';
 import './styles.css';
 
+/** True when VITE_PUBLIC_SAMPLE_MODE is on; used only for local review artwork, never for approved public content. */
 const sampleMode = import.meta.env.VITE_PUBLIC_SAMPLE_MODE === 'true';
+/** Static fallback copy and program metadata for the current sample/production mode. */
 const content = contentForMode(sampleMode);
+/** When set, homepage text is loaded from /api/public/home-content instead of the bundled catalog. */
 const localContentMode = import.meta.env.VITE_LOCAL_HOME_CONTENT === 'true';
+/** Catalog keys the public API is allowed to override on the homepage. */
 const textSlotKeys = ['mission', 'vision', 'education', 'basic-needs', 'livelihoods'];
+/** Paths that must be full page loads (Express session / staff portal), not client-side navigations. */
 const serverOwnedRoutes = new Set([content.links.staff]);
 
+/** Keep hash links on the current path; otherwise return the href unchanged. */
 function pathForHref(href) {
   if (href.startsWith('#')) return `${window.location.pathname}${href}`;
   return href;
 }
 
+/** Client-side navigation via the History API, then move focus to main for accessibility. Mail links are left to the browser. */
 function navigate(href) {
   if (href.startsWith('mailto:')) return;
   const next = pathForHref(href);
@@ -29,6 +45,7 @@ function navigate(href) {
   requestAnimationFrame(() => document.getElementById('main')?.focus());
 }
 
+/** Internal same-origin link that uses navigate(); modifier-clicks and server-owned routes fall through to the browser. */
 function AppLink({ href, children, className, onClick, ...props }) {
   const internal = href.startsWith('/') && !serverOwnedRoutes.has(href);
   return <a
@@ -44,6 +61,7 @@ function AppLink({ href, children, className, onClick, ...props }) {
   >{children}</a>;
 }
 
+/** Shared yellow/secondary/text button row used to connect pages without relying only on the top navigation. */
 function CtaRow({ links }) {
   return <div className="cta-row">
     {links.map(({ href, label, secondary, text }) => (
@@ -54,12 +72,14 @@ function CtaRow({ links }) {
   </div>;
 }
 
+/** Repeated call-to-action destinations so labels and routes stay consistent across pages. */
 const offerSupport = { href: '/inquire', label: 'Offer support' };
 const contactUs = { href: '/contact', label: 'Contact us', secondary: true };
 const projectLocations = { href: '/impact', label: 'See project locations', secondary: true };
 const ourWork = { href: '/work', label: 'Our work' };
 const workActions = [offerSupport, contactUs, projectLocations];
 
+/** Site header: skip link, optional sample banner, wordmark, and primary navigation (order is asserted by accessibility tests). */
 function Header({ pathname }) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
@@ -84,6 +104,7 @@ function Header({ pathname }) {
   </>;
 }
 
+/** Standard interior-page title block; highlight wraps one keyword in the heading for the yellow accent. */
 function PageIntro({ eyebrow, title, highlight, children }) {
   return <header className="page-intro">
     <p className="eyebrow">{eyebrow}</p>
@@ -92,6 +113,7 @@ function PageIntro({ eyebrow, title, highlight, children }) {
   </header>;
 }
 
+/** Site footer with wordmark, legal/staff links, and the public-publication permission note. */
 function Footer() {
   return <footer className="site-footer">
     <AppLink className="wordmark" href="/" aria-label="SR&C home"><img src="/brand/srnc-wordmark-color.svg" alt="Solomon Rise & Care Association" width="200" height="48" loading="lazy" decoding="async" /></AppLink>
@@ -105,6 +127,7 @@ function Footer() {
   </footer>;
 }
 
+/** Homepage accountability section: published result figures, or a short empty state when none are approved. */
 function Results({ results = content.results }) {
   const copy = useSiteCopy();
   const text = copy("home", "results");
@@ -118,6 +141,7 @@ function Results({ results = content.results }) {
   </section>;
 }
 
+/** Public homepage: photo hero, purpose/vision, program cards, field photos, results, map promo, and support paths. */
 function HomePage({ publicContent, publicCopy, homeSections }) {
   const copy = useSiteCopy();
   const photo = useHeroPhoto();
@@ -229,6 +253,7 @@ function HomePage({ publicContent, publicCopy, homeSections }) {
   </>;
 }
 
+/** About page: introduction, vision and mission, values, accountability, and leadership/history copy. */
 function AboutPage({ publicCopy }) {
   const copy = useSiteCopy();
   const intro = copy("about", "intro");
@@ -261,6 +286,7 @@ function AboutPage({ publicCopy }) {
   </div>;
 }
 
+/** Work index, or a single program page when the path matches a known pillar slug; unknown slugs show UnavailablePage. */
 function WorkPage({ pathname, publicContent, publicCopy }) {
   const copy = useSiteCopy();
   const activePillar = content.pillars.find((item) => pathname === `/work/${item.slug}`);
@@ -304,6 +330,7 @@ function WorkPage({ pathname, publicContent, publicCopy }) {
   </div>;
 }
 
+/** Reviewed stories and photos for one program area; omitted when the public feed has nothing approved. */
 function PillarUpdates({ pillar, items }) {
   const copy = useSiteCopy();
   const updates = items ?? { projects: [], stories: [], photos: [], results: [] };
@@ -322,6 +349,7 @@ function PillarUpdates({ pillar, items }) {
 }
 
 // Keep the existing approved mail link when it appears in the editable paragraph.
+/** Visible email address that also works as a mailto link. */
 function ContactEmail({text}) {
   const parts = text.split(content.organizationEmail);
   return <>{parts.map((part,index) => <React.Fragment key={index}>
@@ -329,6 +357,7 @@ function ContactEmail({text}) {
   </React.Fragment>)}</>;
 }
 
+/** Contact page: inquiry-type chooser plus direct email, with links back to work and home. */
 function ContactPage() {
   const copy = useSiteCopy();
   return <div className="content-page">
@@ -355,6 +384,7 @@ function ContactPage() {
   </div>;
 }
 
+/** Privacy page: published policy text from the catalog, plus a link back to the homepage. */
 function PrivacyPage() {
   const copy = useSiteCopy();
   return <div className="content-page">
@@ -374,10 +404,12 @@ function PrivacyPage() {
   </div>;
 }
 
+/** Fallback for unknown /work/:slug routes. */
 function UnavailablePage() {
   return <div className="content-page"><PageIntro eyebrow="Page unavailable" title="We couldn’t find that page."><p>Try a page in the main navigation or return to the SR&amp;C homepage.</p></PageIntro><CtaRow links={[{ href: '/', label: 'Return home' }]} /></div>;
 }
 
+/** Choose the page component from the current path; inquiry stays a dedicated form route. */
 function PageContent({ pathname, search, publicContent, publicCopy, homeSections }) {
   if (pathname === '/about') return <AboutPage publicCopy={publicCopy} />;
   if (pathname === '/work' || pathname.startsWith('/work/')) return <WorkPage pathname={pathname} publicContent={publicContent} publicCopy={publicCopy} />;
@@ -392,6 +424,7 @@ function PageContent({ pathname, search, publicContent, publicCopy, homeSections
   return <UnavailablePage />;
 }
 
+/** Root shell: tracks the URL, loads optional public APIs, sets the document title, and renders header, page, and footer. */
 function App() {
   const [location, setLocation] = useState(() => ({ pathname: window.location.pathname, search: window.location.search }));
   const [publicContent, setPublicContent] = useState({ results: content.results, pillars: {} });
@@ -468,4 +501,5 @@ function App() {
   </div>;
 }
 
+/** Mount the app inside SiteCopyProvider so catalog text and the hero photo are available to all pages. */
 createRoot(document.getElementById('root')).render(<SiteCopyProvider><App /></SiteCopyProvider>);
