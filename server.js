@@ -524,7 +524,12 @@ if (localStaffAuth) {
 
   // IS 403: Capture gets a separate gate so Website capability checks remain byte-for-byte unchanged.
   const requireCaptureReadiness = adaptiveCaptureEnabled
-    ? require('./capture-readiness')(localStaffPool, adaptiveCaptureEnabled)
+    ? require('./capture-readiness')(localStaffPool, adaptiveCaptureEnabled, {
+      // Only the loopback development server may use its own schema-owner connection.
+      allowDevelopmentOwner: process.env.NODE_ENV !== 'production'
+        && (process.env.HOST || '127.0.0.1') === '127.0.0.1'
+        && ['local', 'supabase'].includes(process.env.DATABASE_TARGET || 'local'),
+    })
     : null;
   function requireCapturePermission(permission) {
     return function checkCapturePermission(req, res, next) {

@@ -27,6 +27,19 @@ test('capture readiness passes when all four RLS tables and grants are ready', a
   assert.equal(nextCalls, 1);
 });
 
+test('development owners must be explicitly enabled and AWS keeps direct runtime-role checking', async () => {
+  const args = [];
+  const pool = { query: async (sql, params) => {
+    assert.match(sql, /current_user = runtime\.rolname OR \(\$2::boolean AND c\.relowner/);
+    assert.match(sql, /p\.polroles = ARRAY\[runtime\.oid\]/);
+    args.push(params[1]);
+    return { rows: [{ ready: 4 }] };
+  } };
+  await createCaptureReadiness(pool)({}, responseRecorder(), () => {});
+  await createCaptureReadiness(pool, true, { allowDevelopmentOwner: true })({}, responseRecorder(), () => {});
+  assert.deepEqual(args, [false, true]);
+});
+
 test('capture readiness returns sanitized 503 for partial schemas and catalog errors', async (t) => {
   for (const query of [
     async () => ({ rows: [{ ready: 3 }] }),

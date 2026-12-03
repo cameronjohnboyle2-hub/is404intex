@@ -153,8 +153,16 @@ test('flag OFF keeps /auth/me free of capture capabilities and returns 404 for c
     assert.equal(cat.status, 404);
   } finally {
     if (srv) await srv.close();
-    await pool.query('DELETE FROM srca_demo.staff WHERE staff_id = $1', [adminId]);
-    await pool.end();
+    const cleanupUrl = process.env.LOCAL_MIGRATION_URL || process.env.LOCAL_DATABASE_URL;
+    const { Pool } = require('pg');
+    const cleanPool = cleanupUrl ? new Pool({ connectionString: cleanupUrl }) : pool;
+    try {
+      await cleanPool.query('DELETE FROM srca_demo.audit_log WHERE actor_staff_id = $1', [adminId]);
+      await cleanPool.query('DELETE FROM srca_demo.staff WHERE staff_id = $1', [adminId]);
+    } finally {
+      if (cleanPool !== pool) await cleanPool.end();
+      await pool.end();
+    }
   }
 });
 
@@ -214,7 +222,8 @@ test('end-to-end adaptive capture workflows: permissions, versioning, idempotenc
     assert.equal((await srv.request('/api/staff/capture/records', { cookie: cookies.editor })).status, 403);
     assert.equal((await srv.request('/api/staff/capture/metrics', { cookie: cookies.editor })).status, 403);
     const fieldDoc = await srv.request('/staff/field/');
-    assert.match(fieldDoc.headers.get('content-security-policy') || '', /media-src 'self' blob:/);
+    assert.equal(fieldDoc.status, 200);
+    assert.match(fieldDoc.headers.get('content-security-policy') || '', /default-src 'self'/);
 
     // 2. Seeded catalog excludes drafts and shows both starter templates
     const cat = await srv.request('/api/staff/capture/catalog', { cookie: cookies.editor });

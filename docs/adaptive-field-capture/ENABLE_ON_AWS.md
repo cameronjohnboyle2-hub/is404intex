@@ -4,7 +4,7 @@ This is the Lex deployment handoff for the Node/Express server and PostgreSQL ru
 
 ## Release dependency
 
-The pinned Website `database/connection.js` supports local and the approved loopback Supabase test path. It does not yet accept `DATABASE_TARGET=aws`, and the pinned migration runner accepts only `local` or `supabase`. Lex must land or confirm the approved AWS staff/database/auth path before enabling capture. Keep `NODE_ENV=production`, `DATABASE_TARGET=aws`, the Secrets Manager injected application connection, and verified TLS. Do not route AWS through the local target or copy Lex deployment changes into this feature branch.
+The integrated Website revision already supports `DATABASE_TARGET=aws`. Keep `NODE_ENV=production`, the Secrets Manager-injected `AWS_DATABASE_URL` for `srca_app`, and certificate verification using the RDS CA. Do not route AWS through the local or Supabase target. Deploy the ZIP with capture off, or apply and verify the RDS migration first. Do not deploy against a different RDS database than the one the app uses.
 
 ## Migration and verification
 
@@ -55,12 +55,12 @@ All four tables must be present with RLS, and `srca_app` must have SELECT, INSER
 
 ## Enable and disable
 
-After staging has passed disabled, enabled-before-migration, migrated, role-denial, exactly-once retry, private review, and Website smoke checks, set this exact Elastic Beanstalk backend environment property on every environment:
+The ZIP defaults capture to off. After the RDS migration and least-privilege verification pass in staging, set this Elastic Beanstalk property on the intended environment:
 
 ```dotenv
 ENABLE_ADAPTIVE_CAPTURE=true
 ```
 
-Roll out the setting, confirm all instances are healthy, and verify allowed and denied capture routes on each instance. Unset or any value other than the exact string `true` disables capture. To disable, set `ENABLE_ADAPTIVE_CAPTURE=false` or remove the property and roll out again. Capture tables and private records remain in place; the application returns capture 404s while Website routes continue to serve normally.
+Roll out the setting, confirm all instances are healthy, and smoke-test Admin create/save/publish, Field Officer catalog and offline sync, a different Admin’s review, and denied attempts by anonymous and Viewer accounts. Then repeat the migration-first and flag sequence on production only when authorized. Unset or any value other than the exact string `true` disables capture. To disable, set `ENABLE_ADAPTIVE_CAPTURE=false` or remove the property and roll out again. Capture tables and private records remain in place; the application returns capture 404s while Website routes continue to serve normally.
 
 Keep optional voice off on AWS unless Lex has separately approved the provider, consent, and Content Security Policy path. Manual entry remains available. A warmed authorized field screen may continue to save privately while offline, but it cannot learn a server flag or permission change until reconnecting; uploads are rechecked by the server before sync. A cold offline reload requires online sign-in because the browser cannot safely discover whether the server feature flag is enabled.
