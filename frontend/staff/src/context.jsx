@@ -76,6 +76,9 @@ export function AppProvider({ children }) {
   useEffect(() => {
     if (bootStarted.current) return;
     bootStarted.current = true;
+    // The field phone page handles its own sign-in (it must open signed out, and offline, without
+    // the admin "please sign in" wall). Every other staff page still requires a session here.
+    if (!DEMO_MODE && /^\/staff\/field-app\/?$/.test(window.location.pathname)) { setLoading(false); return; }
     (async () => {
       try {
         if (DEMO_MODE) {
