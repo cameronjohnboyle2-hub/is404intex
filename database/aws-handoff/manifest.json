@@ -4,6 +4,8 @@
     "business",
     "consent",
     "content",
+    "deleted_field_report",
+    "deletion_confirmation",
     "evidence",
     "evidence_image",
     "field_entry",
@@ -45,29 +47,35 @@
     "inquiry": [
       "SELECT",
       "INSERT",
-      "UPDATE"
+      "UPDATE",
+      "DELETE"
     ],
     "inquiry_support_interest": [
       "SELECT",
-      "INSERT"
+      "INSERT",
+      "DELETE"
     ],
     "inquiry_removal_request": [
       "SELECT",
       "INSERT",
-      "UPDATE"
+      "UPDATE",
+      "DELETE"
     ],
     "local_notification_outbox": [
       "SELECT",
-      "INSERT"
+      "INSERT",
+      "DELETE"
     ],
     "field_entry": [
       "SELECT",
       "INSERT",
-      "UPDATE"
+      "UPDATE",
+      "DELETE"
     ],
     "field_entry_detail": [
       "SELECT",
-      "INSERT"
+      "INSERT",
+      "DELETE"
     ],
     "page": [
       "SELECT",
@@ -76,35 +84,42 @@
     "content": [
       "SELECT",
       "INSERT",
-      "UPDATE"
+      "UPDATE",
+      "DELETE"
     ],
     "story": [
       "SELECT",
       "INSERT",
-      "UPDATE"
+      "UPDATE",
+      "DELETE"
     ],
     "photo": [
       "SELECT",
       "INSERT",
-      "UPDATE"
+      "UPDATE",
+      "DELETE"
     ],
     "consent": [
       "SELECT",
       "INSERT",
-      "UPDATE"
+      "UPDATE",
+      "DELETE"
     ],
     "project_story_link": [
       "SELECT",
-      "INSERT"
+      "INSERT",
+      "DELETE"
     ],
     "field_story_link": [
       "SELECT",
-      "INSERT"
+      "INSERT",
+      "DELETE"
     ],
     "local_media_review": [
       "SELECT",
       "INSERT",
-      "UPDATE"
+      "UPDATE",
+      "DELETE"
     ],
     "audit_log": [
       "SELECT",
@@ -125,37 +140,55 @@
       "SELECT"
     ],
     "field_photo_link": [
-      "SELECT"
+      "SELECT",
+      "DELETE"
     ],
     "evidence": [
       "SELECT",
-      "INSERT"
+      "INSERT",
+      "DELETE"
     ],
     "file_upload": [
-      "SELECT"
+      "SELECT",
+      "DELETE"
     ],
     "sync_conflict": [
-      "SELECT"
+      "SELECT",
+      "DELETE"
     ],
     "field_result": [
-      "SELECT"
+      "SELECT",
+      "DELETE"
     ],
     "inquiry_pillar": [
-      "SELECT"
+      "SELECT",
+      "DELETE"
     ],
     "photo_image": [
       "SELECT",
-      "INSERT"
+      "INSERT",
+      "DELETE"
     ],
     "evidence_image": [
       "SELECT",
-      "INSERT"
+      "INSERT",
+      "DELETE"
     ],
     "field_entry_consent_status": [
       "SELECT"
     ],
     "public_field_activity": [
       "SELECT"
+    ],
+    "deleted_field_report": [
+      "SELECT",
+      "INSERT"
+    ],
+    "deletion_confirmation": [
+      "SELECT",
+      "INSERT",
+      "UPDATE",
+      "DELETE"
     ]
   },
   "sequenceUsage": [

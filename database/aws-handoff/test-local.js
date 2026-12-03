@@ -26,6 +26,7 @@ async function main(){
   await new Promise((resolve,reject)=>{const s=require('node:net').createServer();s.once('error',reject);s.listen(3484,'127.0.0.1',()=>s.close(resolve))});
   child=spawn(process.execPath,['server.js','--local-http'],{cwd:path.join(__dirname,'../..'),env,stdio:'ignore'});
   const origin='http://127.0.0.1:3484';
+  const runtimeCheck=async(sql)=>{const p=new Pool({connectionString:appUrl.toString()});try{return await p.query(sql)}finally{await p.end()}};
   let cookie='';
   async function req(route,method='GET',body){const r=await fetch(origin+route,{method,headers:{Origin:origin,...(cookie?{Cookie:cookie}:{}),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(15000)}); const text=await r.text();let json;try{json=JSON.parse(text)}catch{}return{status:r.status,json,headers:r.headers}}
   let ready=false;for(let i=0;i<100;i++){if(child.exitCode!==null)throw Error('TEST_SERVER_EXITED');try{ready=(await req('/auth/me')).status===401}catch{}if(ready)break;await new Promise(r=>setTimeout(r,100))}assert(ready);
@@ -60,6 +61,23 @@ async function main(){
    assert.equal((await req(`/api/staff/consents/${shareRow.id}/withdraw`,'POST',{})).status,200);
    assert(!(await req('/api/staff/public-results')).json.items.some(x=>String(x.id)===String(id)),'withdrawal must remove the report from public results');
    const activity=await req('/api/staff/activity?action=consent_withdrawn&pageSize=5');assert.equal(activity.status,200);assert(activity.json.total>=1);
+   // Permanent deletion through the real runtime role: two confirmations, real concurrent duplicate, bytes erased, retry refused.
+   {
+    const kind='/api/staff/permanent-deletions/field/'+id;
+    assert.equal((await req(kind+'/prepare','POST',{})).status,400,'first confirmation required');
+    const plan=await req(kind+'/prepare','POST',{confirmed:true});assert.equal(plan.status,200);
+    assert.equal((await req(kind,'DELETE',{token:plan.json.token,confirmation:'delete'})).status,400,'typed DELETE required');
+    assert.equal((await db.query('SELECT count(*)::int n FROM srca_demo.field_entry WHERE field_entry_id=$1',[id])).rows[0].n,1,'refusal keeps the report');
+    assert((await db.query('SELECT count(*)::int n FROM srca_demo.evidence_image')).rows[0].n>=1,'evidence bytes exist before deletion');
+    const both=await Promise.all([req(kind,'DELETE',{token:plan.json.token,confirmation:'DELETE'}),req(kind,'DELETE',{token:plan.json.token,confirmation:'DELETE'})]);
+    assert.deepEqual(both.map(r=>r.status===200).sort(),[false,true],'exactly one of two simultaneous requests deletes: '+both.map(r=>r.status));
+    for(const t of ['field_entry','field_entry_detail','evidence','evidence_image','consent'])assert.equal((await db.query(`SELECT count(*)::int n FROM srca_demo.${t} WHERE ${t==='evidence_image'?'true':'field_entry_id=$1'}`,t==='evidence_image'?[]:[id])).rows[0].n,0,t+' emptied');
+    assert.equal((await req('/api/staff/field-entries','POST',entry)).status,410,'old queued copy cannot recreate it');
+    const events=(await db.query("SELECT actor_staff_id,details FROM srca_demo.audit_log WHERE action='permanent_delete' AND entity_type='field_entry' AND entity_id=$1",[id])).rows;
+    assert.equal(events.length,1);assert.equal(events[0].details,null);
+    await assert.rejects(()=>runtimeCheck("DELETE FROM srca_demo.audit_log WHERE action='permanent_delete'"),/permission denied|row-level security/i);
+    console.log('PASS actual Express + runtime role: permanent deletion',type);
+   }
    console.log('PASS actual Express + runtime role:',type,'save/retry/Admin self-approval/private-data filtering');
   }
   // Public photo journey with the runtime role: private draft -> Admin publish -> public bytes -> withdraw -> closed.
@@ -82,6 +100,10 @@ async function main(){
    assert.equal((await req('/api/staff/map-entries/project/AWS-FIELD-001','PATCH',entry)).status,204);
    const shown=JSON.stringify((await req('/api/public/impact')).json);assert(shown.includes('AWS-FIELD-001')&&shown.includes('-9.57')&&!shown.includes('-9.5678'),'shown with generalized coordinates only');
    console.log('PASS actual Express + runtime role: map entry hidden by default, explicit show, generalized coordinates');}
+  {const k='/api/staff/permanent-deletions/inquiry/'+inquiry.json.id;
+   const plan=await req(k+'/prepare','POST',{confirmed:true});assert.equal(plan.status,200);assert.equal((await req(k,'DELETE',{token:plan.json.token,confirmation:'DELETE'})).status,200);
+   assert.equal((await db.query('SELECT count(*)::int n FROM srca_demo.inquiry WHERE inquiry_id=$1',[inquiry.json.id])).rows[0].n,0);
+   console.log('PASS actual Express + runtime role: permanent deletion of an inquiry');}
   assert.equal((await req('/auth/logout','POST')).status,200);assert.equal((await req('/auth/me')).status,401);
   console.log('PASS actual Express: login, anonymous denial, pages, inquiries, assignment/response/CSV, draft save, logout');
  }finally{

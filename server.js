@@ -448,6 +448,8 @@ if (localStaffAuth) {
         return sendError(res, 403, 'Staff access required.');
       }
       req.localStaff = staff;
+      // Hashed session ID: lets a deletion confirmation be tied to this sign-in without storing the cookie.
+      req.sessionKey = createHash('sha256').update(String(sessionId)).digest('hex');
       next();
     } catch {
       sendError(res, 503, 'Staff verification is unavailable.');
@@ -513,6 +515,7 @@ if (localStaffAuth) {
   app.use('/api', mediaRouter);
   app.use('/api', fieldRouter);
   app.use('/api', require('./local-activity')(express, localStaffPool, requireLocalStaff));
+  app.use('/api', require('./local-deletion')(express, localStaffPool, requireLocalStaff, isSameOrigin));
   app.use('/api', require('./local-consent')(express, localStaffPool, requireLocalStaff, isSameOrigin, fieldAccess));
   app.use('/api', require('./local-map-admin')(express, localStaffPool, requireLocalStaff, isSameOrigin, contentAccess));
   app.use('/api', require('./local-photos')(express, localStaffPool, requireLocalStaff, isSameOrigin, contentAccess));

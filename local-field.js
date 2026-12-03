@@ -116,6 +116,11 @@ module.exports = (express, pool, requireStaff, sameOrigin, permissions = {}) => 
       await client.query('BEGIN');
       // Serialize matching client IDs so concurrent retries cannot create two entries.
       await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [entry.clientId]);
+      // An Admin permanently deleted this report; an old queued copy must not bring it back.
+      if ((await client.query('SELECT 1 FROM srca_demo.deleted_field_report WHERE client_id = $1', [entry.clientId])).rowCount) {
+        await client.query('ROLLBACK');
+        return sendError(res, 410, 'An Admin permanently deleted this report. Remove it from this phone.');
+      }
       const previous = await client.query(`
         SELECT field_entry_id, request_hash FROM srca_demo.field_entry_detail WHERE client_id = $1`, [entry.clientId]);
       if (previous.rowCount) {

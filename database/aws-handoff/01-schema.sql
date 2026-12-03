@@ -1412,6 +1412,23 @@ SELECT e.*
    AND s.share_state = 'recorded'
    AND s.record_state IN ('recorded', 'legacy');
 
+-- Permanent deletion support (see database/migrations/20261203_permanent_deletion.sql).
+CREATE TABLE srca_demo.deleted_field_report (
+    client_id  text PRIMARY KEY CHECK (length(client_id) BETWEEN 1 AND 100),
+    deleted_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE srca_demo.deletion_confirmation (
+    token_hash  text PRIMARY KEY CHECK (token_hash ~ '^[0-9a-f]{64}$'),
+    record_kind text NOT NULL CHECK (record_kind IN ('field', 'story', 'inquiry')),
+    record_id   text NOT NULL,
+    staff_id    text NOT NULL REFERENCES srca_demo.staff(staff_id),
+    session_key text NOT NULL,
+    state_hash  text NOT NULL,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    expires_at  timestamptz NOT NULL,
+    used_at     timestamptz
+);
+
 -- Keep every application table private even before the runtime role is installed.
 DO $$ DECLARE t record; BEGIN
   FOR t IN SELECT tablename FROM pg_tables WHERE schemaname='srca_demo' LOOP

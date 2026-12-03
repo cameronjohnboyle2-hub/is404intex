@@ -43,7 +43,7 @@ DO $$ DECLARE r record; BEGIN
  IF has_table_privilege(current_user,'srca_demo.inquiry','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege inquiry.SELECT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.inquiry','INSERT') <> true THEN RAISE EXCEPTION 'Unexpected privilege inquiry.INSERT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.inquiry','UPDATE') <> true THEN RAISE EXCEPTION 'Unexpected privilege inquiry.UPDATE'; END IF;
- IF has_table_privilege(current_user,'srca_demo.inquiry','DELETE') <> false THEN RAISE EXCEPTION 'Unexpected privilege inquiry.DELETE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.inquiry','DELETE') <> true THEN RAISE EXCEPTION 'Unexpected privilege inquiry.DELETE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.inquiry','TRUNCATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege inquiry.TRUNCATE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.inquiry','REFERENCES') <> false THEN RAISE EXCEPTION 'Unexpected privilege inquiry.REFERENCES'; END IF;
  IF has_table_privilege(current_user,'srca_demo.inquiry','TRIGGER') <> false THEN RAISE EXCEPTION 'Unexpected privilege inquiry.TRIGGER'; END IF;
@@ -51,7 +51,7 @@ DO $$ DECLARE r record; BEGIN
  IF has_table_privilege(current_user,'srca_demo.inquiry_support_interest','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege inquiry_support_interest.SELECT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.inquiry_support_interest','INSERT') <> true THEN RAISE EXCEPTION 'Unexpected privilege inquiry_support_interest.INSERT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.inquiry_support_interest','UPDATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege inquiry_support_interest.UPDATE'; END IF;
- IF has_table_privilege(current_user,'srca_demo.inquiry_support_interest','DELETE') <> false THEN RAISE EXCEPTION 'Unexpected privilege inquiry_support_interest.DELETE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.inquiry_support_interest','DELETE') <> true THEN RAISE EXCEPTION 'Unexpected privilege inquiry_support_interest.DELETE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.inquiry_support_interest','TRUNCATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege inquiry_support_interest.TRUNCATE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.inquiry_support_interest','REFERENCES') <> false THEN RAISE EXCEPTION 'Unexpected privilege inquiry_support_interest.REFERENCES'; END IF;
  IF has_table_privilege(current_user,'srca_demo.inquiry_support_interest','TRIGGER') <> false THEN RAISE EXCEPTION 'Unexpected privilege inquiry_support_interest.TRIGGER'; END IF;
@@ -59,7 +59,7 @@ DO $$ DECLARE r record; BEGIN
  IF has_table_privilege(current_user,'srca_demo.inquiry_removal_request','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege inquiry_removal_request.SELECT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.inquiry_removal_request','INSERT') <> true THEN RAISE EXCEPTION 'Unexpected privilege inquiry_removal_request.INSERT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.inquiry_removal_request','UPDATE') <> true THEN RAISE EXCEPTION 'Unexpected privilege inquiry_removal_request.UPDATE'; END IF;
- IF has_table_privilege(current_user,'srca_demo.inquiry_removal_request','DELETE') <> false THEN RAISE EXCEPTION 'Unexpected privilege inquiry_removal_request.DELETE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.inquiry_removal_request','DELETE') <> true THEN RAISE EXCEPTION 'Unexpected privilege inquiry_removal_request.DELETE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.inquiry_removal_request','TRUNCATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege inquiry_removal_request.TRUNCATE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.inquiry_removal_request','REFERENCES') <> false THEN RAISE EXCEPTION 'Unexpected privilege inquiry_removal_request.REFERENCES'; END IF;
  IF has_table_privilege(current_user,'srca_demo.inquiry_removal_request','TRIGGER') <> false THEN RAISE EXCEPTION 'Unexpected privilege inquiry_removal_request.TRIGGER'; END IF;
@@ -67,7 +67,7 @@ DO $$ DECLARE r record; BEGIN
  IF has_table_privilege(current_user,'srca_demo.local_notification_outbox','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege local_notification_outbox.SELECT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.local_notification_outbox','INSERT') <> true THEN RAISE EXCEPTION 'Unexpected privilege local_notification_outbox.INSERT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.local_notification_outbox','UPDATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege local_notification_outbox.UPDATE'; END IF;
- IF has_table_privilege(current_user,'srca_demo.local_notification_outbox','DELETE') <> false THEN RAISE EXCEPTION 'Unexpected privilege local_notification_outbox.DELETE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.local_notification_outbox','DELETE') <> true THEN RAISE EXCEPTION 'Unexpected privilege local_notification_outbox.DELETE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.local_notification_outbox','TRUNCATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege local_notification_outbox.TRUNCATE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.local_notification_outbox','REFERENCES') <> false THEN RAISE EXCEPTION 'Unexpected privilege local_notification_outbox.REFERENCES'; END IF;
  IF has_table_privilege(current_user,'srca_demo.local_notification_outbox','TRIGGER') <> false THEN RAISE EXCEPTION 'Unexpected privilege local_notification_outbox.TRIGGER'; END IF;
@@ -75,7 +75,7 @@ DO $$ DECLARE r record; BEGIN
  IF has_table_privilege(current_user,'srca_demo.field_entry','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege field_entry.SELECT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.field_entry','INSERT') <> true THEN RAISE EXCEPTION 'Unexpected privilege field_entry.INSERT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.field_entry','UPDATE') <> true THEN RAISE EXCEPTION 'Unexpected privilege field_entry.UPDATE'; END IF;
- IF has_table_privilege(current_user,'srca_demo.field_entry','DELETE') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_entry.DELETE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.field_entry','DELETE') <> true THEN RAISE EXCEPTION 'Unexpected privilege field_entry.DELETE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.field_entry','TRUNCATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_entry.TRUNCATE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.field_entry','REFERENCES') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_entry.REFERENCES'; END IF;
  IF has_table_privilege(current_user,'srca_demo.field_entry','TRIGGER') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_entry.TRIGGER'; END IF;
@@ -83,7 +83,7 @@ DO $$ DECLARE r record; BEGIN
  IF has_table_privilege(current_user,'srca_demo.field_entry_detail','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege field_entry_detail.SELECT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.field_entry_detail','INSERT') <> true THEN RAISE EXCEPTION 'Unexpected privilege field_entry_detail.INSERT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.field_entry_detail','UPDATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_entry_detail.UPDATE'; END IF;
- IF has_table_privilege(current_user,'srca_demo.field_entry_detail','DELETE') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_entry_detail.DELETE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.field_entry_detail','DELETE') <> true THEN RAISE EXCEPTION 'Unexpected privilege field_entry_detail.DELETE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.field_entry_detail','TRUNCATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_entry_detail.TRUNCATE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.field_entry_detail','REFERENCES') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_entry_detail.REFERENCES'; END IF;
  IF has_table_privilege(current_user,'srca_demo.field_entry_detail','TRIGGER') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_entry_detail.TRIGGER'; END IF;
@@ -99,7 +99,7 @@ DO $$ DECLARE r record; BEGIN
  IF has_table_privilege(current_user,'srca_demo.content','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege content.SELECT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.content','INSERT') <> true THEN RAISE EXCEPTION 'Unexpected privilege content.INSERT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.content','UPDATE') <> true THEN RAISE EXCEPTION 'Unexpected privilege content.UPDATE'; END IF;
- IF has_table_privilege(current_user,'srca_demo.content','DELETE') <> false THEN RAISE EXCEPTION 'Unexpected privilege content.DELETE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.content','DELETE') <> true THEN RAISE EXCEPTION 'Unexpected privilege content.DELETE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.content','TRUNCATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege content.TRUNCATE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.content','REFERENCES') <> false THEN RAISE EXCEPTION 'Unexpected privilege content.REFERENCES'; END IF;
  IF has_table_privilege(current_user,'srca_demo.content','TRIGGER') <> false THEN RAISE EXCEPTION 'Unexpected privilege content.TRIGGER'; END IF;
@@ -107,7 +107,7 @@ DO $$ DECLARE r record; BEGIN
  IF has_table_privilege(current_user,'srca_demo.story','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege story.SELECT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.story','INSERT') <> true THEN RAISE EXCEPTION 'Unexpected privilege story.INSERT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.story','UPDATE') <> true THEN RAISE EXCEPTION 'Unexpected privilege story.UPDATE'; END IF;
- IF has_table_privilege(current_user,'srca_demo.story','DELETE') <> false THEN RAISE EXCEPTION 'Unexpected privilege story.DELETE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.story','DELETE') <> true THEN RAISE EXCEPTION 'Unexpected privilege story.DELETE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.story','TRUNCATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege story.TRUNCATE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.story','REFERENCES') <> false THEN RAISE EXCEPTION 'Unexpected privilege story.REFERENCES'; END IF;
  IF has_table_privilege(current_user,'srca_demo.story','TRIGGER') <> false THEN RAISE EXCEPTION 'Unexpected privilege story.TRIGGER'; END IF;
@@ -115,7 +115,7 @@ DO $$ DECLARE r record; BEGIN
  IF has_table_privilege(current_user,'srca_demo.photo','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege photo.SELECT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.photo','INSERT') <> true THEN RAISE EXCEPTION 'Unexpected privilege photo.INSERT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.photo','UPDATE') <> true THEN RAISE EXCEPTION 'Unexpected privilege photo.UPDATE'; END IF;
- IF has_table_privilege(current_user,'srca_demo.photo','DELETE') <> false THEN RAISE EXCEPTION 'Unexpected privilege photo.DELETE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.photo','DELETE') <> true THEN RAISE EXCEPTION 'Unexpected privilege photo.DELETE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.photo','TRUNCATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege photo.TRUNCATE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.photo','REFERENCES') <> false THEN RAISE EXCEPTION 'Unexpected privilege photo.REFERENCES'; END IF;
  IF has_table_privilege(current_user,'srca_demo.photo','TRIGGER') <> false THEN RAISE EXCEPTION 'Unexpected privilege photo.TRIGGER'; END IF;
@@ -123,7 +123,7 @@ DO $$ DECLARE r record; BEGIN
  IF has_table_privilege(current_user,'srca_demo.consent','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege consent.SELECT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.consent','INSERT') <> true THEN RAISE EXCEPTION 'Unexpected privilege consent.INSERT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.consent','UPDATE') <> true THEN RAISE EXCEPTION 'Unexpected privilege consent.UPDATE'; END IF;
- IF has_table_privilege(current_user,'srca_demo.consent','DELETE') <> false THEN RAISE EXCEPTION 'Unexpected privilege consent.DELETE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.consent','DELETE') <> true THEN RAISE EXCEPTION 'Unexpected privilege consent.DELETE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.consent','TRUNCATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege consent.TRUNCATE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.consent','REFERENCES') <> false THEN RAISE EXCEPTION 'Unexpected privilege consent.REFERENCES'; END IF;
  IF has_table_privilege(current_user,'srca_demo.consent','TRIGGER') <> false THEN RAISE EXCEPTION 'Unexpected privilege consent.TRIGGER'; END IF;
@@ -131,7 +131,7 @@ DO $$ DECLARE r record; BEGIN
  IF has_table_privilege(current_user,'srca_demo.project_story_link','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege project_story_link.SELECT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.project_story_link','INSERT') <> true THEN RAISE EXCEPTION 'Unexpected privilege project_story_link.INSERT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.project_story_link','UPDATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege project_story_link.UPDATE'; END IF;
- IF has_table_privilege(current_user,'srca_demo.project_story_link','DELETE') <> false THEN RAISE EXCEPTION 'Unexpected privilege project_story_link.DELETE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.project_story_link','DELETE') <> true THEN RAISE EXCEPTION 'Unexpected privilege project_story_link.DELETE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.project_story_link','TRUNCATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege project_story_link.TRUNCATE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.project_story_link','REFERENCES') <> false THEN RAISE EXCEPTION 'Unexpected privilege project_story_link.REFERENCES'; END IF;
  IF has_table_privilege(current_user,'srca_demo.project_story_link','TRIGGER') <> false THEN RAISE EXCEPTION 'Unexpected privilege project_story_link.TRIGGER'; END IF;
@@ -139,7 +139,7 @@ DO $$ DECLARE r record; BEGIN
  IF has_table_privilege(current_user,'srca_demo.field_story_link','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege field_story_link.SELECT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.field_story_link','INSERT') <> true THEN RAISE EXCEPTION 'Unexpected privilege field_story_link.INSERT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.field_story_link','UPDATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_story_link.UPDATE'; END IF;
- IF has_table_privilege(current_user,'srca_demo.field_story_link','DELETE') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_story_link.DELETE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.field_story_link','DELETE') <> true THEN RAISE EXCEPTION 'Unexpected privilege field_story_link.DELETE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.field_story_link','TRUNCATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_story_link.TRUNCATE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.field_story_link','REFERENCES') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_story_link.REFERENCES'; END IF;
  IF has_table_privilege(current_user,'srca_demo.field_story_link','TRIGGER') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_story_link.TRIGGER'; END IF;
@@ -147,10 +147,26 @@ DO $$ DECLARE r record; BEGIN
  IF has_table_privilege(current_user,'srca_demo.local_media_review','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege local_media_review.SELECT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.local_media_review','INSERT') <> true THEN RAISE EXCEPTION 'Unexpected privilege local_media_review.INSERT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.local_media_review','UPDATE') <> true THEN RAISE EXCEPTION 'Unexpected privilege local_media_review.UPDATE'; END IF;
- IF has_table_privilege(current_user,'srca_demo.local_media_review','DELETE') <> false THEN RAISE EXCEPTION 'Unexpected privilege local_media_review.DELETE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.local_media_review','DELETE') <> true THEN RAISE EXCEPTION 'Unexpected privilege local_media_review.DELETE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.local_media_review','TRUNCATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege local_media_review.TRUNCATE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.local_media_review','REFERENCES') <> false THEN RAISE EXCEPTION 'Unexpected privilege local_media_review.REFERENCES'; END IF;
  IF has_table_privilege(current_user,'srca_demo.local_media_review','TRIGGER') <> false THEN RAISE EXCEPTION 'Unexpected privilege local_media_review.TRIGGER'; END IF;
+ IF NOT EXISTS(SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='srca_demo' AND c.relname='deleted_field_report' AND c.relrowsecurity AND c.relowner<>(SELECT oid FROM pg_roles WHERE rolname=current_user)) THEN RAISE EXCEPTION 'Missing/RLS-disabled/runtime-owned table: deleted_field_report'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.deleted_field_report','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege deleted_field_report.SELECT'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.deleted_field_report','INSERT') <> true THEN RAISE EXCEPTION 'Unexpected privilege deleted_field_report.INSERT'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.deleted_field_report','UPDATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege deleted_field_report.UPDATE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.deleted_field_report','DELETE') <> false THEN RAISE EXCEPTION 'Unexpected privilege deleted_field_report.DELETE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.deleted_field_report','TRUNCATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege deleted_field_report.TRUNCATE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.deleted_field_report','REFERENCES') <> false THEN RAISE EXCEPTION 'Unexpected privilege deleted_field_report.REFERENCES'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.deleted_field_report','TRIGGER') <> false THEN RAISE EXCEPTION 'Unexpected privilege deleted_field_report.TRIGGER'; END IF;
+ IF NOT EXISTS(SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='srca_demo' AND c.relname='deletion_confirmation' AND c.relrowsecurity AND c.relowner<>(SELECT oid FROM pg_roles WHERE rolname=current_user)) THEN RAISE EXCEPTION 'Missing/RLS-disabled/runtime-owned table: deletion_confirmation'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.deletion_confirmation','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege deletion_confirmation.SELECT'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.deletion_confirmation','INSERT') <> true THEN RAISE EXCEPTION 'Unexpected privilege deletion_confirmation.INSERT'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.deletion_confirmation','UPDATE') <> true THEN RAISE EXCEPTION 'Unexpected privilege deletion_confirmation.UPDATE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.deletion_confirmation','DELETE') <> true THEN RAISE EXCEPTION 'Unexpected privilege deletion_confirmation.DELETE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.deletion_confirmation','TRUNCATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege deletion_confirmation.TRUNCATE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.deletion_confirmation','REFERENCES') <> false THEN RAISE EXCEPTION 'Unexpected privilege deletion_confirmation.REFERENCES'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.deletion_confirmation','TRIGGER') <> false THEN RAISE EXCEPTION 'Unexpected privilege deletion_confirmation.TRIGGER'; END IF;
  IF NOT EXISTS(SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='srca_demo' AND c.relname='audit_log' AND c.relrowsecurity AND c.relowner<>(SELECT oid FROM pg_roles WHERE rolname=current_user)) THEN RAISE EXCEPTION 'Missing/RLS-disabled/runtime-owned table: audit_log'; END IF;
  IF has_table_privilege(current_user,'srca_demo.audit_log','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege audit_log.SELECT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.audit_log','INSERT') <> true THEN RAISE EXCEPTION 'Unexpected privilege audit_log.INSERT'; END IF;
@@ -195,7 +211,7 @@ DO $$ DECLARE r record; BEGIN
  IF has_table_privilege(current_user,'srca_demo.field_photo_link','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege field_photo_link.SELECT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.field_photo_link','INSERT') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_photo_link.INSERT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.field_photo_link','UPDATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_photo_link.UPDATE'; END IF;
- IF has_table_privilege(current_user,'srca_demo.field_photo_link','DELETE') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_photo_link.DELETE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.field_photo_link','DELETE') <> true THEN RAISE EXCEPTION 'Unexpected privilege field_photo_link.DELETE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.field_photo_link','TRUNCATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_photo_link.TRUNCATE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.field_photo_link','REFERENCES') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_photo_link.REFERENCES'; END IF;
  IF has_table_privilege(current_user,'srca_demo.field_photo_link','TRIGGER') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_photo_link.TRIGGER'; END IF;
@@ -203,7 +219,7 @@ DO $$ DECLARE r record; BEGIN
  IF has_table_privilege(current_user,'srca_demo.evidence','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege evidence.SELECT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.evidence','INSERT') <> true THEN RAISE EXCEPTION 'Unexpected privilege evidence.INSERT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.evidence','UPDATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege evidence.UPDATE'; END IF;
- IF has_table_privilege(current_user,'srca_demo.evidence','DELETE') <> false THEN RAISE EXCEPTION 'Unexpected privilege evidence.DELETE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.evidence','DELETE') <> true THEN RAISE EXCEPTION 'Unexpected privilege evidence.DELETE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.evidence','TRUNCATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege evidence.TRUNCATE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.evidence','REFERENCES') <> false THEN RAISE EXCEPTION 'Unexpected privilege evidence.REFERENCES'; END IF;
  IF has_table_privilege(current_user,'srca_demo.evidence','TRIGGER') <> false THEN RAISE EXCEPTION 'Unexpected privilege evidence.TRIGGER'; END IF;
@@ -211,7 +227,7 @@ DO $$ DECLARE r record; BEGIN
  IF has_table_privilege(current_user,'srca_demo.photo_image','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege photo_image.SELECT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.photo_image','INSERT') <> true THEN RAISE EXCEPTION 'Unexpected privilege photo_image.INSERT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.photo_image','UPDATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege photo_image.UPDATE'; END IF;
- IF has_table_privilege(current_user,'srca_demo.photo_image','DELETE') <> false THEN RAISE EXCEPTION 'Unexpected privilege photo_image.DELETE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.photo_image','DELETE') <> true THEN RAISE EXCEPTION 'Unexpected privilege photo_image.DELETE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.photo_image','TRUNCATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege photo_image.TRUNCATE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.photo_image','REFERENCES') <> false THEN RAISE EXCEPTION 'Unexpected privilege photo_image.REFERENCES'; END IF;
  IF has_table_privilege(current_user,'srca_demo.photo_image','TRIGGER') <> false THEN RAISE EXCEPTION 'Unexpected privilege photo_image.TRIGGER'; END IF;
@@ -219,7 +235,7 @@ DO $$ DECLARE r record; BEGIN
  IF has_table_privilege(current_user,'srca_demo.evidence_image','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege evidence_image.SELECT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.evidence_image','INSERT') <> true THEN RAISE EXCEPTION 'Unexpected privilege evidence_image.INSERT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.evidence_image','UPDATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege evidence_image.UPDATE'; END IF;
- IF has_table_privilege(current_user,'srca_demo.evidence_image','DELETE') <> false THEN RAISE EXCEPTION 'Unexpected privilege evidence_image.DELETE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.evidence_image','DELETE') <> true THEN RAISE EXCEPTION 'Unexpected privilege evidence_image.DELETE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.evidence_image','TRUNCATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege evidence_image.TRUNCATE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.evidence_image','REFERENCES') <> false THEN RAISE EXCEPTION 'Unexpected privilege evidence_image.REFERENCES'; END IF;
  IF has_table_privilege(current_user,'srca_demo.evidence_image','TRIGGER') <> false THEN RAISE EXCEPTION 'Unexpected privilege evidence_image.TRIGGER'; END IF;
@@ -227,7 +243,7 @@ DO $$ DECLARE r record; BEGIN
  IF has_table_privilege(current_user,'srca_demo.file_upload','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege file_upload.SELECT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.file_upload','INSERT') <> false THEN RAISE EXCEPTION 'Unexpected privilege file_upload.INSERT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.file_upload','UPDATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege file_upload.UPDATE'; END IF;
- IF has_table_privilege(current_user,'srca_demo.file_upload','DELETE') <> false THEN RAISE EXCEPTION 'Unexpected privilege file_upload.DELETE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.file_upload','DELETE') <> true THEN RAISE EXCEPTION 'Unexpected privilege file_upload.DELETE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.file_upload','TRUNCATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege file_upload.TRUNCATE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.file_upload','REFERENCES') <> false THEN RAISE EXCEPTION 'Unexpected privilege file_upload.REFERENCES'; END IF;
  IF has_table_privilege(current_user,'srca_demo.file_upload','TRIGGER') <> false THEN RAISE EXCEPTION 'Unexpected privilege file_upload.TRIGGER'; END IF;
@@ -235,7 +251,7 @@ DO $$ DECLARE r record; BEGIN
  IF has_table_privilege(current_user,'srca_demo.sync_conflict','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege sync_conflict.SELECT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.sync_conflict','INSERT') <> false THEN RAISE EXCEPTION 'Unexpected privilege sync_conflict.INSERT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.sync_conflict','UPDATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege sync_conflict.UPDATE'; END IF;
- IF has_table_privilege(current_user,'srca_demo.sync_conflict','DELETE') <> false THEN RAISE EXCEPTION 'Unexpected privilege sync_conflict.DELETE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.sync_conflict','DELETE') <> true THEN RAISE EXCEPTION 'Unexpected privilege sync_conflict.DELETE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.sync_conflict','TRUNCATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege sync_conflict.TRUNCATE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.sync_conflict','REFERENCES') <> false THEN RAISE EXCEPTION 'Unexpected privilege sync_conflict.REFERENCES'; END IF;
  IF has_table_privilege(current_user,'srca_demo.sync_conflict','TRIGGER') <> false THEN RAISE EXCEPTION 'Unexpected privilege sync_conflict.TRIGGER'; END IF;
@@ -243,7 +259,7 @@ DO $$ DECLARE r record; BEGIN
  IF has_table_privilege(current_user,'srca_demo.field_result','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege field_result.SELECT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.field_result','INSERT') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_result.INSERT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.field_result','UPDATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_result.UPDATE'; END IF;
- IF has_table_privilege(current_user,'srca_demo.field_result','DELETE') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_result.DELETE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.field_result','DELETE') <> true THEN RAISE EXCEPTION 'Unexpected privilege field_result.DELETE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.field_result','TRUNCATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_result.TRUNCATE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.field_result','REFERENCES') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_result.REFERENCES'; END IF;
  IF has_table_privilege(current_user,'srca_demo.field_result','TRIGGER') <> false THEN RAISE EXCEPTION 'Unexpected privilege field_result.TRIGGER'; END IF;
@@ -251,7 +267,7 @@ DO $$ DECLARE r record; BEGIN
  IF has_table_privilege(current_user,'srca_demo.inquiry_pillar','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege inquiry_pillar.SELECT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.inquiry_pillar','INSERT') <> false THEN RAISE EXCEPTION 'Unexpected privilege inquiry_pillar.INSERT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.inquiry_pillar','UPDATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege inquiry_pillar.UPDATE'; END IF;
- IF has_table_privilege(current_user,'srca_demo.inquiry_pillar','DELETE') <> false THEN RAISE EXCEPTION 'Unexpected privilege inquiry_pillar.DELETE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.inquiry_pillar','DELETE') <> true THEN RAISE EXCEPTION 'Unexpected privilege inquiry_pillar.DELETE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.inquiry_pillar','TRUNCATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege inquiry_pillar.TRUNCATE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.inquiry_pillar','REFERENCES') <> false THEN RAISE EXCEPTION 'Unexpected privilege inquiry_pillar.REFERENCES'; END IF;
  IF has_table_privilege(current_user,'srca_demo.inquiry_pillar','TRIGGER') <> false THEN RAISE EXCEPTION 'Unexpected privilege inquiry_pillar.TRIGGER'; END IF;

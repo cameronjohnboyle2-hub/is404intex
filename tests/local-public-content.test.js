@@ -17,7 +17,7 @@ test('shared public feed filters local results and sanitizes reviewed media', as
   try {
     const staff = await database.query(`
       SELECT staff_id FROM srca_demo.staff
-      WHERE staff_access_active = true
+      WHERE staff_access_active = true AND staff_id LIKE 'LOCAL-STAFF-%' -- seeded staff only; other tests create and delete short-lived staff
       ORDER BY staff_id LIMIT 1
     `);
     assert.equal(staff.rowCount, 1, 'An existing active fictional staff member is required');

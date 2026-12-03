@@ -129,6 +129,11 @@ function localInquiryRouter(express, { pool: injectedPool } = {}) {
         // Serialize retries; the audit stores a hash, never another copy of the message.
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [id]);
         const existing = await client.query('SELECT inquiry_id FROM srca_demo.inquiry WHERE inquiry_id=$1', [id]);
+        if (!existing.rowCount) {
+          // Deleted by an Admin: a late retry of the same submission must not re-create it.
+          const deleted = await client.query("SELECT 1 FROM srca_demo.audit_log WHERE entity_type='inquiry' AND entity_id=$1 AND action='permanent_delete'", [id]);
+          if (deleted.rowCount) { await client.query('ROLLBACK'); return res.status(201).json({ id }); }
+        }
         if (existing.rowCount) {
           const matching = await client.query(`
             SELECT audit_id FROM srca_demo.audit_log

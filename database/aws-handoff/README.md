@@ -12,7 +12,7 @@ Keep a record of engine/version, region, database name, endpoint, migration file
 
 | File | Purpose |
 |---|---|
-| `01-schema.sql` | Complete 29-table application schema, keys, constraints, indexes and sequences; RLS enabled on every table |
+| `01-schema.sql` | Complete 31-table application schema, keys, constraints, indexes and sequences; RLS enabled on every table |
 | `../migrations/20261203_business_map_visibility.sql` | Additive upgrade for existing databases: generalized business map location and explicit public visibility; new installs already receive these fields from `01-schema.sql` |
 | `../migrations/20261203_photo_image_bytes.sql` | Additive upgrade for existing databases: `photo_image` and `evidence_image` tables that hold the actual image bytes (BYTEA) plus MIME type, size and SHA-256. New installs already receive them from `01-schema.sql`. Run once as the schema owner, then re-run `03-aws-permissions.sql` equivalents (SELECT, INSERT only on both tables; INSERT on `evidence`) and `04-verify.sql` |
 | `02-seed.sql` | Three pillars, one unpublished intake project, one legacy text page and six unpublished text slots |
@@ -44,6 +44,18 @@ A **fresh** AWS install needs nothing extra: `01-schema.sql` already contains th
 Rollback (only before relying on new-only data): `..._field_consent_views_rollback.sql`, then `..._consent_model_rollback.sql` (removes the report/evidence consent rows; legacy ones can be regenerated), then `..._field_entry_detail_rollback.sql`. All migrations are safe to run twice.
 
 Verify with `04-verify.sql` as `srca_app` (it now also checks the consent view and that `audit_log` stays insert/select only). `node scripts/test-migration-upgrade.js` proves the upgrade, rollback and fresh-install match on disposable local databases.
+
+## Permanent deletion (Admin feature, Dec 3 2026)
+
+A **fresh** install already has everything (`01-schema.sql`, `03-aws-permissions.sql`, `04-verify.sql`). An **existing** database needs one more migration, run as the schema owner after a backup, **before** the new application code is deployed:
+
+1. `database/migrations/20261203_permanent_deletion.sql` — adds two small tables (`deleted_field_report`, `deletion_confirmation`) and grants `srca_app` (and Supabase `service_role`, if present) only the extra `SELECT`/`DELETE` rights the feature needs on the tables listed in `manifest.json`. `audit_log` stays `SELECT`/`INSERT` only. Safe to run twice.
+2. Run `04-verify.sql` as `srca_app`. It now expects `DELETE` on exactly those tables and still refuses `UPDATE`/`DELETE` on `audit_log`.
+3. Deploy the new code to every server.
+
+Rollback: `database/migrations/20261203_permanent_deletion_rollback.sql` drops the two tables and removes the `DELETE` rights. It **cannot restore records that were already deleted**; only a database backup can. Proof: `node scripts/test-deletion-upgrade.js` (old schema -> migrate twice -> new `04-verify.sql` passes as `srca_app` -> rollback -> old `04-verify.sql` passes again).
+
+What the feature does and does not erase is in `docs/PERMANENT_DELETION_REPORT_2026-12-03.md`.
 
 ## Stage 1 — Provision AWS PostgreSQL
 
