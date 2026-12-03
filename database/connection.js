@@ -1,3 +1,4 @@
+// PostgreSQL pool selection for local, Supabase-test and AWS targets with guarded application connection options.
 const fs = require('node:fs');
 const { Pool } = require('pg');
 
@@ -9,6 +10,7 @@ const connectionVariables = {
   aws: 'AWS_DATABASE_URL',
 };
 
+// Parse only PostgreSQL URIs and replace parser errors so credentials never appear in messages.
 function parseDatabaseUrl(value) {
   try {
     const url = new URL(value);
@@ -20,6 +22,7 @@ function parseDatabaseUrl(value) {
   }
 }
 
+// Restrict hosted Supabase connections to this project's direct host or its matching pooler identity.
 function validateSupabaseProject(url) {
   const directHost = `db.${SUPABASE_PROJECT}.supabase.co`;
   let username;
@@ -33,6 +36,7 @@ function validateSupabaseProject(url) {
 }
 
 // Backend only: never import database credentials into React.
+// Select an environment URL, enforce local/hosted boundaries, and require verified TLS for remote pools.
 function connectionOptions({ target = process.env.DATABASE_TARGET || 'local', localOnly = false } = {}) {
   if (!Object.hasOwn(connectionVariables, target)) throw new Error('Invalid DATABASE_TARGET.');
   if (localOnly && target !== 'local') throw new Error('Local-only routes cannot use a hosted database.');
@@ -67,12 +71,14 @@ function connectionOptions({ target = process.env.DATABASE_TARGET || 'local', lo
   return options;
 }
 
+// Create a pg pool using the validated options for the requested target.
 function createPool(options) {
   return new Pool(connectionOptions(options));
 }
 
 // Prototype authentication may use Supabase only from a loopback development server.
 // Production and public network binding still require the finalized hosted backend.
+// Keep prototype Supabase access on a loopback development server; other application routes stay local-only.
 function applicationConnectionOptions() {
   const target = process.env.DATABASE_TARGET || 'local';
   if (target === 'supabase' && process.env.ENABLE_SUPABASE_LOCAL_TESTING === 'true') {
@@ -84,6 +90,7 @@ function applicationConnectionOptions() {
   return connectionOptions({ localOnly: true });
 }
 
+// Build the application pool from the local-only or explicitly enabled development options above.
 function createApplicationPool() {
   return new Pool(applicationConnectionOptions());
 }

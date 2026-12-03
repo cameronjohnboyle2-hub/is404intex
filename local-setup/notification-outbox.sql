@@ -1,4 +1,5 @@
 -- Local testing only. Preview records do not represent sent emails.
+-- Stores acknowledgment and assignment previews linked to inquiries; delivery_status is constrained to local_preview.
 CREATE TABLE IF NOT EXISTS srca_demo.local_notification_outbox (
   notification_id text PRIMARY KEY,
   inquiry_id text NOT NULL REFERENCES srca_demo.inquiry(inquiry_id),
