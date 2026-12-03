@@ -5,6 +5,8 @@ const emptyForm = () => ({ firstName: '', lastName: '', email: '', role: '', pas
 
 export function StaffManagement() {
   const [staff, setStaff] = useState([]);
+  const [requests, setRequests] = useState([]);
+  const [requestRoles, setRequestRoles] = useState({});
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState('');
@@ -22,7 +24,12 @@ export function StaffManagement() {
     if (!Array.isArray(result?.items)) throw new Error('The staff list could not be read. Please refresh it.');
     setStaff(result.items);
   }
-  useEffect(() => { load().catch(error => setError(error.message)); }, []);
+  async function loadRequests() {
+    const result = await staffRequest('/api/staff/access-requests');
+    if (!Array.isArray(result?.items)) throw new Error('Pending account requests could not be read. Please refresh.');
+    setRequests(result.items);
+  }
+  useEffect(() => { Promise.all([load(), loadRequests()]).catch(error => setError(error.message)); }, []);
   function reset() { setEditing(null); setForm(emptyForm()); setDeleting(null); setFields({}); }
   function edit(person) {
     setEditing(person.id); setForm({ ...person, password: '' });
@@ -30,8 +37,21 @@ export function StaffManagement() {
   }
   async function refreshList() {
     setError('');
-    try { await load(); }
+    try { await Promise.all([load(), loadRequests()]); }
     catch (error) { setError(error.message); }
+  }
+  async function reviewRequest(request, action) {
+    if (inFlight.current) return;
+    inFlight.current = true; setBusy(true); setError(''); setMessage('');
+    try {
+      const role = requestRoles[request.id] || 'Editor';
+      const result = await staffRequest(`/api/staff/access-requests/${encodeURIComponent(request.id)}/${action}`, {
+        method: 'POST', body: action === 'approve' ? { role } : {},
+      });
+      setMessage(action === 'approve' ? `Account approved and created as ${result.id} (${role}).` : 'Account request rejected.');
+      await Promise.all([load(), loadRequests()]);
+    } catch (error) { setError(error.message); }
+    finally { inFlight.current = false; setBusy(false); }
   }
   async function save(event) {
     event.preventDefault();
@@ -43,7 +63,7 @@ export function StaffManagement() {
       if (result.sessionChanged) { window.location.assign('/staff/sign-in'); return; }
       const message = editing ? 'Staff record updated. Existing sessions were signed out.' : `Staff member created. ID: ${result.id}`;
       reset(); setMessage(message);
-      try { await load(); }
+      try { await Promise.all([load(), loadRequests()]); }
       catch { setError('The staff record was saved, but the list could not refresh. Refresh the list before making another change.'); }
     } catch (error) {
       setError(error.message); setFields(error.details?.fields || {});
@@ -76,6 +96,26 @@ export function StaffManagement() {
       <p>Create staff logins, update roles, and manage access.</p></div></div>
     {error && <p className="inline-alert error-note" role="alert">{error}</p>}
     {message && <p className="inline-alert alert-good" role="status">{message}</p>}
+    <section className="panel detail-card">
+      <h2>Account requests</h2>
+      <p>New accounts stay inactive until an Admin approves them. Choose the role during approval.</p>
+      {requests.length === 0 && <p>No pending account requests.</p>}
+      {requests.map(request => <article key={request.id} className="detail-card">
+        <h3>{request.firstName} {request.lastName}</h3>
+        <p>{request.email}</p><p>Requested with {request.provider} · {new Date(request.requestedAt).toLocaleString()}</p>
+        <label className="form-label" htmlFor={`request-role-${request.id}`}>Role on approval</label>
+        <select id={`request-role-${request.id}`} className="text-input" disabled={busy}
+          value={requestRoles[request.id] || 'Editor'}
+          onChange={event => setRequestRoles(current => ({ ...current, [request.id]: event.target.value }))}>
+          <option>Viewer</option><option>Editor</option><option>Admin</option>
+        </select>
+        <div className="stacked-actions">
+          <button className="button button-primary" disabled={busy} onClick={() => reviewRequest(request, 'approve')}>Approve account</button>
+          <button className="button button-danger-quiet" disabled={busy} onClick={() => reviewRequest(request, 'reject')}>Reject request</button>
+        </div>
+      </article>)}
+      <button className="button button-secondary" disabled={busy} onClick={refreshList}>Refresh requests</button>
+    </section>
     <div className="detail-layout"><section className="panel detail-card">
       <h2>{editing ? 'Edit staff member' : 'Create staff member'}</h2>
       {editing && <p>Staff ID: {editing}</p>}

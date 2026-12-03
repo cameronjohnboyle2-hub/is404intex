@@ -138,5 +138,93 @@ module.exports = function staffManagement(express, pool, requireAdmin, sameOrigi
       return databaseError(res, error, 'Staff record could not be deleted. Please try again.');
     } finally { if (client) client.release(); }
   });
+
+  router.use('/staff/access-requests', requireAdmin);
+  router.use('/staff/access-requests', (req, res, next) => {
+    if (req.method !== 'GET' && !sameOrigin(req, req.headers.origin)) {
+      return sendError(res, 403, 'Request origin could not be verified.');
+    }
+    next();
+  });
+  router.use('/staff/access-requests', express.json({ limit: '4kb' }));
+  router.get('/staff/access-requests', async (_req, res) => {
+    try {
+      const result = await pool.query(`
+        SELECT request_id AS id, first_name AS "firstName", last_name AS "lastName",
+          staff_email AS email, auth_provider AS provider, requested_at AS "requestedAt"
+        FROM srca_demo.staff_access_request WHERE status='pending'
+        ORDER BY requested_at, request_id
+      `);
+      res.set('Cache-Control', 'no-store').json({ items: result.rows });
+    } catch { sendError(res, 503, 'Staff account requests are unavailable.'); }
+  });
+  router.use('/staff/access-requests/:id', recordId());
+
+  router.post('/staff/access-requests/:id/approve', async (req, res) => {
+    if (!['Admin', 'Editor', 'Viewer'].includes(req.body?.role)) {
+      return sendError(res, 400, 'Choose a staff role.');
+    }
+    let client;
+    try {
+      client = await pool.connect(); await client.query('BEGIN');
+      await lockStaffChanges(client, req);
+      const pending = (await client.query(`
+        SELECT * FROM srca_demo.staff_access_request
+        WHERE request_id=$1 AND status='pending' FOR UPDATE
+      `, [req.params.id])).rows[0];
+      if (!pending) { await client.query('ROLLBACK'); return sendError(res, 404, 'Pending account request not found.'); }
+      const added = await client.query(`
+        INSERT INTO srca_demo.staff
+          (staff_first_name,staff_last_name,staff_email,staff_role,staff_access_active)
+        VALUES ($1,$2,$3,$4,true) RETURNING staff_id
+      `, [pending.first_name, pending.last_name, pending.staff_email, req.body.role]);
+      const staffId = added.rows[0].staff_id;
+      if (pending.auth_provider === 'Password') {
+        await client.query(`
+          INSERT INTO srca_demo.staff_login_credentials (staff_id,password_salt,password_hash)
+          VALUES ($1,$2,$3)
+        `, [staffId, pending.password_salt, pending.password_hash]);
+      }
+      await client.query(`
+        UPDATE srca_demo.staff_access_request SET status='approved', reviewed_at=now(),
+          reviewed_by=$2, created_staff_id=$3, password_salt=NULL, password_hash=NULL
+        WHERE request_id=$1
+      `, [req.params.id, req.localStaff.staff_id, staffId]);
+      await client.query(`
+        INSERT INTO srca_demo.audit_log (audit_id,actor_staff_id,action,entity_type,entity_id,occurred_at,details)
+        VALUES ($1,$2,'staff_access_request_approved','staff_access_request',$3,now(),$4)
+      `, [randomUUID(), req.localStaff.staff_id, req.params.id, JSON.stringify({ staffId, role: req.body.role })]);
+      await client.query('COMMIT');
+      res.status(200).json({ id: staffId });
+    } catch (error) {
+      if (client) await client.query('ROLLBACK').catch(() => {});
+      if (error.statusCode) return sendError(res, error.statusCode, error.message);
+      return databaseError(res, error, 'Account request could not be approved. Refresh the request and try again.');
+    } finally { if (client) client.release(); }
+  });
+
+  router.post('/staff/access-requests/:id/reject', async (req, res) => {
+    let client;
+    try {
+      client = await pool.connect(); await client.query('BEGIN');
+      await lockStaffChanges(client, req);
+      const result = await client.query(`
+        UPDATE srca_demo.staff_access_request SET status='rejected', reviewed_at=now(),
+          reviewed_by=$2, password_salt=NULL, password_hash=NULL
+        WHERE request_id=$1 AND status='pending' RETURNING request_id
+      `, [req.params.id, req.localStaff.staff_id]);
+      if (!result.rowCount) { await client.query('ROLLBACK'); return sendError(res, 404, 'Pending account request not found.'); }
+      await client.query(`
+        INSERT INTO srca_demo.audit_log (audit_id,actor_staff_id,action,entity_type,entity_id,occurred_at)
+        VALUES ($1,$2,'staff_access_request_rejected','staff_access_request',$3,now())
+      `, [randomUUID(), req.localStaff.staff_id, req.params.id]);
+      await client.query('COMMIT');
+      res.status(200).json({ rejected: true });
+    } catch (error) {
+      if (client) await client.query('ROLLBACK').catch(() => {});
+      if (error.statusCode) return sendError(res, error.statusCode, error.message);
+      return databaseError(res, error, 'Account request could not be rejected. Refresh the request and try again.');
+    } finally { if (client) client.release(); }
+  });
   return router;
 };
