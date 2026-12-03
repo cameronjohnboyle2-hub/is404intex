@@ -29,7 +29,17 @@ const adminPermissions = {
   'records.delete': true, // permanent deletion (Admin only; the server checks again)
 };
 
+// IS 403: Keep adaptive-capture capabilities opt-in so existing Website callers retain their exact map.
+const editorCapturePermissions = { 'capture.use': true };
+const adminCapturePermissions = {
+  'capture.use': true,
+  'capture.review': true,
+  'capture.report': true,
+  'capture.manage': true,
+};
+
 function normalizeRole(databaseRole) {
+  // Collapse stored role labels to supported roles before any route grants access.
   if (typeof databaseRole !== 'string') return null;
 
   const role = databaseRole.trim().toLowerCase();
@@ -40,6 +50,7 @@ function normalizeRole(databaseRole) {
 }
 
 function permissionsForRole(databaseRole) {
+  // Return a fresh capability map so callers cannot mutate shared role definitions.
   const role = normalizeRole(databaseRole);
   if (role === 'Admin') return { ...adminPermissions };
   if (role === 'Editor') return { ...editorPermissions };
@@ -47,4 +58,14 @@ function permissionsForRole(databaseRole) {
   return {};
 }
 
+function permissionsWithCaptureForRole(databaseRole, { adaptiveCapture = false } = {}) {
+  const capabilities = permissionsForRole(databaseRole);
+  if (adaptiveCapture !== true) return capabilities;
+  const role = normalizeRole(databaseRole);
+  if (role === 'Admin') return { ...capabilities, ...adminCapturePermissions };
+  if (role === 'Editor') return { ...capabilities, ...editorCapturePermissions };
+  return capabilities;
+}
+
 module.exports = { normalizeRole, permissionsForRole };
+module.exports.permissionsWithCaptureForRole = permissionsWithCaptureForRole;

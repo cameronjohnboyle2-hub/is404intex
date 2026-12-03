@@ -1,0 +1,14 @@
+{
+  "verifiedAt": "2026-12-02T21:28:15.544Z",
+  "checks": [
+    "flag-off returns 404 on /api/staff/capture and public / stays 200",
+    "Desktop Admin opened Form Templates and inspected Water & WASH",
+    "Desktop Admin previewed and created Water & WASH sum metric",
+    "Mobile Field Worker completed 3-step offline preparation (Ready for field visits)",
+    "Offline form (3 checked, 2 working) + standalone note survived reload offline without horizontal overflow",
+    "Reconnected Sync drained both records atomically and stripped answers/note from local receipts",
+    "Admin approved form, acknowledged note, verified metric value=2 + drill-down",
+    "PostgreSQL directly confirmed approved form + acknowledged note rows"
+  ],
+  "origin": "http://127.0.0.1:4321"
+}

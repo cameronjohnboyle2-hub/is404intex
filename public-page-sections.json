@@ -8,7 +8,7 @@
         {
           "key": "hero",
           "label": "Main heading and lead photo",
-          "title": "A future with dignity,\nfaith, and self-reliance.",
+          "title": "Locally led support for Solomon Islands families.",
           "body": "Solomon Rise and Care works alongside families and communities in the Solomon Islands through education, safe homes, clean water, and humanitarian support.",
           "image": true,
           "legacySlot": "mission"
@@ -25,37 +25,37 @@
           "key": "pillar-education",
           "label": "Education",
           "title": "Education",
-          "body": "Helping children and young people take part in learning."
+          "body": "School fees and essentials to help learners continue their education."
         },
         {
           "key": "pillar-basic-needs",
           "label": "Safe homes and clean water",
           "title": "Safe homes and clean water",
-          "body": "Practical support for safer homes, water, sanitation, and urgent needs."
+          "body": "Home repairs, clean water, sanitation, and emergency support."
         },
         {
           "key": "pillar-livelihoods",
           "label": "Livelihoods",
           "title": "Livelihoods",
-          "body": "Building capacity for families to sustain their own progress."
+          "body": "Supporting self-reliance through community participation."
         },
         {
           "key": "results",
           "label": "Results introduction",
-          "title": "What we can account for.",
-          "body": "Public results are drawn from reviewed records. Receipts and personal details remain private."
+          "title": "Reviewed results",
+          "body": "Figures shown here are demonstration examples, not verified SR&C results. Receipts and personal details remain private."
         },
         {
           "key": "map",
           "label": "Impact map introduction",
-          "title": "Community-led work across the Solomon Islands.",
-          "body": "Project locations and profiles will appear when details are approved for public sharing."
+          "title": "Where we work",
+          "body": "Locations on the map are demonstration examples. Verified project locations will replace them once staff approve them."
         },
         {
           "key": "support",
           "label": "Support invitation",
-          "title": "What could we\nmake possible together?",
-          "body": "Tell us what you have in mind. Our team will follow up about a next step."
+          "title": "How would you\nlike to help?",
+          "body": "Each option opens our inquiry form with your choice already selected."
         },
         {
           "key": "community-update",
@@ -194,8 +194,8 @@
         {
           "key": "updates",
           "label": "Public updates",
-          "title": "Public updates are being prepared.",
-          "body": "Project details, photographs, stories, and results will appear here only after staff review and the required permissions are confirmed."
+          "title": "Project updates",
+          "body": "Any examples shown below are demonstration content, not verified SR&C projects. Real project details, photographs, stories, and results appear here only after staff review and the required permissions are confirmed."
         }
       ]
     },
@@ -220,8 +220,8 @@
         {
           "key": "updates",
           "label": "Public updates",
-          "title": "Public updates are being prepared.",
-          "body": "Project details, photographs, stories, and results will appear here only after staff review and the required permissions are confirmed."
+          "title": "Project updates",
+          "body": "Any examples shown below are demonstration content, not verified SR&C projects. Real project details, photographs, stories, and results appear here only after staff review and the required permissions are confirmed."
         }
       ]
     },
@@ -246,8 +246,8 @@
         {
           "key": "updates",
           "label": "Public updates",
-          "title": "Public updates are being prepared.",
-          "body": "Project details, photographs, stories, and results will appear here only after staff review and the required permissions are confirmed."
+          "title": "Project updates",
+          "body": "Any examples shown below are demonstration content, not verified SR&C projects. Real project details, photographs, stories, and results appear here only after staff review and the required permissions are confirmed."
         }
       ]
     },
@@ -285,13 +285,13 @@
           "key": "intro",
           "label": "Page introduction",
           "title": "Your information deserves care.",
-          "body": "This draft explains the intended approach for this website. SR&C should review and approve it before publication."
+          "body": "This page explains how this website handles information. It is a plain-language summary that will be updated as hosting and retention details are finalized."
         },
         {
           "key": "information",
           "label": "Information you choose to share",
           "title": "Information you choose to share",
-          "body": "When the inquiry form is connected, information you submit will be used so SR&C can understand your message and respond. The final policy needs to name the service providers and retention practices used by the live site."
+          "body": "When you send the inquiry form, your name, contact details, and message are saved by SR&C so staff can read your inquiry and reply. They are used only to respond to you. Detailed retention periods and service providers will be added to this page as they are finalized."
         },
         {
           "key": "media",
@@ -303,7 +303,7 @@
           "key": "requests",
           "label": "Questions and requests",
           "title": "Questions and requests",
-          "body": "Before this page is published, SR&C should add an approved contact for privacy questions and explain how someone can ask about, correct, or withdraw information about them."
+          "body": "To ask about, correct, or withdraw information you have sent us, contact SR&C at solomonriseandcare@gmail.com."
         }
       ]
     },

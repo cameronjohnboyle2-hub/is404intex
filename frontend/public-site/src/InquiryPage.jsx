@@ -1,3 +1,4 @@
+/* React inquiry form; validates fields and contact consent before sending a same-origin request, preserving entered values when delivery cannot be confirmed. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './inquiry.css';
 import {useSiteCopy, LineBreaks} from './SiteCopy.jsx';
@@ -12,6 +13,7 @@ const interestOptions = [
   ['other', 'Another kind of support'],
 ];
 
+// Builds an empty form state and applies only allowlisted query-string prefill values.
 function initialValues() {
   const prefill = inquiryPrefill();
   return {
@@ -21,6 +23,7 @@ function initialValues() {
   };
 }
 
+// Owns form state, accessible validation focus, consent gating, and submission status for one inquiry route.
 export default function InquiryPage() {
   const copy = useSiteCopy();
   const [values, setValues] = useState(initialValues);
@@ -177,10 +180,10 @@ export default function InquiryPage() {
       {submitError && <p className="inquiry-submit-error" role="alert" tabIndex="-1" ref={alertRef}>{submitError}</p>}
       {status === 'invalid' && <p className="inquiry-summary-error" role="status">Please check the fields marked above.</p>}
       <div className="inquiry-submit-row">
-        <button className="inquiry-submit" type="submit" disabled={status === 'submitting'}>
+        <button className="btn inquiry-submit" type="submit" disabled={status === 'submitting'}>
           {status === 'submitting' ? 'Sending…' : endpointAvailable ? 'Send inquiry' : 'Submission unavailable'} <span aria-hidden="true">↗</span>
         </button>
-        <p>Your information is used to respond to this inquiry. It is not saved by this page.</p>
+        <p>When you send this form, your inquiry is saved by SR&amp;C so staff can read and reply to it. See our <a href="/privacy">Privacy</a> page.</p>
       </div>
     </form>}
     <aside className="inquiry-contact-note"><p>Solomon Rise &amp; Care Association</p><p>Honiara, Solomon Islands · <a href="mailto:solomonriseandcare@gmail.com">solomonriseandcare@gmail.com</a></p><nav aria-label="Inquiry page links"><a href="/privacy">Privacy</a><a href="/">Back to SR&amp;C</a></nav></aside>

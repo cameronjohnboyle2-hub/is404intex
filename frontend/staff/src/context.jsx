@@ -1,3 +1,4 @@
+// Shared React state, lightweight history navigation, session loading, and field-shell registration.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { appPort, DEMO_MODE } from "./api.js";
 
@@ -8,6 +9,7 @@ export const today = () => new Date().toISOString().slice(0, 10);
 export const useApp = () => useContext(AppContext);
 
 export function usePath() {
+  // Keep pathname state in sync with pushState navigation and browser back/forward.
   const [path, setPath] = useState(window.location.pathname);
   const navigate = useCallback((to, replace = false) => {
     if (replace) window.history.replaceState({}, "", to);
@@ -24,6 +26,7 @@ export function usePath() {
 }
 
 export function Link({ to, children, className, ...props }) {
+  // Preserve native modified-click behavior while routing ordinary same-app clicks locally.
   const { navigate } = useApp();
   return <a href={to} className={className} onClick={(event) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
@@ -33,6 +36,7 @@ export function Link({ to, children, className, ...props }) {
 }
 
 export function AppProvider({ children }) {
+  // Load either fictional demo storage or the authenticated production session and permitted snapshot.
   const [path, navigate] = usePath();
   const [snapshot, setSnapshot] = useState(emptySnapshot);
   const [loadError, setLoadError] = useState("");
@@ -76,6 +80,9 @@ export function AppProvider({ children }) {
   useEffect(() => {
     if (bootStarted.current) return;
     bootStarted.current = true;
+    // The field phone page handles its own sign-in (it must open signed out, and offline, without
+    // the admin "please sign in" wall). Every other staff page still requires a session here.
+    if (!DEMO_MODE && /^\/staff\/field-app\/?$/.test(window.location.pathname)) { setLoading(false); return; }
     (async () => {
       try {
         if (DEMO_MODE) {
@@ -117,10 +124,36 @@ export function AppProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    const revokeCapture = () => {
+      const staffId = session?.user?.staffId || session?.user?.id;
+      const captureRoute = /^\/staff\/(?:admin|field)\/capture(?:\/|$)/.test(path);
+      if (!captureRoute || !staffId) return;
+      // IS 403: Close the capture boundary and lock only this identity's private queue after a fresh 403.
+      setSession((current) => current ? {
+        ...current,
+        capabilities: {
+          ...current.capabilities,
+          'capture.use': false,
+          'capture.review': false,
+          'capture.report': false,
+          'capture.manage': false,
+        },
+      } : current);
+      if (path.startsWith('/staff/field/capture')) {
+        import('./capture/idb.js').then(({ lockEnrollment }) => lockEnrollment(staffId, 'Capture access changed. Sign in again to continue.')).catch(() => {});
+        navigate('/staff/field/');
+      }
+    };
+    window.addEventListener('srnc:capture-capability-revoked', revokeCapture);
+    return () => window.removeEventListener('srnc:capture-capability-revoked', revokeCapture);
+  }, [navigate, path, session]);
+
+  useEffect(() => {
     if (path === "/staff/field") navigate("/staff/field/", true);
   }, [navigate, path]);
 
   useEffect(() => {
+    // Register only within the field route scope, then ask the worker to cache the current shell assets.
     if (!("serviceWorker" in navigator) || !path.startsWith("/staff/field/")) return;
     navigator.serviceWorker.register("/staff/field/sw.js", { scope: "/staff/field/" }).then(async (registration) => {
       const ready = await navigator.serviceWorker.ready;

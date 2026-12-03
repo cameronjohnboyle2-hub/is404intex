@@ -1,3 +1,4 @@
+// Local inquiry routes validate public submissions and provide fictional impact data from PostgreSQL.
 const { sendError, databaseError } = require('./api-errors');
 // Local-only proof of the inquiry-to-PostgreSQL workflow.
 const { createApplicationPool, applicationConnectionOptions } = require('./database/connection');
@@ -17,6 +18,7 @@ function localInquiryRouter(express, { pool: injectedPool } = {}) {
   const router = express.Router();
   const submissionWindows = new Map();
   function protectSubmission(req, res, next) {
+    // Check origin and rate limits before accepting untrusted contact details.
     // A browser form must submit to its own origin; never trust forwarded headers.
     let origin;
     try { origin = new URL(req.get('origin')); } catch {}
@@ -27,7 +29,7 @@ function localInquiryRouter(express, { pool: injectedPool } = {}) {
     for (const [address, window] of submissionWindows) {
       if (window.expiresAt <= now) submissionWindows.delete(address);
     }
-    const address = req.socket.remoteAddress;
+    const address = req.ip || req.socket.remoteAddress;
     let window = submissionWindows.get(address);
     if (!window) {
       // Bound memory even if this local prototype receives many distinct clients.

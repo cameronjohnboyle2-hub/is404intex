@@ -1,17 +1,24 @@
+// Responsive field-entry surface; production submission is online, while offline queueing is demo-only.
 import React, { useEffect, useRef, useState } from "react";
+import { Suspense, lazy } from "react";
 import { appPort, request } from "./api.js";
 import { Link, useApp, makeId, today } from "./context.jsx";
 import { Status } from "./admin.jsx";
 
+// IS 403: Keep offline capture code out of the Website field bundle until a permitted route is selected.
+const CaptureFlow = lazy(() => import("./capture/FieldCaptureFlow.jsx").then((m) => ({ default: m.FieldCaptureFlow })));
+
 const initialForm = () => ({ projectId: "", includeStory: false, storyTitle: "", storyBody: "", storySubjectRef: "", storyGuardianRef: "", type: "school_fee", title: "", community: "", site: "", visitDate: today(), participantReference: "", project: "School access", amount: "", notes: "", participantConsent: false, guardianConsent: false, publicShare: false, involvesChild: false, peopleShown: false });
 
 export function FieldApp() {
+  // Collects school-fee or wash-station reports, consent, and optional separate story text.
   const { path, navigate, snapshot, refresh, isOnline, notify, isDemo, can, session, signOut } = useApp();
   const [projects, setProjects] = useState([]);
   const [localTab, setLocalTab] = useState("home");
   const routeType = { "/staff/field/school_fee": "school_fee", "/staff/field/wash_station": "wash_station" }[path.replace(/\/$/, "")];
   const tab = routeType ? "record" : localTab;
   const canSubmit = can("field.submit");
+  const captureEnabled = !isDemo && can("capture.use");
   // Start with the type named in the URL so a direct link or reload never
   // briefly renders (or submits) the wrong form before the effect below runs.
   const [form, setForm] = useState(() => ({ ...initialForm(), type: routeType || "school_fee" }));
@@ -51,6 +58,7 @@ export function FieldApp() {
     navigate("/staff/field/" + type);
   }
   async function submitFieldEntry(entry, onSaved, message) {
+    // Retain form data on failure and clear the draft only after the selected port confirms a save.
     submissionInFlight.current = true;
     setSaving(true); setFieldErrors({});
     try {
@@ -74,6 +82,7 @@ export function FieldApp() {
   }
   const update = (key, value) => setForm((current) => ({ ...current, [key]: value }));
   const saveRecord = async (event) => {
+    // Require consent and core visit details before handing a report to the demo or connected adapter.
     event.preventDefault();
     if (submissionInFlight.current || !canSubmit) return;
     if (!isDemo && !isOnline) return notify("Connect to the internet before submitting. Keep this form open to retain your entries.");
@@ -125,6 +134,11 @@ export function FieldApp() {
     notify(local ? "Kept your local version in this demo." : "Used the server version in this demo.");
   };
   const stateText = !isOnline ? "Offline · saved work stays on this phone" : pending.length + " item" + (pending.length === 1 ? "" : "s") + " waiting to sync";
+  const captureRoute = /^\/staff\/field\/capture(?:\/(?:form|note|saved))?\/?$/.test(path);
+  if (captureRoute && !isDemo && can("capture.use")) {
+    // IS 403: A real server session with capture.use is required; this boundary never creates a Website session.
+    return <Suspense fallback={<main className="page-content"><p className="muted">Opening private capture workspace…</p></main>}><CaptureFlow /></Suspense>;
+  }
   return <div className="field-app">
     <header className="field-top"><div className="brand-lockup"><span className="brand-mark">S</span><div><strong>SR&amp;C Field</strong><small>{isDemo ? "FICTIONAL LOCAL DEMO" : (session?.user?.name || "STAFF WORKSPACE")}</small></div></div><span className={"connection-chip " + (isOnline ? "online" : "offline")}><i />{isOnline ? "Online" : "Offline"}</span>{!isDemo && <button className="field-signout" type="button" onClick={signOut}>Sign out</button>}</header>
     <main className="field-main">
@@ -134,6 +148,11 @@ export function FieldApp() {
       {tab === "home" && <>
         <section className="field-status-card"><div className="status-icon">{isOnline ? "↥" : "⌁"}</div><div><strong>{isDemo ? (pending.length ? stateText : "All saved work is up to date") : (isOnline ? "Online submission available" : "Connection required to submit")}</strong><p>{isDemo ? (isOnline ? "The demo can simulate a sync on this device." : "Reconnect later to simulate syncing saved entries.") : "Submit visits while online. Standalone notes, private photo uploads and offline sync are not available."}</p></div><button className="field-sync-button" disabled={saving || !pending.length || !isOnline || !can("field.sync") || !fieldSyncReady} onClick={sync}>Sync now</button></section>
         <div className="field-quick-actions"><button disabled={!canSubmit} onClick={() => startVisit()}><span className="quick-icon green">＋</span><span><strong>Record a visit</strong><small>School fees or water access</small></span><b>›</b></button><button disabled={!isDemo || !canSubmit} onClick={() => setLocalTab("note")}><span className="quick-icon gold">✎</span><span><strong>New note</strong><small>Save a follow-up reminder</small></span><b>›</b></button></div>
+        {captureEnabled && <div className="field-quick-actions" aria-label="Adaptive capture actions">
+          <button type="button" onClick={() => navigate("/staff/field/capture/form")}><span className="quick-icon green">▤</span><span><strong>Configurable form</strong><small>Save offline and sync later</small></span><b>›</b></button>
+          <button type="button" onClick={() => navigate("/staff/field/capture/note")}><span className="quick-icon gold">✎</span><span><strong>Private capture note</strong><small>Keep a field follow-up</small></span><b>›</b></button>
+          <Link to="/staff/field/capture/saved" className="field-button secondary">Saved capture work →</Link>
+        </div>}
         <section className="field-section"><div className="field-section-title"><div><h2>{isDemo ? "Saved work" : "Submitted field work"}</h2><p>{isDemo ? "Stored on this device" : "Records from the staff service"}</p></div><span className="field-count">{visibleEntries.length}</span></div>
           {visibleEntries.length ? visibleEntries.slice(0, 6).map((entry) => <article className="saved-work-card" key={entry.id}><div className="saved-card-top"><span className="mini-kind">{entry.type === "school_fee" ? "ED" : entry.type === "wash_station" ? "WA" : "NT"}</span><Status value={isDemo ? entry.syncStatus : entry.status} /></div><strong>{entry.title}</strong><p>{entry.site} · {entry.community}</p>{isDemo && entry.syncStatus === "failed" && <button className="retry-link" onClick={sync}>Try sync again</button>}{entry.syncStatus === "needs_review" && isDemo && <><div className="conflict-compare"><div><small>Your phone</small><p>{entry.conflict?.localNotes || entry.notes}</p></div><div><small>Other saved version</small><p>{entry.conflict?.serverNotes || "No alternate text recorded."}</p></div></div><p className="review-hint">Demo conflict · choose which note to keep before review.</p><div className="conflict-actions"><button onClick={() => resolveConflict(entry, "local")}>Keep mine</button><button onClick={() => resolveConflict(entry, "server")}>Use other version</button></div></>}</article>) : <div className="field-empty"><span>{fieldSyncReady ? "✓" : "!"}</span><strong>{fieldSyncReady ? "No saved work waiting" : "No submitted visits"}</strong><p>{fieldSyncReady ? "Your new records will appear here." : "Submit a visit while online to send it for staff review."}</p></div>}
           {synced.length > 0 && <p className="synced-caption">✓ {synced.length} {isDemo ? "demo " : ""}item{synced.length === 1 ? "" : "s"} {isDemo ? "synced" : "submitted"}</p>}

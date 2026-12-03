@@ -1,3 +1,4 @@
+/* Inquiry endpoint, prefill, validation and submission helpers; the endpoint must be same-origin and unconfigured forms never transmit contact data. */
 /**
  * Public inquiry API adapter.
  *
@@ -7,6 +8,7 @@
  * The API accepts JSON containing contact, organization, location,
  * supportInterests, givingRange, program, message, and consentToContact.
  */
+// Reads the build-time endpoint and validates it before any inquiry can be sent.
 export function inquiryEndpoint() {
   const configuredEndpoint = import.meta.env?.VITE_INQUIRY_ENDPOINT?.trim();
   if (!configuredEndpoint) return null;
@@ -14,6 +16,7 @@ export function inquiryEndpoint() {
   return validateInquiryEndpoint(configuredEndpoint);
 }
 
+// Enforces a root-relative same-origin path to prevent sending contact details to another origin.
 export function validateInquiryEndpoint(configuredEndpoint, origin = globalThis.location?.origin || 'https://srnc.invalid') {
   if (!configuredEndpoint) return null;
   if (!configuredEndpoint.startsWith('/') || configuredEndpoint.startsWith('//') || /[\\\u0000-\u001f\u007f]/.test(configuredEndpoint)) {
@@ -39,6 +42,7 @@ const inquiryTypes = {
 };
 const programTypes = new Set(['education', 'basic-needs', 'housing', 'water', 'humanitarian', 'livelihoods']);
 
+// Maps known query parameters to supported interest and program choices.
 export function inquiryPrefill(search = globalThis.location?.search || '') {
   const params = new URLSearchParams(search);
   const type = params.get('type')?.toLowerCase();
@@ -49,6 +53,7 @@ export function inquiryPrefill(search = globalThis.location?.search || '') {
   };
 }
 
+// Trims form text and emits only the documented contact, interest, message, and consent fields.
 export function buildInquiryPayload(values) {
   return {
     contact: {
@@ -66,6 +71,7 @@ export function buildInquiryPayload(values) {
   };
 }
 
+// Checks required values, explicit contact consent, and the API-aligned text length limits.
 export function validateInquiry(values) {
   const errors = {};
   if (!values.name.trim()) errors.name = 'Enter your name.';
@@ -83,6 +89,7 @@ export function validateInquiry(values) {
   return errors;
 }
 
+// Sends JSON without redirects and reports only confirmed success; failures preserve a safe retry path.
 export async function submitInquiry(payload, fetchRequest = fetch, configuredEndpoint = inquiryEndpoint()) {
   const endpoint = validateInquiryEndpoint(configuredEndpoint);
   if (!endpoint) throw new Error('Inquiry submission is not connected yet. Your information has not been sent.');

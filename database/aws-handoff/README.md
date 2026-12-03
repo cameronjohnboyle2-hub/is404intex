@@ -57,6 +57,22 @@ Rollback: `database/migrations/20261203_permanent_deletion_rollback.sql` drops t
 
 What the feature does and does not erase is in `docs/PERMANENT_DELETION_REPORT_2026-12-03.md`.
 
+## Upgrading Lex's existing RDS database (assessment of Dec 3 2026)
+
+Lex's schema export (27 tables, no data, no grants) was compared with this folder's fresh install. The complete, ordered, rehearsed upgrade chain is in `docs/LEX_AWS_UPGRADE_ASSESSMENT_2026-12-03.md`. Short version, as the schema owner, after a backup, **before** the new application code is deployed:
+
+1. `20261203_business_map_visibility.sql`
+2. `20261203_photo_image_bytes.sql`
+3. `20261203_field_entry_detail.sql`
+4. `20261203_consent_model.sql`
+5. `20261203_field_consent_views.sql`
+6. `20261203_audit_activity_index.sql`
+7. `20261203_permanent_deletion.sql`
+8. `20261203_runtime_grants_upgrade.sql` (rights the earlier handoff did not give `srca_app`)
+9. `04-verify.sql` as `srca_app`; deploy the matching application; later `20261203_field_entry_detail_drop_compat.sql`.
+
+Never run `01-schema.sql`, `02-seed.sql` or `03-aws-permissions.sql` on that database. Proof: `node scripts/test-lex-upgrade.js` (disposable databases only).
+
 ## Stage 1 — Provision AWS PostgreSQL
 
 1. Choose **RDS for PostgreSQL** or **Aurora PostgreSQL-Compatible** (not MySQL). Select a supported major version compatible with the source PostgreSQL 17 schema; this package's executed local test uses PostgreSQL 18.6. Lex must verify the selected AWS version with 01–04; do not claim AWS-version certification from the local test.
@@ -198,3 +214,8 @@ Photos are stored as bytes inside the database, so they survive restarts and wor
 - **Legacy homepage photos:** a homepage photo saved before this change is a private file under `.local-uploads/simple-site/` on the server that took the upload. It is still served (and never deleted) until an Admin uploads a replacement, which goes into the database. On Elastic Beanstalk these files will not exist (nothing is copied from laptops), so upload the homepage photo again after deploying.
 - **Runtime role:** `srca_app` gets SELECT and INSERT only on the two image tables, INSERT on `evidence`, and UPDATE on `project` and `business` (map administration). It cannot update or delete image bytes.
 - **Verified:** `node database/aws-handoff/test-local.js` creates a disposable database, installs 01–03, runs `04-verify.sql` as the real `srca_app` login, and then drives Express as that role through evidence upload, retry, Admin download, project-photo upload, publish, public image and withdrawal.
+
+
+## Optional fictional demo content (Dec 3 2026)
+
+For a demo-only database, after the upgrade, the owner may run (in order, each safe twice) `../migrations/20261203_public_impact_map_locations.sql`, `..._public_home_hero_default.sql`, `..._public_demo_field_results.sql`. They add fictional map pins, the default homepage headline and 13 fictional approved results. Never run them on a database with real records.

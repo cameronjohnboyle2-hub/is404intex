@@ -11,6 +11,7 @@
     "test:e2e": "node e2e/run.mjs"
   },
   "dependencies": {
+    "leaflet": "^1.9.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

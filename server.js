@@ -1,3 +1,4 @@
+// Express entry point: wires provider sign-in, cookie sessions, guarded APIs and static React apps.
 require("dotenv").config();
 
 const http = require("node:http");
@@ -12,6 +13,8 @@ const { OAuth2Client } = require("google-auth-library");
 
 const loginPagePath = path.join(__dirname, "login.html");
 const { normalizeRole, permissionsForRole } = require("./local-permissions");
+const { permissionsWithCaptureForRole } = require('./local-permissions');
+const { isCapturePagePath } = require('./capture-paths');
 const staffPasswords = require('./staff-passwords');
 const { errorBody, sendError, errorHandler } = require('./api-errors');
 const publicDistDir = path.join(__dirname, "frontend", "public-site", "dist");
@@ -67,11 +70,14 @@ function getDuoClient() {
 }
 const localStaffAuth = process.env.ENABLE_LOCAL_STAFF_AUTH === 'true';
 const localDatabaseTesting = localStaffAuth && process.env.NODE_ENV !== 'production';
+// IS 403: Capture is available only inside the initialized, database-backed staff route mode.
+const adaptiveCaptureEnabled = process.env.ENABLE_ADAPTIVE_CAPTURE === 'true' && localStaffAuth;
 let localStaffPool;
 if (localStaffAuth) {
   localStaffPool = require('./database/connection').createApplicationPool();
 }
 async function findLocalStaff(email) {
+  // Local database sign-in succeeds only for one active staff account with this normalized email.
   const result = await localStaffPool.query(
     'SELECT staff_id, staff_first_name, staff_last_name, staff_email, staff_role FROM srca_demo.staff WHERE lower(trim(staff_email)) = $1 AND staff_access_active = true LIMIT 2',
     [email],
@@ -144,7 +150,10 @@ function isSameOrigin(request, origin) {
   if (!origin || !request.headers.host) return false;
   try {
     const parsedOrigin = new URL(origin);
-    return parsedOrigin.origin === `${request.socket.encrypted ? "https" : "http"}://${request.headers.host}`;
+    // Behind the Beanstalk load balancer the app sees plain HTTP. request.protocol reads the
+    // load balancer's X-Forwarded-Proto only when TRUST_PROXY_HOPS is set (see app.set below).
+    const protocol = request.protocol || (request.socket.encrypted ? "https" : "http");
+    return parsedOrigin.origin === `${protocol}://${request.headers.host}`;
   } catch {
     return false;
   }
@@ -246,7 +255,7 @@ async function signInWithPassword(request, response) {
     const body = await readJson(request);
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const password = typeof body.password === "string" ? body.password : "";
-    const attemptKey = `${request.socket.remoteAddress || "unknown"}:${email}`;
+    const attemptKey = `${request.ip || request.socket.remoteAddress || "unknown"}:${email}`;
     const priorFailures = passwordFailures.get(attemptKey);
     if (priorFailures?.lockedUntil > Date.now()) {
       await recordSecurityEvent('sign_in_failed', null, 'unknown', { reason: 'locked_out' });
@@ -562,6 +571,9 @@ async function handleRequest(request, response) {
       staffId: localStaff?.staff_id,
       role: role || 'Unrecognized',
       capabilities: permissionsForRole(localStaff?.staff_role),
+      ...(adaptiveCaptureEnabled ? {
+        capabilities: permissionsWithCaptureForRole(localStaff?.staff_role, { adaptiveCapture: adaptiveCaptureEnabled }),
+      } : {}),
     });
     return;
   }
@@ -614,7 +626,38 @@ async function handleRequest(request, response) {
 }
 
 const app = express();
-// Local database mode must not contact identity providers, remote fonts, or other services.
+// Elastic Beanstalk puts one load balancer in front of the app. Set TRUST_PROXY_HOPS=1 there so
+// request.protocol / request.ip come from the load balancer's headers. Leave it unset everywhere
+// else: trusting forwarded headers from the open internet would let clients spoof them.
+const trustProxyHops = Number.parseInt(process.env.TRUST_PROXY_HOPS || "0", 10);
+if (Number.isInteger(trustProxyHops) && trustProxyHops > 0) app.set("trust proxy", trustProxyHops);
+
+// Health checks for the load balancer. /health never touches the database, so a database blip
+// does not make Beanstalk replace healthy servers; /health/db reports database reachability.
+app.get("/health", (_request, response) => {
+  response.set("Cache-Control", "no-store").status(200).json({ status: "ok" });
+});
+app.get("/health/db", async (_request, response) => {
+  response.set("Cache-Control", "no-store");
+  if (!localStaffPool) return response.status(200).json({ database: "not configured" });
+  try {
+    await localStaffPool.query("SELECT 1");
+    response.status(200).json({ database: "ok" });
+  } catch {
+    // Never echo driver errors: they can contain host names or connection details.
+    response.status(503).json({ database: "unavailable" });
+  }
+});
+
+// Optional second layer behind the load balancer's own HTTP->HTTPS redirect: send any request that
+// arrived over plain HTTP to HTTPS. /health is exempt because load balancer probes are plain HTTP.
+if (process.env.FORCE_HTTPS === "true") {
+  app.use((request, response, next) => {
+    if (request.protocol === "https" || request.path === "/health") return next();
+    response.redirect(301, `https://${request.headers.host}${request.originalUrl}`);
+  });
+}
+// Local database testing blocks remote resources; deployed provider sign-in must load its SDK.
 if (localDatabaseTesting) app.use((_req, res, next) => {
   res.set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'");
   next();
@@ -664,6 +707,25 @@ if (localStaffAuth) {
         const capabilities = permissionsForRole(req.localStaff.staff_role);
         if (capabilities[globalPermission] || capabilities[ownedPermission]) return next();
         sendError(res, 403, 'Your role cannot perform this action.');
+      });
+    };
+  }
+
+  // IS 403: Capture gets a separate gate so Website capability checks remain byte-for-byte unchanged.
+  const requireCaptureReadiness = adaptiveCaptureEnabled
+    ? require('./capture-readiness')(localStaffPool, adaptiveCaptureEnabled, {
+      // Only the loopback development server may use its own schema-owner connection.
+      allowDevelopmentOwner: process.env.NODE_ENV !== 'production'
+        && (process.env.HOST || '127.0.0.1') === '127.0.0.1'
+        && ['local', 'supabase'].includes(process.env.DATABASE_TARGET || 'local'),
+    })
+    : null;
+  function requireCapturePermission(permission) {
+    return function checkCapturePermission(req, res, next) {
+      requireLocalStaff(req, res, async function staffVerified() {
+        const capabilities = permissionsWithCaptureForRole(req.localStaff.staff_role, { adaptiveCapture: adaptiveCaptureEnabled });
+        if (capabilities[permission] !== true) return sendError(res, 403, 'Your role cannot perform this action.');
+        requireCaptureReadiness(req, res, next);
       });
     };
   }
@@ -725,6 +787,14 @@ if (localStaffAuth) {
   app.use('/api', require('./local-staff-inquiries')(
     express, localStaffPool, inquiryAccess, isSameOrigin,
   ));
+  if (adaptiveCaptureEnabled) {
+    app.use('/api/staff/capture', require('./capture-router')(express, localStaffPool, {
+      use: requireCapturePermission('capture.use'),
+      review: requireCapturePermission('capture.review'),
+      report: requireCapturePermission('capture.report'),
+      manage: requireCapturePermission('capture.manage'),
+    }, isSameOrigin));
+  }
 }
 if (process.env.ENABLE_LOCAL_INQUIRIES === 'true') {
   app.use('/api', require('./local-inquiries').localInquiryRouter(express, { pool: localStaffPool }));
@@ -758,6 +828,14 @@ app.use((request, response, next) => {
 
 app.get(["/staff", "/staff/"], (_request, response) => {
   response.redirect(302, "/staff/sign-in");
+});
+
+// IS 403: Reserve capture page URLs before broad Website staff asset and SPA mounts.
+app.use((request, response, next) => {
+  const pathname = new URL(request.url, `http://${request.headers.host || "localhost"}`).pathname;
+  if (!isCapturePagePath(pathname)) return next();
+  if (adaptiveCaptureEnabled) return next();
+  sendError(response, 404, 'The requested staff service or page was not found.');
 });
 
 // Unified staff bundle static assets (/staff/assets/*, /staff/field/sw.js, manifest, icon).
@@ -802,6 +880,12 @@ app.use("/assets", (_request, response) => {
 
 app.use((request, response, next) => {
   if (request.method !== "GET") return next();
+  if (localStaffAuth) {
+    // A public entry page can navigate to Impact without loading a new HTML document.
+    const mapTiles = ['a', 'b', 'c'].map((host) => `https://${host}.tile.openstreetmap.org`).join(' ');
+    const policy = response.get('Content-Security-Policy');
+    response.set('Content-Security-Policy', policy.replace("img-src 'self' data: blob:;", `img-src 'self' data: blob: ${mapTiles};`));
+  }
   sendHtmlFile(response, publicIndexPath, "Public homepage build not found. Run `npm --prefix frontend/public-site run build`.");
 });
 

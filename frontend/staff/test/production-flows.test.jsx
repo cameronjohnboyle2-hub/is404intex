@@ -1,3 +1,4 @@
+// Production-adapter UI tests for sessions, capabilities, review, consent, staff changes, and recovery.
 import React from "react";
 import { beforeAll, afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
@@ -414,6 +415,40 @@ describe('Admin staff management and assigned inquiry controls', () => {
     setPage('/staff/admin/inquiries/owned-check'); mount();
     const button = await screen.findByRole('button', { name: 'Mark responded' });
     if (allowed) expect(button).toBeEnabled(); else expect(button).toBeDisabled();
+  });
+
+  // IS 403: test only fictional reviewed text and keep AI triage advisory to existing follow-up.
+  it('requires explicit analysis, then shows saved advisory triage after reload', async () => {
+    mock.reset({ session: staffSession({ 'inquiry.read': true, 'inquiry.owned.update': true }),
+      inquiries: [{ id: 'triage-check', ownerId: 'fictional-staff', subject: 'Fictional inquiry', organization: 'Fictional partner', kind: 'Donation', owner: 'Fictional owner', status: 'awaiting_response', createdAt: '2026-12-02T10:00:00Z', message: 'A fictional request for school support.' }] });
+    setPage('/staff/admin/inquiries/triage-check'); const user = userEvent.setup(); mount();
+    expect(await screen.findByRole('heading', { name: 'Inquiry triage suggestions' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Analyze with Jev' })).toBeDisabled();
+    await user.type(screen.getByLabelText(/De-identified excerpt/), 'Fictional school support request.');
+    expect(screen.getByText('Text that will be analyzed:').parentElement).toHaveTextContent('Fictional school support request.');
+    await user.click(screen.getByRole('button', { name: 'Analyze with Jev' }));
+    expect(await screen.findByText(/donation \(90% confidence\)/)).toBeInTheDocument();
+    expect(mock.state.triageText).toBe('Fictional school support request.');
+  });
+
+  it('keeps follow-up available when triage is unavailable', async () => {
+    mock.reset({ session: staffSession({ 'inquiry.read': true, 'inquiry.owned.update': true }), triageStatus: 503,
+      inquiries: [{ id: 'triage-offline', ownerId: 'fictional-staff', subject: 'Fictional inquiry', organization: 'Fictional partner', kind: 'Other', owner: 'Fictional owner', status: 'awaiting_response', createdAt: '2026-12-02T10:00:00Z', message: 'Fictional message' }] });
+    setPage('/staff/admin/inquiries/triage-offline'); const user = userEvent.setup(); mount();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Triage unavailable');
+    expect(screen.getByRole('button', { name: 'Mark responded' })).toBeEnabled();
+    await user.type(screen.getByLabelText(/De-identified excerpt/), 'Fictional follow-up request');
+    await user.click(screen.getByRole('button', { name: 'Analyze with Jev' }));
+    expect(await screen.findByText(/donation \(90% confidence\)/)).toBeInTheDocument();
+  });
+
+  it('renders cached triage from the server on a later visit', async () => {
+    mock.reset({ session: staffSession({ 'inquiry.read': true, 'inquiry.owned.update': true }),
+      triage: { 'triage-saved': { source: 'TypeSafe Jev', model: 'jev-test', inquiryType: { suggestion: 'donation', confidence: .9 }, program: { suggestion: 'education', confidence: .8 }, priority: { suggestion: 1.25, confidence: .7 }, spam: .02, analyzedAt: '2026-12-03T12:00:00.000Z' } },
+      inquiries: [{ id: 'triage-saved', ownerId: 'fictional-staff', subject: 'Fictional inquiry', organization: 'Fictional partner', kind: 'Donation', owner: 'Fictional owner', status: 'awaiting_response', createdAt: '2026-12-02T10:00:00Z', message: 'Fictional message' }] });
+    setPage('/staff/admin/inquiries/triage-saved'); mount();
+    expect(await screen.findByText(/donation \(90% confidence\)/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Analyze with Jev' })).not.toBeInTheDocument();
   });
 });
 

@@ -268,6 +268,8 @@ function publicStory(item) {
   };
 }
 function publicReady(item) {
+  // Consent and review eligibility are checked separately before a story can be shared publicly.
+  // Public eligibility is checked independently from review status and requires sharing and any guardian consent.
   return (
     item.validConsent &&
     item.fieldReady &&
