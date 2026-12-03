@@ -166,16 +166,17 @@ async function main() {
       assert.equal((await pool.query('SELECT count(*)::int AS n FROM srca_demo.local_field_test_detail WHERE client_id=$1', [entry.clientId])).rows[0].n, 1);
       const visible = async () => (await request('/api/staff/public-results')).json.items.some(item => item.id === fieldId);
       assert.equal(await visible(), false, 'Pending entries must stay out of public results.');
-      assert.equal((await request(`/api/staff/field-entries/${fieldId}`, 'PATCH', { status: 'approved' })).status, 403,
-        'The submitter cannot approve their own record.');
-      await login(reviewer);
-      assert.equal((await request(`/api/staff/field-entries/${fieldId}`, 'PATCH', { status: 'approved' })).status, 204);
+      // Policy: an Admin may approve their own submission (the submitter here is an Admin).
+      assert.equal((await request(`/api/staff/field-entries/${fieldId}`, 'PATCH', { status: 'approved' })).status, 204,
+        'An Admin can approve their own record.');
+      assert.equal((await request(`/api/staff/field-entries/${fieldId}`, 'PATCH', { status: 'approved' })).status, 409,
+        'A decided record cannot be decided twice.');
       const checked = (await pool.query('SELECT project_id,field_review_status,field_reviewed_by_staff_id FROM srca_demo.field_entry WHERE field_entry_id=$1', [fieldId])).rows[0];
       assert.equal(checked.project_id, projectId); assert.equal(checked.field_review_status, 'approved');
-      assert.equal(checked.field_reviewed_by_staff_id, reviewer.staff_id);
+      assert.equal(checked.field_reviewed_by_staff_id, submitter.staff_id);
       assert.equal(await visible(), publicShare, 'Approval must still respect public-sharing consent.');
     }
-    console.log('PASS: both field types, idempotent retries, independent approval and consent gates.');
+    console.log('PASS: both field types, idempotent retries, Admin self-approval and consent gates.');
     stage = 'logout';
     assert.equal((await request('/auth/logout', 'POST')).status, 200);
     assert.equal((await request('/auth/me')).status, 401);

@@ -198,7 +198,9 @@ describe("review decision flows", () => {
     mount();
 
     await user.click(await screen.findByRole("button", { name: "Publish" }));
-    expect(await screen.findByRole("heading", { name: "Staff services aren’t connected yet." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Please sign in to continue." })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to staff sign-in" })).toHaveAttribute("href", "/staff/sign-in");
+    expect(screen.getByRole("link", { name: "Go to the public website" })).toHaveAttribute("href", "/");
     expect(screen.queryByText(original.title)).not.toBeInTheDocument();
     expect(screen.queryByText("Publication state updated by the content service.")).not.toBeInTheDocument();
     expect(mock.state.content[0].status).toBe("draft");
@@ -355,7 +357,9 @@ describe("review decision flows", () => {
     mount();
     await user.click(await screen.findByRole("button", { name: "Approve submission" }));
 
-    expect(await screen.findByRole("heading", { name: "Staff services aren’t connected yet." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Please sign in to continue." })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to staff sign-in" })).toHaveAttribute("href", "/staff/sign-in");
+    expect(screen.getByRole("link", { name: "Go to the public website" })).toHaveAttribute("href", "/");
     expect(screen.queryByText("Term 2 school-fee support")).not.toBeInTheDocument();
   });
 });
@@ -464,12 +468,20 @@ describe('Agreed assignment and independent review policy', () => {
     expect(changes).toEqual([{ staffId: null }]);
   });
 
-  it('disables review of an Admin’s own field submission', async () => {
+  it('lets an Admin review their own field submission', async () => {
     const entry = { ...makeFeeRecord(), submittedBy: 'fictional-staff' };
     mock.reset({ session: staffSession({ 'field.read': true, 'field.review': true }), fieldEntries: [entry] });
     setPage('/staff/admin/field/' + entry.id); mount();
+    expect(await screen.findByRole('button', { name: 'Approve submission' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Reject with reason' })).toBeEnabled();
+  });
+
+  it('keeps review disabled for accounts without the review capability', async () => {
+    const entry = { ...makeFeeRecord(), submittedBy: 'fictional-staff' };
+    mock.reset({ session: staffSession({ 'field.read': true }), fieldEntries: [entry] });
+    setPage('/staff/admin/field/' + entry.id); mount();
     expect(await screen.findByRole('button', { name: 'Approve submission' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Reject with reason' })).toBeDisabled();
+    expect(screen.getByText(/An Admin must approve it/)).toBeInTheDocument();
   });
 });
 

@@ -177,10 +177,33 @@ async function inspectStory(db, id) {
     (field) =>
       field.field_review_status === "approved" &&
       field.field_reviewed_by_staff_id &&
-      field.field_reviewed_by_staff_id !== field.entered_by_staff_id &&
       field.field_public_release_at &&
       field.public_share === true,
   );
+  // Names the linked field submissions so staff can see exactly which one blocks publishing.
+  // Deliberately NOT part of the fingerprint below: it must not invalidate earlier reviews.
+  const fieldReports = (
+    await db.query(
+      `SELECT e.field_entry_id,e.field_review_status,e.field_public_release_at,d.title,d.community,d.site,d.public_share
+    FROM srca_demo.field_story_link link JOIN srca_demo.field_entry e USING(field_entry_id)
+    LEFT JOIN srca_demo.local_field_test_detail d USING(field_entry_id) WHERE link.story_id=$1 ORDER BY e.field_entry_id`,
+      [id],
+    )
+  ).rows.map((report) => ({
+    id: String(report.field_entry_id),
+    title: report.title || "Field report",
+    community: report.community || "",
+    site: report.site || "",
+    status: report.field_review_status,
+    reason:
+      report.field_review_status === "rejected"
+        ? "rejected"
+        : report.field_review_status !== "approved"
+          ? "pending"
+          : report.field_public_release_at && report.public_share === true
+            ? null
+            : "not_public",
+  }));
   const fingerprint = createHash("sha256")
     .update(
       JSON.stringify({
@@ -202,11 +225,35 @@ async function inspectStory(db, id) {
     row,
     consents,
     fieldLinks,
+    fieldReports,
     validConsent,
     fieldReady,
     fingerprint,
     reviewed: review?.consent_fingerprint === fingerprint,
   };
+}
+// Plain-language reason a field-linked story cannot publish, naming each blocking submission.
+function blockedFieldReportMessage(reports) {
+  const blocked = reports.filter((report) => report.reason);
+  if (!blocked.length)
+    return "The linked field report must be approved for public sharing first.";
+  const reasons = {
+    pending: "has not been approved yet",
+    rejected: "was rejected",
+    not_public: "was approved but is not marked for public sharing",
+  };
+  const parts = blocked.map(
+    (report) =>
+      `the field submission \u201c${report.title}\u201d (#${report.id}, ${report.community} \u00b7 ${report.site}) ${reasons[report.reason]}`,
+  );
+  const needsApproval = blocked.some((report) => report.reason === "pending");
+  const text = parts.join("; ");
+  return (
+    `This story cannot be published yet: ${text}.` +
+    (needsApproval
+      ? " Approve it under Field submissions, then publish this story."
+      : "")
+  );
 }
 function publicStory(item) {
   return {
@@ -308,6 +355,7 @@ function projectStories(express, pool, requireStaff, sameOrigin) {
                 fieldEntryIds: item.fieldLinks.map((field) =>
                   String(field.field_entry_id),
                 ),
+                fieldReports: item.fieldReports,
               }
             : {}),
           own,
@@ -439,10 +487,7 @@ function projectStories(express, pool, requireStaff, sameOrigin) {
               "Record current public-sharing and guardian permission before publishing.",
             );
           if (!item.fieldReady)
-            throw problem(
-              409,
-              "A different Admin must approve the linked field report for public sharing first.",
-            );
+            throw problem(409, blockedFieldReportMessage(item.fieldReports));
           await db.query(
             `INSERT INTO srca_demo.local_media_review(media_kind,media_id,reviewed_by_staff_id,reviewed_at,consent_fingerprint)
           VALUES ('story',$1,$2,clock_timestamp(),$3) ON CONFLICT(media_kind,media_id) DO UPDATE SET reviewed_by_staff_id=EXCLUDED.reviewed_by_staff_id,reviewed_at=EXCLUDED.reviewed_at,consent_fingerprint=EXCLUDED.consent_fingerprint`,

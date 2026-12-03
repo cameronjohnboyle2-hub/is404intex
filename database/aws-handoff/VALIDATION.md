@@ -42,7 +42,7 @@ Compared tables, columns/defaults/nullability, keys/checks/FKs, indexes, sequenc
 
 Command: `node database/aws-handoff/test-supabase.js` with the local server bound to `127.0.0.1`, development opt-in and verified TLS to the approved shared project.
 
-Verified local Express authentication/anonymous denial, pages/feeds, isolated private draft read-back, inquiries/assignment/response/CSV, both field types, retry deduplication, self-approval denial, independent approval, public-sharing/guardian consent gates and logout. The server stopped and the run-owned fictional records were removed. Existing content drafts were not modified. Sequence gaps are expected; no sequence reset was performed.
+Verified local Express authentication/anonymous denial, pages/feeds, isolated private draft read-back, inquiries/assignment/response/CSV, both field types, retry deduplication, Admin self-approval (Editors denied), public-sharing/guardian consent gates and logout. The server stopped and the run-owned fictional records were removed. Existing content drafts were not modified. Sequence gaps are expected; no sequence reset was performed.
 
 This shared check uses the configured backend database connection, not a new AWS srca_app login; the actual restricted AWS-role behavior was exercised in the fresh local database above.
 

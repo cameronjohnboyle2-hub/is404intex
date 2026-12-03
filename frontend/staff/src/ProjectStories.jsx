@@ -177,7 +177,7 @@ export function ProjectStories() {
               onChange={(event) => field("body", event.target.value)}
             />
             <label className="form-label" htmlFor="story-permission">
-              Private permission reference *
+              Where is the signed permission kept? (form number or folder name) *
             </label>
             <input
               className="text-input"
@@ -187,9 +187,10 @@ export function ProjectStories() {
               value={form.subjectRef}
               onChange={(event) => field("subjectRef", event.target.value)}
             />
-            <p>
-              This reference stays inside the staff portal. Identify the people
-              or recorded permission that covers this story.
+            <p className="field-note">
+              Only staff see this. For example: “Permission form 12” or
+              “Photo release folder, March”. It is never shown on the public
+              website.
             </p>
             <label className="form-label">
               <input
@@ -233,7 +234,7 @@ export function ProjectStories() {
                   Guardian permission recorded
                 </label>
                 <label className="form-label" htmlFor="story-guardian">
-                  Private guardian permission reference *
+                  Where is the guardian’s signed permission kept? (form number or folder name) *
                 </label>
                 <input
                   className="text-input"
@@ -277,10 +278,57 @@ export function ProjectStories() {
             </p>
           )}
           {item.fromField && !item.fieldReady && (
-            <p>
-              The linked field report must be approved for public sharing by a
-              different Admin first.
-            </p>
+            <div className="inline-alert" role="alert">
+              <strong>This story cannot be published yet.</strong>
+              {item.fieldReports?.some((report) => report.reason) ? (
+                <>
+                  <ul>
+                    {item.fieldReports
+                      .filter((report) => report.reason)
+                      .map((report) => (
+                        <li key={report.id}>
+                          <a
+                            href={
+                              "/staff/admin/field/" +
+                              encodeURIComponent(report.id)
+                            }
+                          >
+                            Field submission {"\u201c"}
+                            {report.title}
+                            {"\u201d"} (#{report.id}
+                            {report.community || report.site
+                              ? ", " +
+                                [report.community, report.site]
+                                  .filter(Boolean)
+                                  .join(" \u00b7 ")
+                              : ""}
+                            )
+                          </a>{" "}
+                          {report.reason === "pending" &&
+                            "has not been approved yet."}
+                          {report.reason === "rejected" &&
+                            "was rejected, so this story cannot be published."}
+                          {report.reason === "not_public" &&
+                            "was approved but is not marked for public sharing."}
+                        </li>
+                      ))}
+                  </ul>
+                  {item.fieldReports.some(
+                    (report) => report.reason === "pending",
+                  ) && (
+                    <p>
+                      Approve it under Field submissions, then come back and
+                      publish this story.
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p>
+                  The linked field report must be approved for public sharing by
+                  an Admin first.
+                </p>
+              )}
+            </div>
           )}
           {admin && (
             <>
@@ -298,40 +346,49 @@ export function ProjectStories() {
                     : ""}
                 </p>
               ))}
-              <label className="form-label">
-                <input
-                  type="checkbox"
-                  checked={confirmed[item.id] === item.fingerprint}
-                  onChange={(event) =>
-                    setConfirmed((current) => ({
-                      ...current,
-                      [item.id]: event.target.checked ? item.fingerprint : null,
-                    }))
-                  }
-                />{" "}
-                I reviewed this story and its public-sharing permission.
-              </label>
-              <div className="stacked-actions">
-                <button
-                  className="button button-primary"
-                  disabled={
-                    busy ||
-                    !item.canPublish ||
-                    confirmed[item.id] !== item.fingerprint ||
-                    (item.status === "published" && item.reviewed)
-                  }
-                  onClick={() => review(item, "publish")}
-                >
-                  Publish story
-                </button>
-                <button
-                  className="button button-secondary"
-                  disabled={busy || item.status !== "published"}
-                  onClick={() => review(item, "withdraw")}
-                >
-                  Withdraw story
-                </button>
-              </div>
+              {/* A published story can only be withdrawn; an unpublished one can only be published. */}
+              {item.status === "published" ? (
+                <div className="stacked-actions">
+                  <button
+                    className="button button-secondary"
+                    disabled={busy}
+                    onClick={() => review(item, "withdraw")}
+                  >
+                    Withdraw story
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <label className="form-label">
+                    <input
+                      type="checkbox"
+                      checked={confirmed[item.id] === item.fingerprint}
+                      onChange={(event) =>
+                        setConfirmed((current) => ({
+                          ...current,
+                          [item.id]: event.target.checked
+                            ? item.fingerprint
+                            : null,
+                        }))
+                      }
+                    />{" "}
+                    I reviewed this story and its public-sharing permission.
+                  </label>
+                  <div className="stacked-actions">
+                    <button
+                      className="button button-primary"
+                      disabled={
+                        busy ||
+                        !item.canPublish ||
+                        confirmed[item.id] !== item.fingerprint
+                      }
+                      onClick={() => review(item, "publish")}
+                    >
+                      Publish story
+                    </button>
+                  </div>
+                </>
+              )}
             </>
           )}
         </article>
