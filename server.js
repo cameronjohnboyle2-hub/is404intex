@@ -51,7 +51,25 @@ try {
   console.error("STAFF_PASSWORD_HASHES must be valid JSON.");
 }
 const googleClient = googleClientId ? new OAuth2Client(googleClientId) : null;
+const duoRequired = process.env.DUO_REQUIRED !== 'false';
+const duoClientId = process.env.DUO_CLIENT_ID || '';
+const duoClientSecret = process.env.DUO_CLIENT_SECRET || '';
+const duoApiHost = process.env.DUO_API_HOST || '';
+const duoRedirectUri = process.env.DUO_REDIRECT_URI || '';
+const duoConfigured = Boolean(duoClientId && duoClientSecret && duoApiHost && duoRedirectUri);
+const duoPending = new Map();
+const duoPendingCookieName = 'src_staff_duo_pending';
+let duoClient;
+function getDuoClient() {
+  if (!duoConfigured) throw new Error('Duo sign-in is not configured on the server.');
+  if (!duoClient) {
+    const { Client } = require('@duosecurity/duo_universal');
+    duoClient = new Client({ clientId: duoClientId, clientSecret: duoClientSecret, apiHost: duoApiHost, redirectUrl: duoRedirectUri });
+  }
+  return duoClient;
+}
 const localStaffAuth = process.env.ENABLE_LOCAL_STAFF_AUTH === 'true';
+const localDatabaseTesting = localStaffAuth && process.env.NODE_ENV !== 'production';
 // IS 403: Capture is available only inside the initialized, database-backed staff route mode.
 const adaptiveCaptureEnabled = process.env.ENABLE_ADAPTIVE_CAPTURE === 'true' && localStaffAuth;
 let localStaffPool;
@@ -164,15 +182,46 @@ const sessionCorrelation = (sessionId) => createHash('sha256').update(String(ses
 
 async function startStaffSession(response, provider, email, name) {
   let staff = null;
-  if (localStaffAuth && provider === 'Email and password') {
+  if (localStaffAuth) {
     staff = await findLocalStaff(email);
     if (staff && !normalizeRole(staff.staff_role)) staff = null;
   }
   let accessAllowed = staffEmails.has(email);
-  if (localStaffAuth && provider === 'Email and password') accessAllowed = Boolean(staff);
+  if (localStaffAuth) accessAllowed = Boolean(staff);
   if (!accessAllowed) {
     sendJson(response, 403, { error: `This ${provider} account is not on the staff access list.` });
     return;
+  }
+
+  if (duoRequired) {
+    try {
+      const duo = getDuoClient();
+      await duo.healthCheck();
+      const state = duo.generateState();
+      const pendingId = randomBytes(32).toString('base64url');
+      const authUrl = await duo.createAuthUrl(email, state);
+      for (const [pendingState, attempt] of duoPending) {
+        if (attempt.expiresAt <= Date.now()) duoPending.delete(pendingState);
+      }
+      duoPending.set(state, { pendingId, email, name: staff ? [staff.staff_first_name, staff.staff_last_name].filter(Boolean).join(' ') : name, provider, staffId: staff?.staff_id, expiresAt: Date.now() + 5 * 60 * 1000 });
+      sendJson(response, 200, { duoRequired: true, redirectUrl: authUrl }, {
+        'set-cookie': `${duoPendingCookieName}=${pendingId}; HttpOnly; SameSite=Lax; Path=/auth/duo; Max-Age=300${secureCookie}`,
+      });
+    } catch (error) {
+      console.error('Duo sign-in could not start.');
+      sendJson(response, 503, { error: 'Duo verification is unavailable. Check the Duo server configuration and try again.' });
+    }
+    return;
+  }
+
+  await issueStaffSession(response, provider, email, name, staff);
+}
+
+async function issueStaffSession(response, provider, email, name, knownStaff = null, redirect = false) {
+  let staff = knownStaff;
+  if (!staff && localStaffAuth) {
+    staff = await findLocalStaff(email);
+    if (staff && !normalizeRole(staff.staff_role)) staff = null;
   }
 
   const sessionId = randomBytes(32).toString("base64url");
@@ -183,9 +232,17 @@ async function startStaffSession(response, provider, email, name) {
     expiresAt: Date.now() + sessionLifetimeMs,
   });
   if (staff?.staff_id) await recordSecurityEvent('sign_in', staff.staff_id, sessionCorrelation(sessionId), { method: provider });
-  sendJson(response, 200, { email, name: staff ? [staff.staff_first_name, staff.staff_last_name].filter(Boolean).join(' ') : name }, {
-    "set-cookie": `${sessionCookieName}=${sessionId}; HttpOnly; SameSite=Lax; Path=/; Max-Age=28800${secureCookie}`,
-  });
+  const sessionCookie = `${sessionCookieName}=${sessionId}; HttpOnly; SameSite=Lax; Path=/; Max-Age=28800${secureCookie}`;
+  if (redirect) {
+    response.writeHead(302, {
+      location: '/staff/admin',
+      'cache-control': 'no-store',
+      'set-cookie': [sessionCookie, `${duoPendingCookieName}=; HttpOnly; SameSite=Lax; Path=/auth/duo; Max-Age=0${secureCookie}`],
+    });
+    response.end();
+    return;
+  }
+  sendJson(response, 200, { email, name: staff ? [staff.staff_first_name, staff.staff_last_name].filter(Boolean).join(' ') : name }, { 'set-cookie': sessionCookie });
 }
 
 async function signInWithPassword(request, response) {
@@ -295,12 +352,144 @@ async function signInWithFacebook(request, response) {
   }
 }
 
+async function verifyFacebookIdentity(token) {
+  if (!facebookAppId || !facebookAppSecret) {
+    throw Object.assign(new Error('Facebook account requests are not configured.'), { statusCode: 503 });
+  }
+  const { data } = await facebookGraph('debug_token', { input_token: token }, `${facebookAppId}|${facebookAppSecret}`);
+  if (data?.is_valid !== true || data.app_id !== facebookAppId || data.type !== 'USER' || !data.user_id) {
+    throw Object.assign(new Error('Facebook could not verify this account.'), { statusCode: 401 });
+  }
+  const profile = await facebookGraph('me', { fields: 'id,name,email' }, token);
+  if (profile.id !== data.user_id || !profile.email) {
+    throw Object.assign(new Error('Facebook must provide an email address for this account.'), { statusCode: 401 });
+  }
+  return { email: profile.email.trim().toLowerCase(), name: profile.name || profile.email };
+}
+
+async function saveStaffAccessRequest({ firstName, lastName, email, provider, passwordRecord }) {
+  if (!localStaffPool) throw Object.assign(new Error('Staff account requests are unavailable.'), { statusCode: 503 });
+  await localStaffPool.query(`
+    INSERT INTO srca_demo.staff_access_request
+      (first_name, last_name, staff_email, auth_provider, password_salt, password_hash)
+    SELECT $1,$2,$3,$4,$5,$6
+    WHERE NOT EXISTS (SELECT 1 FROM srca_demo.staff WHERE lower(trim(staff_email))=$3)
+    ON CONFLICT DO NOTHING
+  `, [firstName, lastName, email, provider,
+    passwordRecord?.salt || null, passwordRecord?.hash || null]);
+}
+
+async function requestStaffAccount(request, response, provider) {
+  if (!localStaffPool) {
+    sendJson(response, 503, { error: 'Staff account requests are not configured on this server.' });
+    return;
+  }
+  try {
+    const body = await readJson(request);
+    let identity;
+    let passwordRecord = null;
+    if (provider === 'Password') {
+      const firstName = typeof body.firstName === 'string' ? body.firstName.trim() : '';
+      const lastName = typeof body.lastName === 'string' ? body.lastName.trim() : '';
+      const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+      const password = typeof body.password === 'string' ? body.password : '';
+      if (!firstName || firstName.length > 100 || lastName.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || password.length < 12 || password.length > 128) {
+        sendJson(response, 400, { error: 'Enter your name and a valid work email, and choose a password between 12 and 128 characters.' });
+        return;
+      }
+      identity = { firstName, lastName, email };
+      passwordRecord = await staffPasswords.hashPassword(password);
+    } else if (provider === 'Google') {
+      if (!googleClient || typeof body.credential !== 'string' || body.credential.length > 12_000) {
+        sendJson(response, 503, { error: 'Google account requests are not configured.' });
+        return;
+      }
+      const ticket = await googleClient.verifyIdToken({ idToken: body.credential, audience: googleClientId });
+      const profile = ticket.getPayload();
+      if (!profile?.email || profile.email_verified !== true) {
+        sendJson(response, 401, { error: 'Use a Google account with a verified email address.' });
+        return;
+      }
+      const nameParts = (profile.name || profile.email).trim().split(/\s+/);
+      identity = { firstName: nameParts.shift().slice(0, 100), lastName: nameParts.join(' ').slice(0, 100), email: profile.email.trim().toLowerCase() };
+    } else {
+      const token = body.accessToken;
+      if (typeof token !== 'string' || !token.trim() || token.length > 12_000) {
+        sendJson(response, 400, { error: 'Facebook did not return a valid account credential.' });
+        return;
+      }
+      const profile = await verifyFacebookIdentity(token);
+      const nameParts = profile.name.trim().split(/\s+/);
+      identity = { firstName: nameParts.shift().slice(0, 100), lastName: nameParts.join(' ').slice(0, 100), email: profile.email };
+    }
+    await saveStaffAccessRequest({ ...identity, provider, passwordRecord });
+    sendJson(response, 202, { pendingApproval: true, message: 'Your account request was sent to an Admin for approval.' });
+  } catch (error) {
+    sendJson(response, error.statusCode || (error.code ? 503 : 401), {
+      error: error.statusCode ? error.message : error.code ? 'Account requests are temporarily unavailable. Please try again.' : 'The account request could not be verified.',
+    });
+  }
+}
+
 async function handleRequest(request, response) {
   const url = new URL(request.url, `http://${request.headers.host || "localhost"}`);
   const pathname = url.pathname;
 
+  if (request.method === 'GET' && pathname === '/auth/duo/callback') {
+    const state = url.searchParams.get('state');
+    const duoCode = url.searchParams.get('duo_code');
+    const pendingId = cookieValue(request, duoPendingCookieName);
+    const pending = state && duoPending.get(state);
+    const failDuoCallback = () => {
+      response.writeHead(302, {
+        location: '/staff/sign-in?duo=failed',
+        'cache-control': 'no-store',
+        'set-cookie': `${duoPendingCookieName}=; HttpOnly; SameSite=Lax; Path=/auth/duo; Max-Age=0${secureCookie}`,
+      });
+      response.end();
+    };
+    if (!pending || pending.expiresAt <= Date.now() || !duoCode || pending.pendingId !== pendingId) {
+      if (state) duoPending.delete(state);
+      failDuoCallback();
+      return;
+    }
+    duoPending.delete(state);
+    try {
+      const duo = getDuoClient();
+      await duo.exchangeAuthorizationCodeFor2FAResult(duoCode, pending.email);
+      let staff = null;
+      if (localStaffAuth) {
+        staff = await findLocalStaff(pending.email);
+        if (!staff || staff.staff_id !== pending.staffId || !normalizeRole(staff.staff_role)) {
+          failDuoCallback();
+          return;
+        }
+      }
+      await issueStaffSession(response, pending.provider, pending.email, pending.name, staff, true);
+    } catch {
+      console.error('Duo callback verification failed.');
+      failDuoCallback();
+    }
+    return;
+  }
+
+  if (request.method === "POST" && pathname.startsWith('/auth/register/')) {
+    if (!isSameOrigin(request, request.headers.origin)) {
+      sendJson(response, 403, { error: "Account request origin could not be verified." });
+      return;
+    }
+    const provider = { '/auth/register/password': 'Password', '/auth/register/google': 'Google', '/auth/register/facebook': 'Facebook' }[pathname];
+    if (!provider) { sendJson(response, 404, { error: 'Account request route not found.' }); return; }
+    if (localDatabaseTesting && provider !== 'Password') {
+      sendJson(response, 503, { error: 'External account providers are disabled in local database testing.' });
+      return;
+    }
+    await requestStaffAccount(request, response, provider);
+    return;
+  }
+
   if (request.method === "POST" && ["/auth/google", "/auth/facebook", "/auth/password"].includes(pathname)) {
-    if (localStaffAuth && pathname !== "/auth/password") {
+    if (localDatabaseTesting && pathname !== "/auth/password") {
       sendJson(response, 503, { error: "Use local email and password sign-in for local database testing." });
       return;
     }
@@ -424,8 +613,8 @@ async function handleRequest(request, response) {
     const safePrefill = JSON.stringify(prefill).replace(/</g, "\\u003c");
     let renderedPage = page.replace("__LOCAL_TEST_LOGIN_PREFILL__", () => safePrefill);
     renderedPage = renderedPage.replace("__FACEBOOK_APP_ID__", facebookAppId);
-    renderedPage = renderedPage.replace("__LOCAL_STAFF_AUTH__", String(localStaffAuth));
-    if (localStaffAuth) {
+    renderedPage = renderedPage.replace("__LOCAL_STAFF_AUTH__", String(localDatabaseTesting));
+    if (localDatabaseTesting) {
       renderedPage = renderedPage.replace('<script src="https://accounts.google.com/gsi/client" async defer></script>', '');
     }
     response.end(renderedPage);
@@ -468,8 +657,8 @@ if (process.env.FORCE_HTTPS === "true") {
     response.redirect(301, `https://${request.headers.host}${request.originalUrl}`);
   });
 }
-// Local database mode blocks remote resources by default.
-if (localStaffAuth) app.use((_req, res, next) => {
+// Local database testing blocks remote resources; deployed provider sign-in must load its SDK.
+if (localDatabaseTesting) app.use((_req, res, next) => {
   res.set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'");
   next();
 });
