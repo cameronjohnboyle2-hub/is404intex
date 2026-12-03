@@ -232,9 +232,19 @@ function Inquiries() {
 function InquiryDetail({ id: inquiryId }) {
   const { snapshot, role, refresh, notify, navigate, can, isDemo, session } = useApp();
   const inquiry = snapshot.inquiries.find((item) => item.id === inquiryId);
+  const canManage = can("inquiry.update") || (can("inquiry.owned.update") && Boolean(session?.user?.id) && inquiry?.ownerId === session.user.id);
   const [busy, setBusy] = useState(false);
+  const [triage, setTriage] = useState(null);
+  const [triageText, setTriageText] = useState("");
+  const [triageBusy, setTriageBusy] = useState(false);
+  const [triageError, setTriageError] = useState("");
+  useEffect(() => {
+    if (isDemo || !inquiry || !canManage) return;
+    staffRequest(`/api/staff/inquiries/${encodeURIComponent(inquiryId)}/triage`)
+      .then(result => setTriage(result.triage))
+      .catch(error => setTriageError(error.message));
+  }, [inquiryId, isDemo, canManage]);
   if (!inquiry) return <NotFound label="Inquiry" back="/staff/admin/inquiries" />;
-  const canManage = can("inquiry.update") || (can("inquiry.owned.update") && Boolean(session?.user?.id) && inquiry.ownerId === session.user.id);
   const respond = async () => {
     setBusy(true);
     try {
@@ -244,7 +254,20 @@ function InquiryDetail({ id: inquiryId }) {
     } catch (error) { notify(error.message); }
     finally { setBusy(false); }
   };
-  return <section className="page-content detail-page"><div className="back-row"><Link to="/staff/admin/inquiries">← Back to inquiries</Link><Status value={inquiry.status === "responded" ? "approved" : "pending"} /></div><PageHeader eyebrow={inquiry.kind.toUpperCase()} title={inquiry.subject} description={inquiry.organization} /><div className="detail-layout"><div className="detail-main"><section className="panel detail-card"><h2>Inquiry details</h2><div className="detail-grid"><Info label="Email" value={inquiry.email || "Not provided"} /><Info label="Phone" value={inquiry.phone || "Not provided"} /><Info label="Support interest" value={inquiry.kind} /><Info label="Program area" value={inquiry.pillar} /><Info label="Location" value={inquiry.location} /><Info label="Assigned owner" value={inquiry.owner} /><Info label="Received" value={new Date(inquiry.createdAt).toLocaleString("en", { dateStyle: "long", timeStyle: "short" })} /><Info label="Reply target" value="5 business days after receipt · demo rule" /><Info label="Message" value={inquiry.message} wide /></div></section></div><aside className="detail-aside"><section className="panel action-card"><h2>Follow-up</h2><p>Mark responded after staff follow-up has happened.</p>{inquiry.status === "awaiting_response" ? <button className="button button-primary full" disabled={!canManage || busy} onClick={respond}>{busy ? "Saving…" : "Mark responded"}</button> : <div className="inline-alert alert-good">Marked responded on {new Date(inquiry.respondedAt || Date.now()).toLocaleDateString("en", { dateStyle: "medium" })}.</div>}{!canManage && <small className="muted">Your account cannot update inquiry status.</small>}{isDemo && <p className="demo-disclaimer">Assignment and notifications are not connected. No email or other message was sent.</p>}</section>{!isDemo && canManage && <InquiryOwnership inquiry={inquiry} refresh={refresh} notify={notify} />}{!isDemo && can("records.delete") && <DeleteRecord kind="inquiry" id={inquiry.id} title={inquiry.subject || "Inquiry"} onDeleted={async () => { await refresh(); notify("Inquiry permanently deleted."); navigate("/staff/admin/inquiries"); }} />}</aside></div></section>;
+  const analyze = async () => {
+    setTriageBusy(true); setTriageError("");
+    try {
+      const result = await staffRequest(`/api/staff/inquiries/${encodeURIComponent(inquiryId)}/triage`, { method: "POST", body: { text: triageText } });
+      setTriage(result.triage);
+    } catch (error) { setTriageError(error.message); }
+    finally { setTriageBusy(false); }
+  };
+  return <section className="page-content detail-page"><div className="back-row"><Link to="/staff/admin/inquiries">← Back to inquiries</Link><Status value={inquiry.status === "responded" ? "approved" : "pending"} /></div><PageHeader eyebrow={inquiry.kind.toUpperCase()} title={inquiry.subject} description={inquiry.organization} /><div className="detail-layout"><div className="detail-main"><section className="panel detail-card"><h2>Inquiry details</h2><div className="detail-grid"><Info label="Email" value={inquiry.email || "Not provided"} /><Info label="Phone" value={inquiry.phone || "Not provided"} /><Info label="Support interest" value={inquiry.kind} /><Info label="Program area" value={inquiry.pillar} /><Info label="Location" value={inquiry.location} /><Info label="Assigned owner" value={inquiry.owner} /><Info label="Received" value={new Date(inquiry.createdAt).toLocaleString("en", { dateStyle: "long", timeStyle: "short" })} /><Info label="Reply target" value="5 business days after receipt · demo rule" /><Info label="Message" value={inquiry.message} wide /></div></section>{!isDemo && canManage && <InquiryTriagePanel triage={triage} text={triageText} setText={setTriageText} busy={triageBusy} error={triageError} analyze={analyze} />}</div><aside className="detail-aside"><section className="panel action-card"><h2>Follow-up</h2><p>Mark responded after staff follow-up has happened.</p>{inquiry.status === "awaiting_response" ? <button className="button button-primary full" disabled={!canManage || busy} onClick={respond}>{busy ? "Saving…" : "Mark responded"}</button> : <div className="inline-alert alert-good">Marked responded on {new Date(inquiry.respondedAt || Date.now()).toLocaleDateString("en", { dateStyle: "medium" })}.</div>}{!canManage && <small className="muted">Your account cannot update inquiry status.</small>}{isDemo && <p className="demo-disclaimer">Assignment and notifications are not connected. No email or other message was sent.</p>}</section>{!isDemo && canManage && <InquiryOwnership inquiry={inquiry} refresh={refresh} notify={notify} />}{!isDemo && can("records.delete") && <DeleteRecord kind="inquiry" id={inquiry.id} title={inquiry.subject || "Inquiry"} onDeleted={async () => { await refresh(); notify("Inquiry permanently deleted."); navigate("/staff/admin/inquiries"); }} />}</aside></div></section>;
+}
+
+// IS 403: keep AI output visibly advisory and show the exact de-identified excerpt before an explicit request.
+function InquiryTriagePanel({ triage, text, setText, busy, error, analyze }) {
+  return <section className="panel detail-card" aria-labelledby="triage-heading"><h2 id="triage-heading">Inquiry triage suggestions</h2><p>Optional guidance only. Remove names, contact details, and beneficiary information before analysis. Only this reviewed text and routing categories are sent.</p>{!triage && <><label htmlFor="triage-excerpt">De-identified excerpt (800 characters maximum)</label><textarea id="triage-excerpt" maxLength={800} value={text} onChange={event => setText(event.target.value)} rows={4} /><p><strong>Text that will be analyzed:</strong> {text || "Nothing entered yet."}</p><button className="button button-secondary" disabled={busy || !text.trim()} onClick={analyze}>{busy ? "Analyzing…" : "Analyze with Jev"}</button></>}{error && <p role="alert" className="error-note">{error} Manual follow-up remains available.</p>}{triage && <><dl><dt>Inquiry type</dt><dd>{triage.inquiryType.suggestion} ({Math.round(triage.inquiryType.confidence * 100)}% confidence)</dd><dt>Program</dt><dd>{triage.program.suggestion} ({Math.round(triage.program.confidence * 100)}% confidence)</dd><dt>Priority</dt><dd>{triage.priority.suggestion.toFixed(2)} ({Math.round(triage.priority.confidence * 100)}% confidence)</dd><dt>Spam likelihood</dt><dd>{Math.round(triage.spam * 100)}%</dd></dl><small>{triage.source} · {triage.model} · {new Date(triage.analyzedAt).toLocaleString()}</small><p>Suggestions are advisory. Use your judgment for follow-up.</p></>}</section>;
 }
 
 function LocalMediaReview() {
