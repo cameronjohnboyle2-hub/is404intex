@@ -21,7 +21,7 @@ Elizabeth and her team can now take a photo of a school-fee receipt or a water s
 | Upload limits and content validation | Done | non-image, empty, oversized, bad permission, missing guardian tested |
 | Consent gates on the image URL itself | Done | withdrawn permission, withdraw, remove, replace tested against the public image address |
 | Admin download of any photo (audited) | Done | Editor/Viewer 403 tested; audit row checked |
-| Offline photo queue (IndexedDB), honest status labels | Built, **not browser-verified** | compiled and unit-built only; needs the manual offline walkthrough below |
+| Offline photo queue (IndexedDB), honest status labels | Done, browser-verified Dec 3 (desktop preview, fictional data) | Saved a water-station report with a photo while "no signal" was on (photo shrunk 29 KB to 13 KB on the phone); refresh kept the report and photo; going online asked for sign-in; it then showed "Saved to server"; the server holds 1 entry with 1 private WebP photo (5.6 KB); the phone copy was deleted after confirmation; Admin can view and download it (audited); a signed-out request gets 401; image sent as private, no-store |
 | Real conflict resolution | **Missing** | the Demo tools card is still a labeled simulation; the server rejects a reused client ID with different content (409) but there is no screen comparing two stored versions |
 | Resumable upload | **Not implemented** | an interrupted photo is re-sent from the start (one small file, safe to repeat). This is a retry, not a byte-level resume |
 | MFA | Deferred | by Nolan's decision |
@@ -52,5 +52,5 @@ Elizabeth and her team can now take a photo of a school-fee receipt or a water s
 - Real email delivery: provider/domain setup (Cameron, Lex). Outbox rows are not proof of delivery.
 - Production database connection, proxy/HTTPS, shared sessions: Lex. Sessions and rate limits are per server in memory, so sticky sessions remain required on Beanstalk.
 - Photos in the database grow backups; revisit S3 if volume reaches many gigabytes (Lex/Nolan).
-- Offline queue is untested in a real browser by me; verify before presenting (Nolan).
+- Offline queue was verified in the desktop browser preview only. Not yet checked on a real phone or at phone width (keyboard, first-load size, real network drops).
 - Conflict resolution and byte-level resumable upload remain future work.
