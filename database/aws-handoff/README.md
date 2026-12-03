@@ -12,8 +12,9 @@ Keep a record of engine/version, region, database name, endpoint, migration file
 
 | File | Purpose |
 |---|---|
-| `01-schema.sql` | Complete 27-table application schema, keys, constraints, indexes and sequences; RLS enabled on every table |
+| `01-schema.sql` | Complete 31-table application schema, keys, constraints, indexes and sequences; RLS enabled on every table |
 | `../migrations/20261203_business_map_visibility.sql` | Additive upgrade for existing databases: generalized business map location and explicit public visibility; new installs already receive these fields from `01-schema.sql` |
+| `../migrations/20261203_photo_image_bytes.sql` | Additive upgrade for existing databases: `photo_image` and `evidence_image` tables that hold the actual image bytes (BYTEA) plus MIME type, size and SHA-256. New installs already receive them from `01-schema.sql`. Run once as the schema owner, then re-run `03-aws-permissions.sql` equivalents (SELECT, INSERT only on both tables; INSERT on `evidence`) and `04-verify.sql` |
 | `02-seed.sql` | Three pillars, one unpublished intake project, one legacy text page and six unpublished text slots |
 | `03-aws-permissions.sql` | Dedicated `srca_app` login, explicit table/sequence grants, backend-only RLS policies |
 | `04-verify.sql` | Checks actual runtime privileges/RLS and exercises rollback-only staff, credential, audit and field writes |
@@ -27,7 +28,34 @@ All commands below run from the Git repository root. Set `HANDOFF=database/aws-h
 
 For an existing database created from an earlier handoff, first take the agreed backup and compare its schema. Then apply `database/migrations/20261203_business_map_visibility.sql` once as the schema owner. The change adds four columns and two validation checks to `srca_demo.business`; existing businesses default to `map_visible=false` and remain unpublished on the public map. `04-verify.sql` checks the fields. Do not set visibility until SR&C approves a generalized label and location and published public details exist.
 
-No existing Supabase data is copied. Existing private evidence/files and Supabase Auth/Storage are not migrated. The current app uses Express password sessions and PostgreSQL; copying the database does not create Supabase services in AWS. All 27 tables are retained for current compatibility; unused historical features are not populated. Do not drop tables without checking the code and course deliverables.
+No existing Supabase data is copied. Existing private evidence/files and Supabase Auth/Storage are not migrated. The current app uses Express password sessions and PostgreSQL; copying the database does not create Supabase services in AWS. All 29 tables are retained for current compatibility; unused historical features are not populated. Do not drop tables without checking the code and course deliverables.
+
+## Upgrading an existing database (field details, consent and audit changes, Dec 3 2026)
+
+A **fresh** AWS install needs nothing extra: `01-schema.sql` already contains these changes. Only a database that was created from the earlier scripts (or the shared Supabase test database) needs the migrations. Run them as the schema owner, in this order, after taking a backup (`pg_dump --schema=srca_demo`):
+
+1. `database/migrations/20261203_field_entry_detail.sql` — renames `local_field_test_detail` to `field_entry_detail` (no data copied; keeps rows, retry keys `client_id`/`request_hash`, row-level security and grants). It stops with a clear message if a different table already uses the new name. It leaves a temporary view with the old name so servers still running old code keep working during the rollout.
+2. `database/migrations/20261203_consent_model.sql` — extends `consent` for reports and evidence (purpose, origin, supersede, withdrawal) and records old yes/no checkboxes as labeled `legacy_checkbox` rows. Nothing is invented: no subject, guardian reference or date. **Public totals drop to only reports with a recorded permission to share.**
+3. `database/migrations/20261203_field_consent_views.sql` — the single eligibility rule (`report_consent_state`, `field_entry_consent_status`, `public_field_activity`) and `SELECT` grants to `srca_app` (if that login exists).
+4. `database/migrations/20261203_audit_activity_index.sql` — indexes for the Admin Activity log.
+5. Deploy the new application code to every server.
+6. Later: `20261203_field_entry_detail_drop_compat.sql` removes the temporary old-name view once no server runs old code.
+
+Rollback (only before relying on new-only data): `..._field_consent_views_rollback.sql`, then `..._consent_model_rollback.sql` (removes the report/evidence consent rows; legacy ones can be regenerated), then `..._field_entry_detail_rollback.sql`. All migrations are safe to run twice.
+
+Verify with `04-verify.sql` as `srca_app` (it now also checks the consent view and that `audit_log` stays insert/select only). `node scripts/test-migration-upgrade.js` proves the upgrade, rollback and fresh-install match on disposable local databases.
+
+## Permanent deletion (Admin feature, Dec 3 2026)
+
+A **fresh** install already has everything (`01-schema.sql`, `03-aws-permissions.sql`, `04-verify.sql`). An **existing** database needs one more migration, run as the schema owner after a backup, **before** the new application code is deployed:
+
+1. `database/migrations/20261203_permanent_deletion.sql` — adds two small tables (`deleted_field_report`, `deletion_confirmation`) and grants `srca_app` (and Supabase `service_role`, if present) only the extra `SELECT`/`DELETE` rights the feature needs on the tables listed in `manifest.json`. `audit_log` stays `SELECT`/`INSERT` only. Safe to run twice.
+2. Run `04-verify.sql` as `srca_app`. It now expects `DELETE` on exactly those tables and still refuses `UPDATE`/`DELETE` on `audit_log`.
+3. Deploy the new code to every server.
+
+Rollback: `database/migrations/20261203_permanent_deletion_rollback.sql` drops the two tables and removes the `DELETE` rights. It **cannot restore records that were already deleted**; only a database backup can. Proof: `node scripts/test-deletion-upgrade.js` (old schema -> migrate twice -> new `04-verify.sql` passes as `srca_app` -> rollback -> old `04-verify.sql` passes again).
+
+What the feature does and does not erase is in `docs/PERMANENT_DELETION_REPORT_2026-12-03.md`.
 
 ## Stage 1 — Provision AWS PostgreSQL
 
@@ -156,3 +184,17 @@ Each numbered SQL file is transactional and should be run with `ON_ERROR_STOP=1`
 `permission denied`/RLS failures: confirm exact login, table operation, schema USAGE, sequence USAGE and matching policy; never disable RLS or give the app superuser rights. TLS failures: inspect endpoint/CA and certificate chain; never bypass verification. Field FK failures: confirm FIELD_PROJECT_ID exists. Missing relation: confirm database, schema and script order. Production startup refusal: address Stage 5, not the schema.
 
 The application role is intentionally allowed to delete staff only; protected-delete logic and other roles remain enforced in Express. It cannot delete audit/inquiry/field records. Test cleanup uses a separate administrator connection. For existing production databases, use reviewed incremental migrations, take a backup, test restore, apply in a controlled window and rerun role verification. Avoid copying test rows or replaying this new-installation seed against real data.
+
+
+## Photos stored in PostgreSQL (December 3, 2026)
+
+Photos are stored as bytes inside the database, so they survive restarts and work the same on every Elastic Beanstalk instance (no local disk, no S3 needed).
+
+- **Tables:** `photo_image` (public-page photos, linked to `photo`) and `evidence_image` (private receipts and site photos, linked to `evidence`). Each row keeps the bytes, `image/webp`, byte size and SHA-256. Alt text, consent and publication status stay on the existing `photo`, `consent` and `content` rows.
+- **Limits:** uploads up to 6 MB; decoded images up to 40 million pixels; stored copy resized to at most 1600 px on its longest side, re-encoded as WebP (strips EXIF/GPS) and at most 2 MB. Up to 5 private photos per field entry.
+- **Size and cost:** a typical stored photo is 50–250 KB. 1,000 photos is roughly 100–250 MB of database storage and is included in every database backup and snapshot. Because images live in the database, list queries never select the bytes; images load only from dedicated endpoints. Budget RDS storage and backup size for photos; revisit S3 if volume grows into many gigabytes.
+- **Backup and restore:** `node scripts/test-backup-restore.js` dumps and restores a disposable database and proves the image bytes match byte for byte.
+- **Privacy:** evidence images are visible only to the uploader and Admins; downloads are Admin-only and audited. Public photos are served only while publication, permission and project gates all pass, with `Cache-Control: private, no-store` so withdrawal takes effect immediately.
+- **Legacy homepage photos:** a homepage photo saved before this change is a private file under `.local-uploads/simple-site/` on the server that took the upload. It is still served (and never deleted) until an Admin uploads a replacement, which goes into the database. On Elastic Beanstalk these files will not exist (nothing is copied from laptops), so upload the homepage photo again after deploying.
+- **Runtime role:** `srca_app` gets SELECT and INSERT only on the two image tables, INSERT on `evidence`, and UPDATE on `project` and `business` (map administration). It cannot update or delete image bytes.
+- **Verified:** `node database/aws-handoff/test-local.js` creates a disposable database, installs 01–03, runs `04-verify.sql` as the real `srca_app` login, and then drives Express as that role through evidence upload, retry, Admin download, project-photo upload, publish, public image and withdrawal.

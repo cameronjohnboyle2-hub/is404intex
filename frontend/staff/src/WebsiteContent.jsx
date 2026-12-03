@@ -3,6 +3,8 @@ import { useApp } from "./context.jsx";
 import { request } from "./api.js";
 import { HomepagePhoto } from "./HomepagePhoto.jsx";
 import { ProjectStories } from "./ProjectStories.jsx";
+import { PhotosPanel } from "./PhotoSlot.jsx";
+import { MapAdmin } from "./MapAdmin.jsx";
 
 const editable = (section) => section.draft || { title: section.title, body: section.body };
 
@@ -140,9 +142,27 @@ export function WebsiteContent() {
         >
           Our Work stories
         </button>
+        <button
+          role="tab"
+          aria-selected={tab === "photos"}
+          onClick={() => setTab("photos")}
+        >
+          Photos
+        </button>
+        <button
+          role="tab"
+          aria-selected={tab === "map"}
+          onClick={() => setTab("map")}
+        >
+          Map
+        </button>
       </div>
       {tab === "stories" ? (
         <ProjectStories />
+      ) : tab === "photos" ? (
+        <PhotosPanel />
+      ) : tab === "map" ? (
+        <MapAdmin />
       ) : (
         <>
           {error && (

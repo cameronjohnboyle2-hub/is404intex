@@ -73,15 +73,22 @@ function localInquiryRouter(express, { pool: injectedPool } = {}) {
           AND b.map_latitude BETWEEN -12.3 AND -6.1
           AND b.map_longitude BETWEEN 155.2 AND 167.8
         ORDER BY b.map_business_name, b.map_business_id`);
+      // An approved photo is included only while every publication and permission gate passes.
+      const photoFor = async (kind, id) => {
+        const photo = await require('./local-photos').readPublicSlotPhoto(pool, kind, id);
+        return photo ? { imageUrl: photo.url, imageAlt: photo.alt } : {};
+      };
+      for (const row of projects.rows) row.photoFields = await photoFor('project', row.project_id);
+      for (const row of businesses.rows) row.photoFields = await photoFor('business', row.map_business_id);
       const items = [
         ...projects.rows.map((row) => ({
           id: `project/${row.project_id}`, type: 'project', title: row.project_name,
-        summary: row.project_summary || '', approved: true, visibility: 'public',
+        summary: row.project_summary || '', approved: true, visibility: 'public', ...row.photoFields,
         location: { label: row.map_location_name, latitude: Number(row.map_latitude), longitude: Number(row.map_longitude) },
         })),
         ...businesses.rows.map((row) => ({
           id: `business/${row.map_business_id}`, type: 'business', title: row.map_business_name,
-          summary: row.summary, approved: true, visibility: 'public',
+          summary: row.summary, approved: true, visibility: 'public', ...row.photoFields,
           location: { label: row.map_location_name, latitude: Number(row.map_latitude), longitude: Number(row.map_longitude) },
         })),
       ];
@@ -122,6 +129,11 @@ function localInquiryRouter(express, { pool: injectedPool } = {}) {
         // Serialize retries; the audit stores a hash, never another copy of the message.
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [id]);
         const existing = await client.query('SELECT inquiry_id FROM srca_demo.inquiry WHERE inquiry_id=$1', [id]);
+        if (!existing.rowCount) {
+          // Deleted by an Admin: a late retry of the same submission must not re-create it.
+          const deleted = await client.query("SELECT 1 FROM srca_demo.audit_log WHERE entity_type='inquiry' AND entity_id=$1 AND action='permanent_delete'", [id]);
+          if (deleted.rowCount) { await client.query('ROLLBACK'); return res.status(201).json({ id }); }
+        }
         if (existing.rowCount) {
           const matching = await client.query(`
             SELECT audit_id FROM srca_demo.audit_log

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { request } from "./api.js";
 import { useApp } from "./context.jsx";
+import { DeleteRecord } from "./DeleteRecord.jsx";
 
 const blank = () => ({
   projectId: "",
@@ -390,6 +391,17 @@ export function ProjectStories() {
                 </>
               )}
             </>
+          )}
+          {admin && (
+            <DeleteRecord
+              kind="story"
+              id={item.id}
+              title={item.title}
+              onDeleted={() => {
+                setMessage("Story permanently deleted.");
+                load().catch((error) => setError(error.message));
+              }}
+            />
           )}
         </article>
       ))}

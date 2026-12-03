@@ -156,14 +156,14 @@ async function main() {
         clientId: clientIds[index], projectId, type, title: 'Fictional integration check', community: 'Fictional QA',
         site: 'Fictional QA', visitDate: new Date().toISOString().slice(0, 10), participantReference: marker,
         notes: marker, amount: type === 'school_fee' ? 25 : null, involvesChild: index === 0,
-        consent: { participant: true, guardian: index === 0, publicShare }, peopleInMedia: [], privateEvidence: [],
+        consent: { participant: true, guardian: index === 0, publicShare, method: 'verbal', subjectRef: 'QA-REF', guardianRef: index === 0 ? 'QA-GUARDIAN' : '' }, peopleInMedia: [], privateEvidence: [],
       };
       const created = await request('/api/staff/field-entries', 'POST', entry);
       assert.equal(created.status, 201); const fieldId = created.json.item.id;
       const retry = await request('/api/staff/field-entries', 'POST', entry);
       assert.equal(retry.status, 200); assert.equal(retry.json.item.id, fieldId);
       assert.equal((await request('/api/staff/field-entries', 'POST', { ...entry, title: 'Different retry' })).status, 409);
-      assert.equal((await pool.query('SELECT count(*)::int AS n FROM srca_demo.local_field_test_detail WHERE client_id=$1', [entry.clientId])).rows[0].n, 1);
+      assert.equal((await pool.query('SELECT count(*)::int AS n FROM srca_demo.field_entry_detail WHERE client_id=$1', [entry.clientId])).rows[0].n, 1);
       const visible = async () => (await request('/api/staff/public-results')).json.items.some(item => item.id === fieldId);
       assert.equal(await visible(), false, 'Pending entries must stay out of public results.');
       // Policy: an Admin may approve their own submission (the submitter here is an Admin).
@@ -207,10 +207,10 @@ async function main() {
           await client.query('DELETE FROM srca_demo.inquiry_support_interest WHERE inquiry_id=$1', [row.inquiry_id]);
           await client.query('DELETE FROM srca_demo.inquiry WHERE inquiry_id=$1 AND inquiry_email=$2', [row.inquiry_id, email]);
         }
-        const entries = (await client.query('SELECT field_entry_id FROM srca_demo.local_field_test_detail WHERE client_id=ANY($1::text[])', [clientIds])).rows;
+        const entries = (await client.query('SELECT field_entry_id FROM srca_demo.field_entry_detail WHERE client_id=ANY($1::text[])', [clientIds])).rows;
         for (const row of entries) {
           await client.query("DELETE FROM srca_demo.audit_log WHERE entity_type='field_entry' AND entity_id=$1", [String(row.field_entry_id)]);
-          await client.query('DELETE FROM srca_demo.local_field_test_detail WHERE field_entry_id=$1 AND client_id=ANY($2::text[])', [row.field_entry_id, clientIds]);
+          await client.query('DELETE FROM srca_demo.field_entry_detail WHERE field_entry_id=$1 AND client_id=ANY($2::text[])', [row.field_entry_id, clientIds]);
           await client.query('DELETE FROM srca_demo.field_entry WHERE field_entry_id=$1', [row.field_entry_id]);
         }
         await client.query("DELETE FROM srca_demo.audit_log WHERE entity_type='content' AND entity_id=$1", [contentId]);
