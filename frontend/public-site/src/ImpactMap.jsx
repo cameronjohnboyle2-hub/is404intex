@@ -111,7 +111,7 @@ function LocationMap({ items, selectedId, onSelect }) {
   );
 }
 
-export default function ImpactMap() {
+export default function ImpactMap({ banner }) {
   const copy = useSiteCopy();
   const [items, setItems] = useState([]);
   const [filter, setFilter] = useState('all');
@@ -174,6 +174,7 @@ export default function ImpactMap() {
         <h1 id="impact-map-title"><LineBreaks text={copy("impact", "intro").title} highlight="work" /></h1>
         <p>{copy("impact", "intro").body}</p>
       </header>
+      {banner}
 
       <div className="impact-map__toolbar" aria-label="Filter map locations">
         <span className="impact-map__filter-label">Show</span>
@@ -264,6 +265,8 @@ export default function ImpactMap() {
                     <img
                       src={selectedItem.imageUrl}
                       alt={selectedItem.imageAlt}
+                      width="800"
+                      height="600"
                       loading="lazy"
                       decoding="async"
                       referrerPolicy="no-referrer"

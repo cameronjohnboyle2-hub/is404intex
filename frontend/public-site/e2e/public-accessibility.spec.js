@@ -68,7 +68,7 @@ test('wide desktop: homepage work, support, and footer labels retain readable wi
         const { top, width } = card.getBoundingClientRect();
         return { top, width };
       }),
-      support: width('.support-path strong'),
+      support: width('.support-path'),
       staff: width('.site-footer nav a[href="/staff/sign-in"]'),
     };
   });

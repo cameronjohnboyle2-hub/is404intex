@@ -197,23 +197,7 @@
   margin-top: 24px;
 }
 .inquiry-submit {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 26px;
   min-width: 190px;
-  min-height: 50px;
-  padding: 0 17px;
-  border: 1px solid var(--ink, #20211e);
-  background: var(--yellow, #f4e846);
-  color: var(--ink, #20211e);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-.inquiry-submit:focus-visible {
-  outline: 3px solid #235e4a;
-  outline-offset: 3px;
 }
 .inquiry-submit:disabled {
   cursor: not-allowed;

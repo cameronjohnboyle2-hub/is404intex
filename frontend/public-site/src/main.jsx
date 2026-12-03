@@ -6,6 +6,7 @@ import InquiryPage from './InquiryPage.jsx';
 import ImpactMap from './ImpactMap.jsx';
 import {SiteCopyProvider, useSiteCopy, useHeroPhoto, LineBreaks} from './SiteCopy.jsx';
 import StoryUpdates from './StoryUpdates.jsx';
+import PublicPhoto, { programGalleries, programPhotos } from './PublicPhoto.jsx';
 import './styles.css';
 
 const sampleMode = import.meta.env.VITE_PUBLIC_SAMPLE_MODE === 'true';
@@ -43,6 +44,22 @@ function AppLink({ href, children, className, onClick, ...props }) {
   >{children}</a>;
 }
 
+function CtaRow({ links }) {
+  return <div className="cta-row">
+    {links.map(({ href, label, secondary, text }) => (
+      <AppLink key={href} href={href} className={text ? 'text-link' : secondary ? 'btn btn-secondary' : 'btn'}>
+        {label} <span aria-hidden="true">↗</span>
+      </AppLink>
+    ))}
+  </div>;
+}
+
+const offerSupport = { href: '/inquire', label: 'Offer support' };
+const contactUs = { href: '/contact', label: 'Contact us', secondary: true };
+const projectLocations = { href: '/impact', label: 'See project locations', secondary: true };
+const ourWork = { href: '/work', label: 'Our work' };
+const workActions = [offerSupport, contactUs, projectLocations];
+
 function Header({ pathname }) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
@@ -53,14 +70,14 @@ function Header({ pathname }) {
     {sampleMode && <div className="sample-banner" role="status">LOCAL REVIEW SAMPLE — fictional illustration and figures; not approved public content</div>}
     <div className="topline"><span>{content.eyebrow}</span><span>Solomon Rise &amp; Care Association</span></div>
     <header className="site-header">
-      <AppLink className="wordmark" href="/" aria-label="SR&C home"><img src="/brand/srnc-wordmark-color.svg" alt="Solomon Rise & Care Association" /></AppLink>
+      <AppLink className="wordmark" href="/" aria-label="SR&C home"><img src="/brand/srnc-wordmark-color.svg" alt="Solomon Rise & Care Association" width="200" height="48" loading="lazy" decoding="async" /></AppLink>
       <button className="menu-toggle" type="button" aria-expanded={open} aria-controls="primary-nav" onClick={() => setOpen(!open)}>{open ? 'Close' : 'Menu'}<span aria-hidden="true">{open ? '−' : '+'}</span></button>
       <nav id="primary-nav" className={open ? 'primary-nav is-open' : 'primary-nav'} aria-label="Main navigation">
         <AppLink href="/about" aria-current={active('/about') ? 'page' : undefined} onClick={close}>About</AppLink>
         <AppLink href="/work" aria-current={active('/work') ? 'page' : undefined} onClick={close}>Our work</AppLink>
         <AppLink href="/impact" aria-current={active('/impact') ? 'page' : undefined} onClick={close}>Impact</AppLink>
         <AppLink href="/contact" aria-current={active('/contact') ? 'page' : undefined} onClick={close}>Contact</AppLink>
-        <AppLink className="nav-cta" href={inquiryHref} onClick={close}>Offer support <span aria-hidden="true">↗</span></AppLink>
+        <AppLink className="btn" href={inquiryHref} onClick={close}>Offer support <span aria-hidden="true">↗</span></AppLink>
         <AppLink className="staff-link" href={content.links.staff} onClick={close}>Staff sign in</AppLink>
       </nav>
     </header>
@@ -77,7 +94,7 @@ function PageIntro({ eyebrow, title, highlight, children }) {
 
 function Footer() {
   return <footer className="site-footer">
-    <AppLink className="wordmark" href="/" aria-label="SR&C home"><img src="/brand/srnc-wordmark-color.svg" alt="Solomon Rise & Care Association" /></AppLink>
+    <AppLink className="wordmark" href="/" aria-label="SR&C home"><img src="/brand/srnc-wordmark-color.svg" alt="Solomon Rise & Care Association" width="200" height="48" loading="lazy" decoding="async" /></AppLink>
     <span>{content.organization}</span>
     <nav aria-label="Footer">
       <AppLink href="/contact">Contact</AppLink>
@@ -112,13 +129,11 @@ function HomePage({ publicContent, publicCopy, homeSections }) {
       <div className="hero-photo">
         {photo ? <img src={photo.url} alt={photo.alt} fetchPriority="high" /> :
           sampleMode && leadIllustration ? <img src={leadIllustration} alt="Illustration of a person at a shared wash station." fetchPriority="high" /> :
-            <picture>
-              <source media="(max-width: 620px)" srcSet="/photos/home-repair-after-800.jpg" />
-              <img src="/photos/home-repair-after-1600.jpg" alt="Raised blue house with a front porch and steps." fetchPriority="high" />
-            </picture>}
+            <PublicPhoto name="home-repair-after" hero wide />}
       </div>
       <div className="hero-meta"><span>Solomon Islands / community rooted</span></div>
       <h1 id="hero-title"><LineBreaks text={hero.title} highlight="water" /></h1>
+      <CtaRow links={[offerSupport, contactUs, { href: '/work', label: 'Explore our work', text: true }]} />
     </section>
     <section className="home-mission" aria-labelledby="story-title">
       <div className="home-mission-copy">
@@ -130,9 +145,10 @@ function HomePage({ publicContent, publicCopy, homeSections }) {
           <p className="eyebrow">Our vision</p>
           {vision.title && <h2 id="story-title"><LineBreaks text={vision.title} highlight="opportunity" /></h2>}
           {vision.body && <p>{vision.body}</p>}
-          <AppLink className="text-link" href="/about">About SR&amp;C <span aria-hidden="true">?</span></AppLink>
+          <CtaRow links={[{ href: '/about', label: 'About SR&C' }]} />
         </div>
       </div>
+      <PublicPhoto name="education-1" className="vision-photo" />
     </section>
     <section className="home-programs pillars" id="work" aria-labelledby="programs-title">
       <h2 id="programs-title" className="eyebrow">Our areas of work</h2>
@@ -141,6 +157,7 @@ function HomePage({ publicContent, publicCopy, homeSections }) {
           const program = copy("home", "pillar-" + pillar.slug);
           return <article className="home-program-card" key={pillar.slug}>
             <span className="home-program-number" aria-hidden="true">0{index + 1}</span>
+            <PublicPhoto name={programPhotos[pillar.slug]} className="program-photo" />
             <div className="home-program-copy">
               <h3><AppLink href={`/work/${pillar.slug}`}>{program.title}</AppLink></h3>
               <p>{program.body}</p>
@@ -148,7 +165,16 @@ function HomePage({ publicContent, publicCopy, homeSections }) {
           </article>;
         })}
       </div>
-      <AppLink className="text-link" href="/work">Explore our work <span aria-hidden="true">?</span></AppLink>
+      <CtaRow links={[{ href: '/work', label: 'Explore our work' }]} />
+    </section>
+    <section className="home-field" aria-labelledby="home-field-title">
+      <h2 id="home-field-title" className="eyebrow">In the field</h2>
+      <div className="field-photos">
+        <PublicPhoto name="field-officers" />
+        <PublicPhoto name="home-construction" />
+        <PublicPhoto name="completed-sink" />
+      </div>
+      <CtaRow links={[{ href: '/work', label: 'See our work' }]} />
     </section>
     <Results results={publicContent.results} />
     {homeSections.map(section => (
@@ -169,7 +195,7 @@ function HomePage({ publicContent, publicCopy, homeSections }) {
         ))}
         {homepageMedia.photos.map(photo => (
           <figure key={photo.id}>
-            <img src={photo.url} alt={photo.alt} style={{ maxWidth: '100%', height: 'auto' }} />
+            <img src={photo.url} alt={photo.alt} width="800" height="600" loading="lazy" decoding="async" className="feed-photo" />
             <figcaption>{photo.title}</figcaption>
           </figure>
         ))}
@@ -178,18 +204,27 @@ function HomePage({ publicContent, publicCopy, homeSections }) {
     <section className="home-map-promo" aria-labelledby="map-title">
       <div><p className="eyebrow">Project locations</p><h2 id="map-title"><LineBreaks text={copy("home", "map").title} highlight="work" /></h2>
       <p>{copy("home", "map").body}</p></div>
-      <AppLink className="nav-cta" href="/impact">View project locations <span aria-hidden="true">↗</span></AppLink>
+      <CtaRow links={[{ href: '/impact', label: 'View project locations' }]} />
     </section>
     <section className="support" id="support" aria-labelledby="support-title">
-      <div><p className="eyebrow">Come alongside the work</p><h2 id="support-title"><LineBreaks text={copy("home", "support").title} highlight="help" /></h2></div>
+      <div className="support-intro">
+        <p className="eyebrow">Come alongside the work</p>
+        <h2 id="support-title"><LineBreaks text={copy("home", "support").title} highlight="help" /></h2>
+        <PublicPhoto name="community-water-tank" className="support-photo" />
+      </div>
       <div className="support-paths">
         {[
           ['Donate or fund a project', 'donor'],
           ['University partnerships', 'university'],
           ['Business support and mentoring', 'business'],
-        ].map(([label, key]) => <AppLink key={key} href={`/inquire?type=${key}`} className="support-path"><strong>{label}</strong><span aria-hidden="true">↗</span></AppLink>)}
+        ].map(([label, key]) => <AppLink key={key} href={`/inquire?type=${key}`} className="btn support-path"><strong>{label}</strong><span aria-hidden="true">↗</span></AppLink>)}
         <p className="support-note">{copy("home", "support").body}</p>
+        <CtaRow links={[contactUs]} />
       </div>
+    </section>
+    <section className="contact-band" aria-labelledby="contact-band-title">
+      <h2 id="contact-band-title">Questions? Reach out.</h2>
+      <CtaRow links={[contactUs]} />
     </section>
   </>;
 }
@@ -200,9 +235,12 @@ function AboutPage({ publicCopy }) {
   const vision = copy("about", "vision", {title:publicCopy.vision || ""});
   const mission = copy("about", "mission", {body:publicCopy.mission || ""});
   return <div className="content-page">
-    <PageIntro eyebrow="About SR&C" title={intro.title} highlight="together">
-      <p>{intro.body}</p>
-    </PageIntro>
+    <div className="about-lead">
+      <PageIntro eyebrow="About SR&C" title={intro.title} highlight="together">
+        <p>{intro.body}</p>
+      </PageIntro>
+      <PublicPhoto name="field-officers" className="about-photo" wide />
+    </div>
     <section className="content-section split-section about-vision">
       <div><p className="eyebrow">Our vision</p>{vision.title && <h2>{vision.title}</h2>}{vision.body && <p>{vision.body}</p>}</div>
       <div><p className="eyebrow">{mission.title}</p>{mission.body && <p className="large-copy">{mission.body}</p>}</div>
@@ -219,6 +257,7 @@ function AboutPage({ publicCopy }) {
       <p className="eyebrow">Leadership and history</p><h2>{copy("about", "leadership").title}</h2>
       <p>{copy("about", "leadership").body}</p>
     </section>
+    <div className="page-actions"><CtaRow links={[ourWork, projectLocations, contactUs]} /></div>
   </div>;
 }
 
@@ -231,19 +270,37 @@ function WorkPage({ pathname, publicContent, publicCopy }) {
     <section className="content-section split-section"><div><p className="eyebrow">What this includes</p><h2>{copy(activePillar.slug, "activities").title}</h2></div>
       <ul className="detail-list">{copy(activePillar.slug, "activities").body.split("\n").filter(Boolean).map((activity,index) => <li key={index}>{activity}</li>)}</ul>
     </section>
+    <div className="program-gallery">
+      {programGalleries[activePillar.slug].map((name) => <PublicPhoto key={name} name={name} />)}
+    </div>
     <PillarUpdates pillar={activePillar} items={publicContent.pillars[activePillar.slug]} />
-    <div className="page-actions"><AppLink className="text-link" href="/work">← All areas of work</AppLink><AppLink className="nav-cta" href={`/inquire?type=other&program=${activePillar.slug}`}>Ask about this work ↗</AppLink></div>
+    <div className="page-actions">
+      <CtaRow links={[
+        ...workActions,
+        { href: '/work', label: 'Back to our work', secondary: true },
+        { href: '/inquire?type=other&program=' + activePillar.slug, label: 'Ask about this work', text: true },
+      ]} />
+    </div>
   </div>;
 
   return <div className="content-page">
     <PageIntro eyebrow="Our work" title={copy("work", "intro").title} highlight="opportunity">
       <p>{copy("work", "intro").body}</p>
     </PageIntro>
-    <section className="work-card-grid">{content.pillars.map((pillar) => <article className="work-card" key={pillar.slug}>
-      <h2><AppLink href={`/work/${pillar.slug}`}>{copy("work", "pillar-" + pillar.slug).title} <span aria-hidden="true">↗</span></AppLink></h2>
-      <p>{copy("work", "pillar-" + pillar.slug).body}</p><AppLink className="text-link" href={`/work/${pillar.slug}`}>Explore this area ↗</AppLink>
-    </article>)}</section>
+    <section className="work-card-grid">{content.pillars.map((pillar) => {
+      const href = '/work/' + pillar.slug;
+      const program = copy("work", "pillar-" + pillar.slug);
+      return <article className="work-card" key={pillar.slug}>
+        <PublicPhoto name={programPhotos[pillar.slug]} className="program-photo" />
+        <div className="work-card-copy">
+          <h2><AppLink href={href}>{program.title}</AppLink></h2>
+          <p>{program.body}</p>
+          <CtaRow links={[{ href, label: 'Explore this area' }]} />
+        </div>
+      </article>;
+    })}</section>
     <section className="content-section approved-content"><p className="eyebrow">Stories from our work</p><h2>{copy("work", "updates").title}</h2><p>{copy("work", "updates").body}</p><StoryUpdates/></section>
+    <div className="page-actions"><CtaRow links={workActions} /></div>
   </div>;
 }
 
@@ -257,7 +314,7 @@ function PillarUpdates({ pillar, items }) {
     {hasPublicUpdates ? <div className="pillar-updates">
       {updates.projects.map((item) => <article key={item.id}><p className="eyebrow">Project</p><h3>{item.title}</h3>{item.summary && <p>{item.summary}</p>}</article>)}
       {updates.stories.map((item) => <article key={item.id}><p className="eyebrow">Story</p><h3>{item.title}</h3>{item.summary && <p>{item.summary}</p>}</article>)}
-      {updates.photos.map((item) => <figure key={item.id}><img src={item.url} alt={item.alt} /><figcaption>{item.title}</figcaption></figure>)}
+      {updates.photos.map((item) => <figure key={item.id}><img src={item.url} alt={item.alt} width="800" height="600" loading="lazy" decoding="async" /><figcaption>{item.title}</figcaption></figure>)}
       {updates.results.map((item) => <article key={item.id}><p className="eyebrow">Result {item.period && `· ${item.period}`}</p><h3>{item.value} — {item.label}</h3>{item.summary && <p>{item.summary}</p>}</article>)}
     </div> : <p>{copy(pillar.slug, "updates").body}</p>}
     <StoryUpdates pillar={pillar.slug}/>
@@ -286,13 +343,15 @@ function ContactPage() {
           ['Universities and research partners', 'university'],
           ['Businesses and mentors', 'business'],
           ['General questions and volunteering', 'other'],
-        ].map(([label, kind]) => <AppLink className="support-path" key={kind} href={`/inquire?type=${kind}`}><strong>{label}</strong><span aria-hidden="true">↗</span></AppLink>)}
+        ].map(([label, kind]) => <AppLink className="btn support-path" key={kind} href={`/inquire?type=${kind}`}><strong>{label}</strong><span aria-hidden="true">↗</span></AppLink>)}
       </div>
     </section>
+    <PublicPhoto name="water-tank-3" className="page-banner contact-banner" wide />
     <section className="content-section contact-direct">
       <p className="eyebrow">Email SR&amp;C</p><h2>{copy("contact", "email").title}</h2>
       <p><ContactEmail text={copy("contact", "email").body}/></p>
     </section>
+    <div className="page-actions"><CtaRow links={[ourWork, { href: '/', label: 'Home', secondary: true }]} /></div>
   </div>;
 }
 
@@ -311,18 +370,22 @@ function PrivacyPage() {
       <h2>{copy("privacy", "requests").title}</h2>
       <p>{copy("privacy", "requests").body}</p>
     </section>
+    <div className="page-actions"><CtaRow links={[{ href: '/', label: 'Back to home' }]} /></div>
   </div>;
 }
 
 function UnavailablePage() {
-  return <div className="content-page"><PageIntro eyebrow="Page unavailable" title="We couldn’t find that page."><p>Try a page in the main navigation or return to the SR&amp;C homepage.</p></PageIntro><AppLink className="nav-cta" href="/">Return home ↗</AppLink></div>;
+  return <div className="content-page"><PageIntro eyebrow="Page unavailable" title="We couldn’t find that page."><p>Try a page in the main navigation or return to the SR&amp;C homepage.</p></PageIntro><CtaRow links={[{ href: '/', label: 'Return home' }]} /></div>;
 }
 
 function PageContent({ pathname, search, publicContent, publicCopy, homeSections }) {
   if (pathname === '/about') return <AboutPage publicCopy={publicCopy} />;
   if (pathname === '/work' || pathname.startsWith('/work/')) return <WorkPage pathname={pathname} publicContent={publicContent} publicCopy={publicCopy} />;
   if (pathname === '/contact') return <ContactPage />;
-  if (pathname === '/impact') return <div className="content-page"><ImpactMap /></div>;
+  if (pathname === '/impact') return <div className="content-page">
+    <ImpactMap banner={<PublicPhoto name="field-officers" className="page-banner impact-banner" wide />} />
+    <div className="page-actions"><CtaRow links={[offerSupport, contactUs]} /></div>
+  </div>;
   if (pathname === '/privacy') return <PrivacyPage />;
   if (pathname === '/inquire') return <InquiryPage key={search} />;
   if (pathname === '/') return <HomePage publicContent={publicContent} publicCopy={publicCopy} homeSections={homeSections} />;

@@ -1,4 +1,5 @@
 import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +10,18 @@ const base = 'http://127.0.0.1:4175';
 const screenshotRoutes = ['/', '/about', '/work', '/work/education', '/impact', '/contact'];
 const routes = [...screenshotRoutes, '/work/basic-needs', '/work/livelihoods', '/privacy', '/inquire'];
 const orphanRoutes = ['/', '/about', '/work', '/work/education', '/contact'];
+const workActions = ['/inquire', '/contact', '/impact'];
+const actions = {
+  '/': ['/inquire', '/contact', '/about', '/work', '/impact', '/inquire?type=donor', '/inquire?type=university', '/inquire?type=business'],
+  '/about': ['/work', '/impact', '/contact'],
+  '/work': workActions,
+  '/work/education': [...workActions, '/work'],
+  '/work/basic-needs': [...workActions, '/work'],
+  '/work/livelihoods': [...workActions, '/work'],
+  '/impact': ['/inquire', '/contact'],
+  '/contact': ['/work', '/'],
+  '/privacy': ['/'],
+};
 const orphanReport = [];
 const typeReport = [];
 const imageReport = [];
@@ -30,6 +43,9 @@ try {
       });
       await page.goto(base + route);
       await page.locator('main h1').waitFor();
+      for (const href of actions[route] ?? []) {
+        assert.ok(await page.locator('main a.btn[href="' + href + '"]').count(), route + ' CTA for ' + href);
+      }
       await page.evaluate(async () => {
         await document.fonts.ready;
         // Scroll through the page to exercise the browser's native lazy loading.
@@ -37,6 +53,13 @@ try {
           if (!image.getClientRects().length) continue;
           image.scrollIntoView({ behavior: 'instant', block: 'center' });
           await image.decode();
+          if (!image.alt.trim()) throw new Error('Missing image description for ' + image.currentSrc);
+          if (image.closest('.hero-photo')) {
+            if (image.fetchPriority !== 'high') throw new Error('Hero image needs high fetch priority');
+          } else if (image.loading !== 'lazy' || image.decoding !== 'async' ||
+            !image.getAttribute('width') || !image.getAttribute('height')) {
+            throw new Error('Missing image loading or size attributes for ' + image.currentSrc);
+          }
         }
         window.scrollTo({ top: 0, behavior: 'instant' });
       });
@@ -89,6 +112,7 @@ try {
       }
       typeReport.push(width + ' ' + route + ' — ' + (audit.tiny.length ? audit.tiny.join(' | ') : 'none'));
       const bytes = (await Promise.all(imageResponses.values())).reduce((total, size) => total + size, 0);
+      assert.ok(bytes < 1_000_000, width + ' ' + route + ' exceeded the image budget');
       imageReport.push(width + ' ' + route + ' — ' + bytes + ' bytes');
       if (screenshot) {
         const name = route === '/' ? 'home' : route.slice(1).replaceAll('/', '-');
