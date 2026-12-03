@@ -1,3 +1,4 @@
+// Local PostgreSQL integration checks for approved public-feed filtering and media sanitization.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');

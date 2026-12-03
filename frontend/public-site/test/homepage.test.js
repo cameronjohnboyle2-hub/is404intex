@@ -1,3 +1,4 @@
+/* Node unit checks for public content defaults, fictional sample labeling, feed filtering and implemented page navigation. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';

@@ -1,3 +1,4 @@
+// PostgreSQL field-entry routes validate consent, enforce roles, and separate staff from approved public summaries.
 const { sendError, databaseError, recordId } = require('./api-errors');
 const { randomUUID, createHash } = require('node:crypto');
 const { normalizeRole } = require('./local-permissions');
@@ -15,6 +16,7 @@ function validDate(value) {
 }
 
 function entryErrors(entry) {
+  // Validate record fields and consent before any database write.
   if (!entry || typeof entry !== 'object') return { entry: 'Enter the field record details.' };
   const fields = {};
   for (const [key, maximum] of Object.entries({ clientId: 100, title: 200, community: 200, site: 200 })) {
@@ -43,6 +45,7 @@ function entryErrors(entry) {
 }
 
 function staffEntry(row) {
+  // Convert joined database data to the staff contract, including review and consent state.
   return {
     id: String(row.field_entry_id), clientId: row.client_id, type: row.entry_type, title: row.title,
     submittedBy: row.entered_by_staff_id,

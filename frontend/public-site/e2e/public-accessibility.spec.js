@@ -1,3 +1,4 @@
+/* Playwright browser checks for public navigation, responsive layouts, inquiry states, approved map content and keyboard accessibility. */
 import { mkdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { test, expect } from '@playwright/test';
@@ -6,6 +7,7 @@ const screenshots = resolve('node_modules/.cache/public-accessibility-screenshot
 
 test.beforeAll(async () => mkdir(screenshots, { recursive: true }));
 
+// Collects requests that leave the expected test origin.
 async function recordExternalRequests(page, origin) {
   const external = [];
   page.on('request', (request) => {
@@ -14,11 +16,13 @@ async function recordExternalRequests(page, origin) {
   return external;
 }
 
+// Sets the deterministic inquiry fixture outcome before a browser case.
 async function resetMock(page, outcome) {
   const response = await page.request.get(`http://127.0.0.1:4186/__fixture/reset?outcome=${outcome}`);
   expect(response.ok()).toBeTruthy();
 }
 
+// Fills a fictional inquiry and grants the explicit contact checkbox required for submission.
 async function fillValidInquiry(page, email) {
   await page.getByLabel('Your name').fill('Fictional Browser Visitor');
   await page.getByLabel('Email address').fill(email);

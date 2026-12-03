@@ -1,3 +1,4 @@
+// Express entry point: wires provider sign-in, cookie sessions, guarded APIs and static React apps.
 require("dotenv").config();
 
 const http = require("node:http");
@@ -54,6 +55,7 @@ if (localStaffAuth) {
   localStaffPool = require('./database/connection').createApplicationPool();
 }
 async function findLocalStaff(email) {
+  // Local database sign-in succeeds only for one active staff account with this normalized email.
   const result = await localStaffPool.query(
     'SELECT staff_id, staff_first_name, staff_last_name, staff_email, staff_role FROM srca_demo.staff WHERE lower(trim(staff_email)) = $1 AND staff_access_active = true LIMIT 2',
     [email],

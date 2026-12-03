@@ -1,3 +1,4 @@
+// Local PostgreSQL integration coverage for idempotent inquiry retries and changed-payload conflicts.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');

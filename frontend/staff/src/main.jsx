@@ -1,3 +1,4 @@
+// React/Vite browser entry: mount the shared provider and staff app into index.html.
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { AppProvider } from "./context.jsx";

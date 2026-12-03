@@ -1,3 +1,4 @@
+/* Clearly labeled fictional result examples for local sample mode; these values are not presented as verified organization outcomes. */
 export default [
   {
     id: 'fictional-wash-station-example',

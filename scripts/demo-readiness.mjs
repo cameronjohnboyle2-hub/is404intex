@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Read-only HTTP checks for deployed demo routes, headers and assets; reports status without capturing response bodies.
 import { writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";

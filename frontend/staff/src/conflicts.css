@@ -1,3 +1,4 @@
+/* Compare local and alternate demo versions before the user resolves a simulated conflict. */
 .conflict-compare{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .conflict-compare>div{background:#f6f8f5;border:1px solid #e7ece6;border-radius:8px;padding:8px;min-width:0}
 .conflict-compare small{font-size:8px;color:#799082;font-weight:700}

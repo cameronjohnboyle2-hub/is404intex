@@ -1,3 +1,4 @@
+// In-memory HTTP fixture for staff API UI tests; it does not connect to a database.
 import { createServer, request as httpRequest } from "node:http";
 
 export const makeFeeRecord = (overrides = {}) => ({

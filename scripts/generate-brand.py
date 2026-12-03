@@ -1,4 +1,5 @@
 """Export vector PDFs from the checked-in SR&C SVG masters."""
+# For design handoff.
 
 from pathlib import Path
 

@@ -1,3 +1,4 @@
+/* Node unit checks for inquiry consent and field validation, payload shaping, same-origin endpoint checks and response error handling. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildInquiryPayload, inquiryPrefill, submitInquiry, validateInquiry, validateInquiryEndpoint } from '../src/inquiry.js';

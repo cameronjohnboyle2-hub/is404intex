@@ -1,3 +1,4 @@
+// Browser-runtime fixture checks for built field shells and their offline/cache boundaries.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile, stat, mkdir, writeFile } from "node:fs/promises";

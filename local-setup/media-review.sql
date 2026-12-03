@@ -1,4 +1,5 @@
 -- Local fictional-media testing only. This is not the production consent schema.
+-- Records which staff member reviewed a story or photo, with one review row per media kind and ID.
 CREATE TABLE IF NOT EXISTS srca_demo.local_media_review (
   media_kind text NOT NULL CHECK (media_kind IN ('story','photo')),
   media_id text NOT NULL,

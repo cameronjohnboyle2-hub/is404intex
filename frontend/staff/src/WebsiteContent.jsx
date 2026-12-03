@@ -1,3 +1,4 @@
+// Fixed-section public-site editor; page copy drafts stay private until an explicit publish action.
 import React, { useEffect, useState } from "react";
 import { useApp } from "./context.jsx";
 import { request } from "./api.js";
@@ -10,6 +11,7 @@ const editable = (section) => section.draft || { title: section.title, body: sec
 
 // The page and section choices are fixed. This form changes words, not the layout.
 export function WebsiteContent() {
+  // Admins edit fixed page text; story, photo, and map workflows remain separate panels.
   const { role } = useApp();
   const admin = role === "Admin";
   const [tab, setTab] = useState(admin ? "pages" : "stories");
@@ -70,6 +72,7 @@ export function WebsiteContent() {
     else select(nextPage, nextSection);
   }
   async function save(action) {
+    // Send a revision-aware draft or publish request and update local state only after server confirmation.
     if (busy || !section) return;
     setBusy(true);
     setError("");
