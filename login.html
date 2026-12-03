@@ -505,7 +505,7 @@
       function initializeGoogleSignIn() {
         if (!window.google?.accounts?.id) return;
         google.accounts.id.initialize({
-          client_id: "805144990192-tehe548gdo5ctv1vvdrpc4odk4rv1vnc.apps.googleusercontent.com",
+          client_id: __GOOGLE_CLIENT_ID__,
           callback: async ({ credential }) => {
             try {
               const response = await fetch(registrationMode ? "/auth/register/google" : "/auth/google", {

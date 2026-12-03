@@ -155,16 +155,18 @@ Run `node database/aws-handoff/bootstrap-admin.js`. Remove the `BOOTSTRAP_*` var
 
 References: [Beanstalk secret environment variables](https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/AWSHowTo.secrets.env-vars.html), [instance-profile secret permissions](https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/AWSHowTo.secrets.IAM-permissions.html).
 
-## Stage 5 — Application integration gate: currently requires code work
+## Stage 5 — Application integration and deployment configuration
 
-**STOP before declaring the website live.** The checked-in backend currently routes application queries through development-only guards. This package builds the database; it does not remove those guards. Lex's AI must inspect the current code because subsequent team commits may have fixed these items.
+**Do not declare the website live until the deployed commit and acceptance checks are confirmed.** The current backend has an explicit production AWS database path, database-backed staff sign-in, health checks, Duo Universal Prompt, and HTTPS proxy handling. This database package alone does not prove a deployed environment works; inspect the exact commit and configure provider credentials and URLs in Beanstalk.
 
-1. In `database/connection.js`, add an explicit production AWS path to `applicationConnectionOptions()` that selects `connectionOptions({target:'aws'})` after validating production configuration. Keep the Supabase testing path restricted to non-production `127.0.0.1`. Never route AWS through `localOnly:true`, and never set production to development to evade this guard.
-2. In `server.js`, ensure database staff authentication and all database routers are enabled for that AWS path. Current mounts use `ENABLE_LOCAL_STAFF_AUTH=true`; public inquiry mounts also use `ENABLE_LOCAL_INQUIRIES=true`. These are legacy names, not permission to expose test-only login-prefill behavior. If refactoring the flags, update all call sites and tests together. Remove any laptop-test credential-prefill endpoint from production.
-3. Correct trusted load-balancer HTTPS handling in **both** authentication origin checks and Express routes. `isSameOrigin()` currently reads `request.socket.encrypted`, so `trust proxy` alone is insufficient. Trust only the actual proxy chain; restrict instance access to the load balancer. Validate incoming Origin against the external HTTPS origin, preserve CSRF checks and Secure/HttpOnly cookies, and reject forged forwarded headers on untrusted paths.
-4. Sessions, lockouts and inquiry rate limits are process-local. Implement shared storage for multiple instances. Sticky sessions can support a time-limited demo but do not survive replacement/restarts and do not provide distributed throttling. Document that limitation if used; do not represent it as durable authentication.
-5. Add health checks and build/package both frontends. The application ZIP must contain the built assets or a tested build hook that installs/builds both frontend packages. `npm start` alone does not build them. Keep Beanstalk's `PORT` binding and HTTPS termination configuration correct.
-6. Homepage uploads currently use `.local-uploads/simple-site`. They are not migrated by SQL and will not persist across disposable instances. Connect private persistent storage before promising this upload workflow on AWS. MFA, actual email delivery and production offline sync remain separate unresolved capabilities.
+1. Keep the Supabase testing path restricted to non-production `127.0.0.1`. Never route AWS through `localOnly:true`, and never set production to development to evade configuration checks.
+2. The legacy `ENABLE_LOCAL_STAFF_AUTH=true` and `ENABLE_LOCAL_INQUIRIES=true` flags currently mount PostgreSQL-backed staff and inquiry routes in AWS. Confirm the deployed code does not enable laptop-test credential prefill in production.
+3. Set `TRUST_PROXY_HOPS` to match the actual Beanstalk proxy chain, restrict instance ingress to the load balancer, and verify external HTTPS origin checks, CSRF, and Secure/HttpOnly cookies.
+4. Sessions, Duo pending challenges, lockouts and inquiry rate limits are process-local. Sticky sessions support a time-limited demo path but do not survive replacement/restarts and do not provide distributed throttling. Use shared storage before relying on durable multi-instance authentication.
+5. Build/package both frontends and verify the artifact contains their built assets or a build hook. `npm start` alone does not build them. Keep Beanstalk's `PORT` binding and HTTPS termination configuration correct.
+6. Homepage uploads saved under `.local-uploads/simple-site` are not migrated by SQL and will not persist across disposable instances. The database photo/evidence flow has separate schema and grants; verify those are installed before enabling it. Real email delivery and production offline sync remain separate capabilities.
+7. Configure `GOOGLE_CLIENT_ID`, `FACEBOOK_APP_ID`, `STAFF_EMAILS`, `DUO_REQUIRED=true`, `DUO_CLIENT_ID`, `DUO_API_HOST`, and the HTTPS `DUO_REDIRECT_URI` in Beanstalk. Put `FACEBOOK_APP_SECRET` and `DUO_CLIENT_SECRET` in Secrets Manager. Use production provider applications and a production Duo Web SDK application/group; local provider configuration and “SR&C Staff Portal – Local” access do not carry over.
+8. Account request review requires `database/migrations/20261203_staff_access_requests.sql` followed by `database/aws-handoff/05-staff-access-requests.sql` as the schema owner. Bootstrap at least one Admin before accepting requests; only Admin routes can approve or reject.
 
 Intended backend environment after the AWS integration fix:
 
@@ -178,6 +180,15 @@ HOST=0.0.0.0
 ENABLE_LOCAL_STAFF_AUTH=true   # current legacy mount flag; inspect if refactored
 ENABLE_LOCAL_INQUIRIES=true   # current legacy mount flag; inspect if refactored
 ENABLE_SUPABASE_LOCAL_TESTING=false
+DUO_REQUIRED=true
+GOOGLE_CLIENT_ID=<production OAuth client ID>
+FACEBOOK_APP_ID=<production Facebook app ID>
+FACEBOOK_APP_SECRET=<Secrets Manager-injected secret>
+STAFF_EMAILS=<comma-separated approved provider email allowlist>
+DUO_CLIENT_ID=<production Duo Web SDK client ID>
+DUO_CLIENT_SECRET=<Secrets Manager-injected secret>
+DUO_API_HOST=<production Duo API host>
+DUO_REDIRECT_URI=https://<custom-domain>/auth/duo/callback
 ```
 
 Never include `LOCAL_DATABASE_URL`, `SUPABASE_DATABASE_URL`, development password hashes or bootstrap credentials in the production ZIP. Configure the public inquiry and staff Vite endpoint variables from the existing frontend `.env.example` files; use same-origin `/api/...` endpoints and disable `VITE_DEMO_MODE` and public sample mode before building. Vite values are baked in at build time; backend environment changes alone cannot fix a previously built frontend.
