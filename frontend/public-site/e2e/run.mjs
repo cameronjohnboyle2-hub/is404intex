@@ -1,3 +1,4 @@
+/* Runs the public-site browser review workflow and inspects the generated bundle before browser checks. */
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -7,6 +8,7 @@ import { build } from 'vite';
 const productionDir = resolve('node_modules/.cache/accessibility-default-dist');
 const reviewSampleDir = resolve('node_modules/.cache/public-sample-review');
 
+// Checks built output for fixture or content conditions before browser review.
 function inspectBundle(directory) {
   const assetsDir = resolve(directory, 'assets');
   const files = readdirSync(assetsDir);

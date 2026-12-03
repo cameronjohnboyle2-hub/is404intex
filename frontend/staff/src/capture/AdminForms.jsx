@@ -1,3 +1,4 @@
+// IS 403: Admin React screen for private versioned capture templates; gated before load by capture.manage.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../context.jsx';
 import { captureApi } from './api.js';

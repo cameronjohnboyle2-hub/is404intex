@@ -1,3 +1,4 @@
+// Vite configuration for building the staff React app and running its Vitest suite.
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({

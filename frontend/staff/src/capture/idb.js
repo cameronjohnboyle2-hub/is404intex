@@ -1,4 +1,4 @@
-// Separate IndexedDB storage for SR&C adaptive field capture (no cookies, passwords, or tokens).
+// IS 403: Separate browser IndexedDB for private capture drafts; partition by authenticated staff identity and store no credentials.
 import { newUuid } from './validation.js';
 
 export const CAPTURE_DB_NAME = 'srnc-capture-v1';
@@ -84,6 +84,7 @@ async function withDb(storeNames, mode, fn) {
  * enrollment while leaving all other accounts' records untouched on disk.
  */
 export async function recordOnlineAuth(staffId, name = '', email = '') {
+  // Record only server-verified identity; this is distinct from device enrollment and never creates a session.
   if (!staffId) throw new Error('staffId is required to record online authentication.');
   const now = Date.now();
   return withDb([STORES.ENROLLMENT, STORES.META], 'readwrite', async ({ enrollment, meta }) => {

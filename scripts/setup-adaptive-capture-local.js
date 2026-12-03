@@ -1,5 +1,5 @@
-// Dedicated local-only setup command for adaptive field capture tables and fictional starter templates.
-// Validates local loopback connection via database/connection.js before executing DDL or seeds.
+// IS 403: Orchestrator-only setup for capture schema and fictional templates on a disposable loopback PostgreSQL fixture.
+// Validates local loopback connection via database/connection.js before executing any DDL or seed writes.
 require('dotenv').config({ quiet: true });
 const fs = require('node:fs');
 const path = require('node:path');

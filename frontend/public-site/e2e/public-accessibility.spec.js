@@ -1,4 +1,5 @@
-import { mkdir } from 'node:fs/promises';
+/* Playwright browser checks for public navigation, responsive layouts, inquiry states, approved map content and keyboard accessibility. */
+import { mkdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { test, expect } from '@playwright/test';
 
@@ -6,6 +7,7 @@ const screenshots = resolve('node_modules/.cache/public-accessibility-screenshot
 
 test.beforeAll(async () => mkdir(screenshots, { recursive: true }));
 
+// Collects requests that leave the expected test origin.
 async function recordExternalRequests(page, origin) {
   const external = [];
   page.on('request', (request) => {
@@ -14,11 +16,13 @@ async function recordExternalRequests(page, origin) {
   return external;
 }
 
+// Sets the deterministic inquiry fixture outcome before a browser case.
 async function resetMock(page, outcome) {
   const response = await page.request.get(`http://127.0.0.1:4186/__fixture/reset?outcome=${outcome}`);
   expect(response.ok()).toBeTruthy();
 }
 
+// Fills a fictional inquiry and grants the explicit contact checkbox required for submission.
 async function fillValidInquiry(page, email) {
   await page.getByLabel('Your name').fill('Fictional Browser Visitor');
   await page.getByLabel('Email address').fill(email);
@@ -64,12 +68,19 @@ test('wide desktop: homepage work, support, and footer labels retain readable wi
   const dimensions = await page.evaluate(() => {
     const width = (selector) => document.querySelector(selector)?.getBoundingClientRect().width ?? 0;
     return {
-      pillar: width('.pillars article div'),
-      support: width('.support-path strong'),
+      pillars: [...document.querySelectorAll('.home-program-card')].map((card) => {
+        const { top, width } = card.getBoundingClientRect();
+        return { top, width };
+      }),
+      support: width('.support-path'),
       staff: width('.site-footer nav a[href="/staff/sign-in"]'),
     };
   });
-  expect(dimensions.pillar).toBeGreaterThan(500);
+  expect(dimensions.pillars).toHaveLength(3);
+  for (const pillar of dimensions.pillars) {
+    expect(pillar.top).toBe(dimensions.pillars[0].top);
+    expect(pillar.width).toBeGreaterThan(300);
+  }
   expect(dimensions.support).toBeGreaterThan(500);
   expect(dimensions.staff).toBeGreaterThan(50);
   await expect(page.locator('.site-footer nav a[href="/staff/sign-in"]')).toHaveCSS('white-space', 'nowrap');
@@ -184,7 +195,7 @@ test('local fixture failure preserves values and never shows saved success', asy
   await page.goto('http://127.0.0.1:4186/inquire?type=business');
   await fillValidInquiry(page, 'failure@example.invalid');
   await page.getByRole('button', { name: 'Send inquiry' }).click();
-  await expect(page.getByRole('alert')).toContainText('We could not send your inquiry');
+  await expect(page.getByRole('alert')).toContainText('We could not confirm your inquiry');
   await expect(page.locator('#inquiry-name')).toHaveValue('Fictional Browser Visitor');
   await expect(page.locator('#inquiry-email')).toHaveValue('failure@example.invalid');
   await expect(page.locator('#interest-business')).toBeChecked();
@@ -208,14 +219,17 @@ test('local fixture success is isolated and only illustrates the frontend respon
   await page.screenshot({ path: resolve(screenshots, 'mobile-inquiry-local-success-390.png'), fullPage: true });
 });
 
-test('production impact map stays empty and keyboard-usable at desktop and mobile widths', async ({ page }) => {
-  const external = await recordExternalRequests(page, 'http://127.0.0.1:4185');
+test('production impact map loads the default feed and stays keyboard-usable at both widths', async ({ page }) => {
+  await page.route('**/api/public/impact', route => route.fulfill({ json: { items: [] } }));
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport);
+    const feed = page.waitForResponse(response => response.url() === 'http://127.0.0.1:4185/api/public/impact');
     await page.goto('/impact');
+    expect((await feed).ok()).toBeTruthy();
     await expect(page.getByRole('heading', { name: 'A closer look at where work is happening.' })).toBeVisible();
-    await expect(page.getByRole('status')).toContainText('after the approved project feed is connected');
-    await expect(page.locator('.impact-map__marker, .impact-map__location, .impact-map__plot')).toHaveCount(0);
+    await expect(page.getByRole('status')).toContainText('No locations have been approved for public sharing yet');
+    await expect(page.locator('.impact-map__leaflet')).toBeVisible();
+    await expect(page.locator('.impact-map__marker, .impact-map__location')).toHaveCount(0);
     await expect(page.getByText(/LOCAL QA ONLY|PRIVATE QA RECORD|fictional/i)).toHaveCount(0);
     await page.keyboard.press('Tab');
     await expect(page.locator('.skip-link')).toBeFocused();
@@ -231,7 +245,6 @@ test('production impact map stays empty and keyboard-usable at desktop and mobil
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
   }
-  expect(external).toEqual([]);
 });
 
 test('local impact fixture filters to valid public items and keeps map, list, detail and links aligned', async ({ page }) => {
@@ -245,12 +258,15 @@ test('local impact fixture filters to valid public items and keeps map, list, de
   await expect(map.getByText(/PRIVATE QA RECORD|UNAPPROVED QA RECORD|OUTSIDE QA RECORD|UNKNOWN QA RECORD|DUPLICATE QA RECORD/)).toHaveCount(0);
   await expect(map.locator('.impact-map__detail a')).toHaveAttribute('href', '/work/education');
 
+  await map.getByRole('button', { name: /Education support.*Generalized island test area.*Project/ }).press('Enter');
+  await expect(map.locator('.leaflet-popup')).toContainText('LOCAL QA ONLY: Education support');
   await map.locator('.impact-map__marker').nth(1).focus();
   await map.locator('.impact-map__marker').nth(1).press('Space');
   await expect(map.getByRole('heading', { name: 'LOCAL QA ONLY: Community garden' })).toBeVisible();
   await expect(map.locator('.impact-map__detail img')).toHaveAttribute('alt', 'Fictional illustration used to verify the local map image slot.');
   await expect(map.locator('.impact-map__detail img')).toHaveAttribute('src', '/__fixture/local-illustration.svg');
   await expect(map.locator('.impact-map__marker').nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(map.locator('.leaflet-popup').filter({ hasText: 'LOCAL QA ONLY: Community garden' })).toBeVisible();
   await map.getByRole('button', { name: 'Projects' }).click();
   await expect(map.locator('.impact-map__marker')).toHaveCount(1);
   await expect(map.locator('.impact-map__location')).toHaveCount(1);
@@ -281,7 +297,47 @@ test('impact map separates empty-feed state from failed and malformed feed state
     await page.goto('http://127.0.0.1:4187/impact');
     const announcement = page.getByRole(state);
     await expect(announcement).toContainText(message);
-    await expect(page.locator('.impact-map__marker, .impact-map__location, .impact-map__plot')).toHaveCount(0);
+    await expect(page.locator('.impact-map__marker, .impact-map__location')).toHaveCount(0);
     await expect(page.getByText(/LOCAL QA ONLY|PRIVATE QA RECORD|fictional/i)).toHaveCount(0);
+  }
+});
+
+
+test('reviewed section headings and paragraphs appear on every existing public page', async ({ page }) => {
+  const catalog = JSON.parse(await readFile(resolve('../../public-page-sections.json'), 'utf8'));
+  const pages = catalog.pages.map(item => ({...item,sections:item.sections.map(section =>
+    section.key === (item.key === 'home' ? 'hero' : 'intro')
+      ? {...section,title:item.key + ' reviewed heading',body:'Reviewed paragraph for ' + item.key}
+      : section)}));
+  await page.route('**/api/public/site-content', route => route.fulfill({json:{pages}}));
+  await page.route('**/api/public/stories', route => route.fulfill({json:{items:[]}}));
+  for (const item of catalog.pages) {
+    await page.goto(item.path);
+    await expect(page.getByRole('heading',{level:1,name:item.key + ' reviewed heading',exact:true})).toBeVisible();
+    await expect(page.getByText('Reviewed paragraph for ' + item.key,{exact:true})).toBeVisible();
+  }
+});
+
+test('Our Work lists public stories and distinguishes empty, unavailable and malformed feeds', async ({ page }) => {
+  let mode = 'ready';
+  await page.route('**/api/public/stories', route => {
+    if (mode === 'error') return route.fulfill({status:503,json:{error:'Unavailable'}});
+    if (mode === 'malformed') return route.fulfill({json:{unexpected:[]}});
+    return route.fulfill({json:{items:mode === 'empty' ? [] : [{
+      id:'reviewed-story',title:'Fictional reviewed community story',body:'The story was reviewed before public sharing.',
+      projectId:'fictional-project',projectName:'Fictional project',pillar:'EDU',privateEvidence:'PRIVATE EVIDENCE MUST NOT RENDER',
+    }]}});
+  });
+  await page.goto('/work');
+  await expect(page.getByRole('heading',{name:'Fictional reviewed community story'})).toBeVisible();
+  await expect(page.getByText('The story was reviewed before public sharing.',{exact:true})).toBeVisible();
+  await expect(page.getByText('PRIVATE EVIDENCE MUST NOT RENDER')).toHaveCount(0);
+  mode = 'empty';
+  await page.reload();
+  await expect(page.getByText('No stories are ready to share yet.',{exact:true})).toBeVisible();
+  for (mode of ['error','malformed']) {
+    await page.reload();
+    await expect(page.getByText('Stories could not be loaded. Please try again later.',{exact:true})).toBeVisible();
+    await expect(page.getByText('No stories are ready to share yet.',{exact:true})).toHaveCount(0);
   }
 });

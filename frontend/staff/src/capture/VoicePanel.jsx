@@ -1,4 +1,4 @@
-// Optional connected Pijin/English voice assist panel (online-only, 20s / 100 KiB / 10s upload cap).
+// IS 403: Optional React voice assist boundary; manual entry works when provider approval or CSP support is absent.
 import React, { useEffect, useRef, useState } from 'react';
 import { captureApi } from './api.js';
 

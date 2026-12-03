@@ -1,5 +1,7 @@
 # IS 402 database deliverable gap map
 
+**Wednesday, December 2, 2026, evening:** the application now reads and writes PostgreSQL locally, including the Supabase laptop test. That closes the “application reads and writes” row for the laptop. The Excel normalization workbook, the separate surrogate-key tab, and the full field-level ERD are still absent from this repo. Nolan needs to confirm those files are in the IS 402 submission. See [What Lex and Nolan still need to do](../LEX_NOLAN_DEADLINE_HANDOFF.md).
+
 ## Evidence reviewed
 
 - Repository `AGENTS.md` IS 402 rubric: normalization through 3NF in Excel, one step per tab; surrogate keys in a separate tab; ERD with fields/types, relationships, cardinality and optionality; PostgreSQL create **and seed** script; application reads and writes the database.
@@ -19,7 +21,7 @@ No schema, field types, relationships, seed values, or database behavior are inf
 | Relationships, cardinality and optionality | Executive ERD does not provide a verified full field-level relationship specification | Incomplete evidence | Nolan supplies FK definitions and business rules for 1:1, 1:M, M:N, nullable/required participation; reconcile against the authoritative schema. |
 | PostgreSQL create script | No SQL script found in the repository inventory | Unverified / pending | Nolan supplies or creates a reviewed PostgreSQL DDL script derived from the approved schema; do not run against shared environments during documentation work. |
 | PostgreSQL seed script | No approved fictional seed script or source seed dataset found | Unverified / pending | Nolan supplies approved fictional seed rows with FK order and safe values, or confirms an isolated fixture source. No Jacob/Sarah or other existing sample data copied. |
-| Application reads and writes the database | Main route and frontend docs show API seams/proposals; no confirmed working database acceptance evidence in this package | Unverified / pending | Nolan captures a fictional write, commit confirmation, same-ID read-back, and staff queue read in an isolated environment; Lex verifies authorized deployed behavior. |
+| Application reads and writes the database | Current `main` reads and writes PostgreSQL for inquiries, field review, staff accounts, and the approved public feed. Laptop and Supabase development tests recorded that behavior. | Done on the laptop. Live AWS proof still open. | Nolan and Lex repeat one fictional write, read-back, staff queue, and approved-only public result on the AWS site. |
 
 ## Exact source request to Nolan
 

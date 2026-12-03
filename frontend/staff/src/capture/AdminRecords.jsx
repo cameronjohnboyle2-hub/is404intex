@@ -1,3 +1,4 @@
+// IS 403: Admin React review screen for private capture answers and notes; gated by capture.review.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../context.jsx';
 import { captureApi } from './api.js';

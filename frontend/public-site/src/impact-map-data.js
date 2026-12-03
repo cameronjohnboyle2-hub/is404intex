@@ -1,4 +1,14 @@
+/* Validation and normalization for public map feed URLs and records, including approval, visibility, generalized coordinates and safe image requirements. */
 const PUBLIC_TYPES = new Set(['project', 'business']);
+
+export const DEFAULT_PUBLIC_IMPACT_FEED_URL = '/api/public/impact';
+
+// The same-site default lets production builds load the approved feed without a local .env file.
+// Uses the configured feed path or the documented public API default.
+export function configuredImpactFeedUrl(envValue) {
+  const trimmed = typeof envValue === 'string' ? envValue.trim() : '';
+  return trimmed || DEFAULT_PUBLIC_IMPACT_FEED_URL;
+}
 
 const SOLOMON_ISLANDS_BOUNDS = Object.freeze({
   west: 155.2,
@@ -8,6 +18,7 @@ const SOLOMON_ISLANDS_BOUNDS = Object.freeze({
 });
 
 /** Convert a configured feed URL to an origin-relative path or reject it. */
+// Rejects external, protocol-relative, and malformed feed URLs before a browser request.
 export function sameOriginFeedPath(configuredPath, pageOrigin) {
   if (typeof configuredPath !== 'string') return '';
   const candidate = configuredPath.trim();
@@ -26,6 +37,7 @@ export function sameOriginFeedPath(configuredPath, pageOrigin) {
  * Accept only records explicitly approved for public display. Feed locations
  * must be generalized coordinates, never exact beneficiary addresses.
  */
+// Filters to approved public records with generalized in-bounds coordinates and presentation-safe fields.
 export function normalizePublicImpactItems(payload) {
   if (!payload || !Array.isArray(payload.items)) return [];
   const seenIds = new Set();
@@ -76,6 +88,7 @@ export function normalizePublicImpactItems(payload) {
   });
 }
 
+// Allows only safe public image URLs with the metadata required for accessible display.
 function safePublicUrl(value) {
   try {
     const url = new URL(value, 'https://srca.example');

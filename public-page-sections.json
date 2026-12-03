@@ -1,0 +1,343 @@
+{
+  "pages": [
+    {
+      "key": "home",
+      "label": "Home",
+      "path": "/",
+      "sections": [
+        {
+          "key": "hero",
+          "label": "Main heading and lead photo",
+          "title": "Locally led support for Solomon Islands families.",
+          "body": "Solomon Rise and Care works alongside families and communities in the Solomon Islands through education, safe homes, clean water, and humanitarian support.",
+          "image": true,
+          "legacySlot": "mission"
+        },
+        {
+          "key": "vision",
+          "label": "Vision",
+          "title": "To uplift families in the Solomon Islands by bridging the gap between need and opportunity, empowering lives of dignity, faith, and self-reliance.",
+          "body": "We listen to local needs and work with communities to extend practical support with care, respect, and accountability.",
+          "legacySlot": "vision",
+          "legacyField": "title"
+        },
+        {
+          "key": "pillar-education",
+          "label": "Education",
+          "title": "Education",
+          "body": "School fees and essentials to help learners continue their education."
+        },
+        {
+          "key": "pillar-basic-needs",
+          "label": "Safe homes and clean water",
+          "title": "Safe homes and clean water",
+          "body": "Home repairs, clean water, sanitation, and emergency support."
+        },
+        {
+          "key": "pillar-livelihoods",
+          "label": "Livelihoods",
+          "title": "Livelihoods",
+          "body": "Supporting self-reliance through community participation."
+        },
+        {
+          "key": "results",
+          "label": "Results introduction",
+          "title": "Reviewed results",
+          "body": "Receipts and personal details remain private."
+        },
+        {
+          "key": "map",
+          "label": "Impact map introduction",
+          "title": "Where we work",
+          "body": "Approved project locations will appear here."
+        },
+        {
+          "key": "support",
+          "label": "Support invitation",
+          "title": "How would you\nlike to help?",
+          "body": "Each option opens our inquiry form with your choice already selected."
+        },
+        {
+          "key": "community-update",
+          "label": "Community update",
+          "title": "Community update",
+          "body": "",
+          "legacySlot": "home-update"
+        }
+      ]
+    },
+    {
+      "key": "about",
+      "label": "About",
+      "path": "/about",
+      "sections": [
+        {
+          "key": "intro",
+          "label": "Page introduction",
+          "title": "Rising together, caring forever.",
+          "body": "We listen to local needs and work with communities to extend practical support with care, respect, and accountability."
+        },
+        {
+          "key": "vision",
+          "label": "Vision",
+          "title": "To uplift families in the Solomon Islands by bridging the gap between need and opportunity, empowering lives of dignity, faith, and self-reliance.",
+          "body": "",
+          "legacySlot": "vision",
+          "legacyField": "title"
+        },
+        {
+          "key": "mission",
+          "label": "Mission",
+          "title": "Our mission",
+          "body": "Solomon Rise and Care works alongside families and communities in the Solomon Islands through education, safe homes, clean water, and humanitarian support.",
+          "legacySlot": "mission"
+        },
+        {
+          "key": "value-1",
+          "label": "Faith in action",
+          "title": "Faith in action",
+          "body": "Service guided by faith and a commitment to care."
+        },
+        {
+          "key": "value-2",
+          "label": "Compassion",
+          "title": "Compassion",
+          "body": "Listening with empathy and responding with respect."
+        },
+        {
+          "key": "value-3",
+          "label": "Integrity",
+          "title": "Integrity",
+          "body": "Honesty and accountability in decisions and stewardship."
+        },
+        {
+          "key": "value-4",
+          "label": "Self-reliance",
+          "title": "Self-reliance",
+          "body": "Building capacity for families to sustain their progress."
+        },
+        {
+          "key": "value-5",
+          "label": "Family-centred support",
+          "title": "Family-centred support",
+          "body": "Recognizing strong families as the foundation of strong communities."
+        },
+        {
+          "key": "accountability",
+          "label": "Community and accountability",
+          "title": "Local needs. Careful stewardship.",
+          "body": "SR&C describes working with local Church leaders and community members to understand needs. A committee makes decisions in consultation with donors and partners. The association reports monthly to donors and relevant authorities and reviews expenditures.\n\nSR&C’s company profile identifies the association under the Charitable Trust Act as CT 134 of 2026."
+        },
+        {
+          "key": "leadership",
+          "label": "Leadership and history",
+          "title": "More about the people and journey behind SR&C",
+          "body": "Leadership names, board details, and founding history are being confirmed with SR&C before publication."
+        }
+      ]
+    },
+    {
+      "key": "work",
+      "label": "Our Work",
+      "path": "/work",
+      "sections": [
+        {
+          "key": "intro",
+          "label": "Page introduction",
+          "title": "Practical care. Lasting opportunity.",
+          "body": "SR&C supports families and communities through education, basic needs, and work toward self-reliance. Each page will grow with approved project updates."
+        },
+        {
+          "key": "pillar-education",
+          "label": "Education support",
+          "title": "Education support",
+          "body": "Helping children and young people take part in learning."
+        },
+        {
+          "key": "pillar-basic-needs",
+          "label": "Basic needs",
+          "title": "Basic needs",
+          "body": "Practical support for safer homes, water, sanitation, and urgent needs."
+        },
+        {
+          "key": "pillar-livelihoods",
+          "label": "Community livelihoods",
+          "title": "Community livelihoods",
+          "body": "Building capacity for families to sustain their own progress."
+        },
+        {
+          "key": "updates",
+          "label": "Stories and updates",
+          "title": "Stories from our work",
+          "body": "All public stories, photographs, and figures need a review and permission appropriate to the people and project involved."
+        }
+      ]
+    },
+    {
+      "key": "education",
+      "label": "Education support",
+      "path": "/work/education",
+      "sections": [
+        {
+          "key": "intro",
+          "label": "Page introduction",
+          "title": "Education support",
+          "body": "SR&C supports tuition for learners from nursery through Form 7, along with school essentials for families who need them. The association also describes mentoring and pathways to higher education and vocational training as part of its education work.",
+          "legacySlot": "education"
+        },
+        {
+          "key": "activities",
+          "label": "What this includes",
+          "title": "Support shaped around real needs.",
+          "body": "Tuition support for children and youth from nursery to Form 7.\nUniforms, books, and school essentials for families in genuine need.\nMentoring and support for further education and vocational training where possible."
+        },
+        {
+          "key": "updates",
+          "label": "Public updates",
+          "title": "Public updates are being prepared.",
+          "body": "Project details, photographs, stories, and results will appear here only after staff review and the required permissions are confirmed."
+        }
+      ]
+    },
+    {
+      "key": "basic-needs",
+      "label": "Basic needs",
+      "path": "/work/basic-needs",
+      "sections": [
+        {
+          "key": "intro",
+          "label": "Page introduction",
+          "title": "Basic needs",
+          "body": "SR&C describes work to improve safe and liveable homes, expand access to clean water and sanitation, and assist families during emergencies. Local needs and community guidance shape this support.",
+          "legacySlot": "basic-needs"
+        },
+        {
+          "key": "activities",
+          "label": "What this includes",
+          "title": "Support shaped around real needs.",
+          "body": "Repairs and improvements that help make homes safe and liveable.\nWater tanks, washing sinks, and hygiene and sanitation support.\nHumanitarian assistance for urgent needs and emergencies."
+        },
+        {
+          "key": "updates",
+          "label": "Public updates",
+          "title": "Public updates are being prepared.",
+          "body": "Project details, photographs, stories, and results will appear here only after staff review and the required permissions are confirmed."
+        }
+      ]
+    },
+    {
+      "key": "livelihoods",
+      "label": "Community livelihoods",
+      "path": "/work/livelihoods",
+      "sections": [
+        {
+          "key": "intro",
+          "label": "Page introduction",
+          "title": "Community livelihoods",
+          "body": "SR&C’s vision includes self-reliance and stronger livelihoods. The association notes that community members may be engaged in projects, and that it plans to develop sustainable support over time.",
+          "legacySlot": "livelihoods"
+        },
+        {
+          "key": "activities",
+          "label": "What this includes",
+          "title": "Support shaped around real needs.",
+          "body": "Community participation and locally informed project work.\nOpportunities to contribute skills and service to community projects.\nFurther livelihood activities and measures are pending SR&C confirmation."
+        },
+        {
+          "key": "updates",
+          "label": "Public updates",
+          "title": "Public updates are being prepared.",
+          "body": "Project details, photographs, stories, and results will appear here only after staff review and the required permissions are confirmed."
+        }
+      ]
+    },
+    {
+      "key": "contact",
+      "label": "Contact",
+      "path": "/contact",
+      "sections": [
+        {
+          "key": "intro",
+          "label": "Page introduction",
+          "title": "Start a conversation.",
+          "body": "Ask about SR&C’s work, offer support, or explore a partnership. Share only the information needed to help us respond."
+        },
+        {
+          "key": "inquiries",
+          "label": "Inquiry invitation",
+          "title": "How would you like to connect?",
+          "body": "Choose a path and send a message to the SR&C team."
+        },
+        {
+          "key": "email",
+          "label": "Email contact",
+          "title": "Prefer email?",
+          "body": "Reach the association at solomonriseandcare@gmail.com."
+        }
+      ]
+    },
+    {
+      "key": "privacy",
+      "label": "Privacy",
+      "path": "/privacy",
+      "sections": [
+        {
+          "key": "intro",
+          "label": "Page introduction",
+          "title": "Your information deserves care.",
+          "body": "This draft explains the intended approach for this website. SR&C should review and approve it before publication."
+        },
+        {
+          "key": "information",
+          "label": "Information you choose to share",
+          "title": "Information you choose to share",
+          "body": "When the inquiry form is connected, information you submit will be used so SR&C can understand your message and respond. The final policy needs to name the service providers and retention practices used by the live site."
+        },
+        {
+          "key": "media",
+          "label": "Stories and photographs",
+          "title": "Stories and photographs",
+          "body": "Personal stories and photographs should be shared publicly only after the appropriate permission is recorded. Private field notes and evidence should stay within staff workflows."
+        },
+        {
+          "key": "requests",
+          "label": "Questions and requests",
+          "title": "Questions and requests",
+          "body": "Before this page is published, SR&C should add an approved contact for privacy questions and explain how someone can ask about, correct, or withdraw information about them."
+        }
+      ]
+    },
+    {
+      "key": "impact",
+      "label": "Impact",
+      "path": "/impact",
+      "sections": [
+        {
+          "key": "intro",
+          "label": "Map introduction",
+          "title": "A closer look at where work is happening.",
+          "body": "Explore projects and community businesses approved for public sharing."
+        }
+      ]
+    },
+    {
+      "key": "inquire",
+      "label": "Inquire",
+      "path": "/inquire",
+      "sections": [
+        {
+          "key": "intro",
+          "label": "Page introduction",
+          "title": "Let’s find a way\nto work together.",
+          "body": "Tell us a little about your interest. The team can follow up about education, basic needs, clean water, and community support."
+        },
+        {
+          "key": "success",
+          "label": "Confirmation message",
+          "title": "Thank you for reaching out.",
+          "body": "Your inquiry was sent to SR&C. The team can follow up using the contact information you provided."
+        }
+      ]
+    }
+  ]
+}

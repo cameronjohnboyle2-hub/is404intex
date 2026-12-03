@@ -1,5 +1,7 @@
 # INTEX overnight handoff
 
+**Current remaining work is in [What Lex and Nolan still need to do](LEX_NOLAN_DEADLINE_HANDOFF.md)** (Wednesday, December 2, 2026, evening, after PRs #14–#16). The sections below are the 7:01 a.m. overnight record. They still describe unmerged draft PRs and APIs that have since landed on `main`.
+
 **Updated Wednesday December 2, 2026, 7:01 a.m. Mountain Time (MST, UTC−07:00).**
 **Overnight dispatch ended at 7:00 a.m. Mountain. The hourly automation has been deleted.** Sol managed/reviewed; Luna implemented. Further integration decisions remain with the team.
 [Coordination issue #1](https://github.com/cameronjohnboyle2-hub/is404intex/issues/1) · [overnight handoff PR #9](https://github.com/cameronjohnboyle2-hub/is404intex/pull/9).
@@ -111,7 +113,9 @@ Final reviewed PR11 delta7a10aa3 changed ONLY two tests/two handoff docs, no app
 
 These checks establish local compatibility/delivery and fixture behavior only. Real login, server authorization, database write/read-back, publication, sync and AWS evidence remain separate.
 
-## Owner dependencies and next actions
+## Owner dependencies and next actions (overnight record — superseded)
+
+Thursday’s list is the [deadline handoff](LEX_NOLAN_DEADLINE_HANDOFF.md). The table below is the 7:01 a.m. gap list.
 
 | Gap | Owner and exact next action |
 | --- | --- |

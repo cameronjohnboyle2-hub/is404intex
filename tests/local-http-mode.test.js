@@ -88,5 +88,5 @@ test('explicit local HTTP uses loopback and non-Secure session cookies; default 
         assert.equal(/; Secure(?:;|$)/.test(cookie), protocol === 'https');
       } finally { await stop(server.child); }
     });
-  } finally { await pool.query('DELETE FROM srca_demo.staff WHERE staff_id=$1 AND staff_email=$2', [id,email]); await pool.end(); }
+  } finally { await pool.query('DELETE FROM srca_demo.audit_log WHERE actor_staff_id=$1', [id]); await pool.query('DELETE FROM srca_demo.staff WHERE staff_id=$1 AND staff_email=$2', [id,email]); await pool.end(); }
 });

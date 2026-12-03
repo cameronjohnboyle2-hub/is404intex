@@ -1,3 +1,4 @@
+/* Serves the local browser-test bundle and deterministic fake inquiry responses; it keeps request bodies unrecorded and binds only to loopback. */
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
@@ -16,6 +17,7 @@ const mimeTypes = {
 let outcome = 'failure';
 let postCount = 0;
 
+// Sends a no-store response from the local-only browser fixture.
 function send(response, status, contentType, body) {
   response.writeHead(status, { 'content-type': contentType, 'cache-control': 'no-store' });
   response.end(body);

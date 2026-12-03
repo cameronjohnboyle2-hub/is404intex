@@ -1,4 +1,4 @@
-// Pure validation, normalization, cursor, hashing, and calendar helpers
+// IS 403: Server validation, decimal normalization, cursor, hashing, and calendar helpers
 // for configurable field capture templates, records, and metrics.
 const { createHash } = require('node:crypto');
 

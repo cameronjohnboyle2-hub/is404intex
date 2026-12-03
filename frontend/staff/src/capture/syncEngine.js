@@ -1,4 +1,4 @@
-// FIFO outbox sync engine with atomic IDB leasing, auth stop, and bounded visibility-aware retry.
+// IS 403: Capture sync module drains a private FIFO outbox with atomic leases and server idempotency for exactly-once retry.
 import { captureApi } from './api.js';
 import {
   claimNextOutboxItem,

@@ -1,4 +1,4 @@
-// Same-origin credentialed client for /api/staff/capture endpoints.
+// IS 403: Same-origin React client for private capture endpoints; keeps 503 readiness failures out of Website session expiry.
 import { ApiError } from '../api.js';
 
 const BASE = '/api/staff/capture';
@@ -42,6 +42,16 @@ async function captureRequest(path, { method = 'GET', body, headers = {}, signal
       }));
     }
     throw new ApiError(payload?.error || 'Sign in required.', 401, payload);
+  }
+  if (response.status === 403 && typeof window !== 'undefined') {
+    // A fresh server denial invalidates cached capture capabilities, while 503 leaves them intact.
+    window.dispatchEvent(new CustomEvent('srnc:capture-capability-revoked'));
+  }
+  if (response.status === 404
+    && payload?.error === 'The requested staff service or page was not found.'
+    && typeof window !== 'undefined') {
+    // A stale open tab learns that the server flag was removed only on its next online request.
+    window.dispatchEvent(new CustomEvent('srnc:capture-capability-revoked'));
   }
   if (!response.ok) {
     const err = new ApiError(payload?.error || `Request failed (${response.status}).`, response.status, payload);

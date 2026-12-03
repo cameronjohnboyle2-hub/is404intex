@@ -11,13 +11,15 @@
     "build": "npm run build:public && npm run build:staff",
     "test:local": "DATABASE_TARGET=local FIELD_PROJECT_ID=LOCAL-MAP-DEMO-001 node --test test/inquiries.integration.test.js tests/database-connection.test.js tests/api-errors.test.js tests/staff-management.test.js tests/local-*.test.js && DATABASE_TARGET=local FIELD_PROJECT_ID=LOCAL-MAP-DEMO-001 node scripts/test-local-content.js",
     "start:local-http": "node server.js --local-http",
-    "check:database": "node scripts/check-database-schema.js",
-    "setup:capture-local": "node scripts/setup-adaptive-capture-local.js"
+    "setup:capture-local": "node scripts/setup-adaptive-capture-local.js",
+    "check:database": "node scripts/check-database-schema.js"
   },
   "dependencies": {
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "google-auth-library": "^10.0.0",
-    "pg": "^8.23.1"
+    "multer": "^2.5.0",
+    "pg": "^8.23.1",
+    "sharp": "^0.35.6"
   }
 }

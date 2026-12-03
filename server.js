@@ -1,10 +1,11 @@
+// Express entry point: wires provider sign-in, cookie sessions, guarded APIs and static React apps.
 require("dotenv").config();
 
 const http = require("node:http");
 const https = require("node:https");
 const { existsSync, mkdirSync, readFileSync } = require("node:fs");
 const { execFileSync } = require("node:child_process");
-const { createHmac, randomBytes } = require("node:crypto");
+const { createHash, createHmac, randomBytes } = require("node:crypto");
 const { readFile } = require("node:fs/promises");
 const path = require("node:path");
 const express = require("express");
@@ -12,6 +13,8 @@ const { OAuth2Client } = require("google-auth-library");
 
 const loginPagePath = path.join(__dirname, "login.html");
 const { normalizeRole, permissionsForRole } = require("./local-permissions");
+const { permissionsWithCaptureForRole } = require('./local-permissions');
+const { isCapturePagePath } = require('./capture-paths');
 const staffPasswords = require('./staff-passwords');
 const { errorBody, sendError, errorHandler } = require('./api-errors');
 const publicDistDir = path.join(__dirname, "frontend", "public-site", "dist");
@@ -49,16 +52,14 @@ try {
 }
 const googleClient = googleClientId ? new OAuth2Client(googleClientId) : null;
 const localStaffAuth = process.env.ENABLE_LOCAL_STAFF_AUTH === 'true';
-const adaptiveCaptureEnabled = process.env.ENABLE_ADAPTIVE_CAPTURE === 'true'
-  && localStaffAuth
-  && process.env.NODE_ENV !== 'production'
-  && (!process.env.DATABASE_TARGET || process.env.DATABASE_TARGET === 'local')
-  && (!process.env.HOST || process.env.HOST === '127.0.0.1');
+// IS 403: Capture is available only inside the initialized, database-backed staff route mode.
+const adaptiveCaptureEnabled = process.env.ENABLE_ADAPTIVE_CAPTURE === 'true' && localStaffAuth;
 let localStaffPool;
 if (localStaffAuth) {
   localStaffPool = require('./database/connection').createApplicationPool();
 }
 async function findLocalStaff(email) {
+  // Local database sign-in succeeds only for one active staff account with this normalized email.
   const result = await localStaffPool.query(
     'SELECT staff_id, staff_first_name, staff_last_name, staff_email, staff_role FROM srca_demo.staff WHERE lower(trim(staff_email)) = $1 AND staff_access_active = true LIMIT 2',
     [email],
@@ -137,6 +138,27 @@ function isSameOrigin(request, origin) {
   }
 }
 
+// Sign-in/sign-out events. Policy: these are best-effort security events. If the log cannot be written the
+// failure is reported on the server console only; it never blocks a sign-out (the session is revoked first),
+// and no password, token or email address is stored. A failed sign-in has no verified employee, so its
+// actor is empty and it is never attributed to anyone.
+// Failed sign-ins are capped (30 per minute for the whole server) so a flood of bad attempts cannot fill the log.
+let failedEventWindow = { start: 0, count: 0 };
+async function recordSecurityEvent(action, actorId, correlation, details) {
+  if (!localStaffPool) return;
+  if (action === 'sign_in_failed') {
+    if (Date.now() - failedEventWindow.start > 60_000) failedEventWindow = { start: Date.now(), count: 0 };
+    if (++failedEventWindow.count > 30) return;
+  }
+  try {
+    await require('./audit').writeAudit(localStaffPool, { actorId, action, entityType: 'session', entityId: correlation, details });
+  } catch (error) {
+    console.error('Security audit event not saved:', action, error.code || 'DATABASE_ERROR');
+  }
+}
+// A short value that links events from one session without exposing the session cookie.
+const sessionCorrelation = (sessionId) => createHash('sha256').update(String(sessionId)).digest('hex').slice(0, 12);
+
 async function startStaffSession(response, provider, email, name) {
   let staff = null;
   if (localStaffAuth && provider === 'Email and password') {
@@ -157,6 +179,7 @@ async function startStaffSession(response, provider, email, name) {
     staffId: staff?.staff_id,
     expiresAt: Date.now() + sessionLifetimeMs,
   });
+  if (staff?.staff_id) await recordSecurityEvent('sign_in', staff.staff_id, sessionCorrelation(sessionId), { method: provider });
   sendJson(response, 200, { email, name: staff ? [staff.staff_first_name, staff.staff_last_name].filter(Boolean).join(' ') : name }, {
     "set-cookie": `${sessionCookieName}=${sessionId}; HttpOnly; SameSite=Lax; Path=/; Max-Age=28800${secureCookie}`,
   });
@@ -175,6 +198,7 @@ async function signInWithPassword(request, response) {
     const attemptKey = `${request.socket.remoteAddress || "unknown"}:${email}`;
     const priorFailures = passwordFailures.get(attemptKey);
     if (priorFailures?.lockedUntil > Date.now()) {
+      await recordSecurityEvent('sign_in_failed', null, 'unknown', { reason: 'locked_out' });
       sendJson(response, 429, { error: "Too many sign-in attempts. Try again in 15 minutes." });
       return;
     }
@@ -185,6 +209,7 @@ async function signInWithPassword(request, response) {
       if (storedPassword) passwordRecord = storedPassword;
     }
     if (!email || password.length === 0 || password.length > 1024 || !passwordRecord || (!localStaffAuth && !staffEmails.has(email))) {
+      await recordSecurityEvent('sign_in_failed', null, 'unknown', { reason: 'unknown_account' });
       sendJson(response, 401, { error: "Email or password is incorrect." });
       return;
     }
@@ -195,6 +220,7 @@ async function signInWithPassword(request, response) {
         count: failureCount,
         lockedUntil: failureCount >= 5 ? Date.now() + passwordLockoutMs : 0,
       });
+      await recordSecurityEvent('sign_in_failed', null, 'unknown', { reason: failureCount >= 5 ? 'locked_out' : 'wrong_password' });
       sendJson(response, failureCount >= 5 ? 429 : 401, {
         error: failureCount >= 5
           ? "Too many sign-in attempts. Try again in 15 minutes."
@@ -352,7 +378,10 @@ async function handleRequest(request, response) {
       name: session.name,
       staffId: localStaff?.staff_id,
       role: role || 'Unrecognized',
-      capabilities: permissionsForRole(localStaff?.staff_role, { adaptiveCapture: adaptiveCaptureEnabled }),
+      capabilities: permissionsForRole(localStaff?.staff_role),
+      ...(adaptiveCaptureEnabled ? {
+        capabilities: permissionsWithCaptureForRole(localStaff?.staff_role, { adaptiveCapture: adaptiveCaptureEnabled }),
+      } : {}),
     });
     return;
   }
@@ -363,10 +392,12 @@ async function handleRequest(request, response) {
       return;
     }
     const sessionId = cookieValue(request, sessionCookieName);
-    if (sessionId) sessions.delete(sessionId);
+    const ending = sessionId && sessions.get(sessionId);
+    if (sessionId) sessions.delete(sessionId); // revoke first: an audit failure must never keep a session alive
     sendJson(response, 200, { signedOut: true }, {
       "set-cookie": `${sessionCookieName}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secureCookie}`,
     });
+    if (ending?.staffId) await recordSecurityEvent('sign_out', ending.staffId, sessionCorrelation(sessionId), null);
     return;
   }
 
@@ -384,7 +415,12 @@ async function handleRequest(request, response) {
       "cache-control": "no-store",
       "x-content-type-options": "nosniff",
     });
-    let renderedPage = page.replace("__FACEBOOK_APP_ID__", facebookAppId);
+    let prefill = null;
+    try { prefill = await require('./local-test-login')(request, localStaffPool); }
+    catch { /* An unavailable prefill must never prevent normal sign-in. */ }
+    const safePrefill = JSON.stringify(prefill).replace(/</g, "\\u003c");
+    let renderedPage = page.replace("__LOCAL_TEST_LOGIN_PREFILL__", () => safePrefill);
+    renderedPage = renderedPage.replace("__FACEBOOK_APP_ID__", facebookAppId);
     renderedPage = renderedPage.replace("__LOCAL_STAFF_AUTH__", String(localStaffAuth));
     if (localStaffAuth) {
       renderedPage = renderedPage.replace('<script src="https://accounts.google.com/gsi/client" async defer></script>', '');
@@ -398,11 +434,9 @@ async function handleRequest(request, response) {
 }
 
 const app = express();
-// Local database mode must not contact identity providers, remote fonts, or other services.
-if (localStaffAuth) app.use((req, res, next) => {
-  const pathname = new URL(req.url, `http://${req.headers.host || 'localhost'}`).pathname;
-  const mediaSrc = pathname.startsWith('/staff/field') ? " media-src 'self' blob:;" : '';
-  res.set("Content-Security-Policy", `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self';${mediaSrc} worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'`);
+// Local database mode blocks remote resources by default.
+if (localStaffAuth) app.use((_req, res, next) => {
+  res.set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'");
   next();
 });
 // These routes are local-only and recheck the staff record for every request.
@@ -423,6 +457,8 @@ if (localStaffAuth) {
         return sendError(res, 403, 'Staff access required.');
       }
       req.localStaff = staff;
+      // Hashed session ID: lets a deletion confirmation be tied to this sign-in without storing the cookie.
+      req.sessionKey = createHash('sha256').update(String(sessionId)).digest('hex');
       next();
     } catch {
       sendError(res, 503, 'Staff verification is unavailable.');
@@ -433,7 +469,7 @@ if (localStaffAuth) {
   function requirePermission(permission) {
     return function checkPermission(req, res, next) {
       requireLocalStaff(req, res, function staffVerified() {
-        const capabilities = permissionsForRole(req.localStaff.staff_role, { adaptiveCapture: adaptiveCaptureEnabled });
+        const capabilities = permissionsForRole(req.localStaff.staff_role);
         if (capabilities[permission] !== true) {
           return sendError(res, 403, 'Your role cannot perform this action.');
         }
@@ -448,6 +484,20 @@ if (localStaffAuth) {
         const capabilities = permissionsForRole(req.localStaff.staff_role);
         if (capabilities[globalPermission] || capabilities[ownedPermission]) return next();
         sendError(res, 403, 'Your role cannot perform this action.');
+      });
+    };
+  }
+
+  // IS 403: Capture gets a separate gate so Website capability checks remain byte-for-byte unchanged.
+  const requireCaptureReadiness = adaptiveCaptureEnabled
+    ? require('./capture-readiness')(localStaffPool, adaptiveCaptureEnabled)
+    : null;
+  function requireCapturePermission(permission) {
+    return function checkCapturePermission(req, res, next) {
+      requireLocalStaff(req, res, async function staffVerified() {
+        const capabilities = permissionsWithCaptureForRole(req.localStaff.staff_role, { adaptiveCapture: adaptiveCaptureEnabled });
+        if (capabilities[permission] !== true) return sendError(res, 403, 'Your role cannot perform this action.');
+        requireCaptureReadiness(req, res, next);
       });
     };
   }
@@ -487,11 +537,22 @@ if (localStaffAuth) {
   app.use('/api', contentRouter);
   app.use('/api', mediaRouter);
   app.use('/api', fieldRouter);
+  app.use('/api', require('./local-activity')(express, localStaffPool, requireLocalStaff));
+  app.use('/api', require('./local-deletion')(express, localStaffPool, requireLocalStaff, isSameOrigin));
+  app.use('/api', require('./local-consent')(express, localStaffPool, requireLocalStaff, isSameOrigin, fieldAccess));
+  app.use('/api', require('./local-map-admin')(express, localStaffPool, requireLocalStaff, isSameOrigin, contentAccess));
+  app.use('/api', require('./local-photos')(express, localStaffPool, requireLocalStaff, isSameOrigin, contentAccess));
+  app.use('/api', require('./local-evidence')(
+    express, localStaffPool, requireLocalStaff, isSameOrigin, fieldAccess,
+  ));
   app.use('/api', publicContentRouter);
+  app.use('/api', require('./simple-site-content')(express, localStaffPool, requireLocalStaff, isSameOrigin));
+  app.use('/api', require('./homepage-photo')(express, localStaffPool, requireLocalStaff, isSameOrigin));
+  app.use('/api', require('./project-stories')(express, localStaffPool, requireLocalStaff, isSameOrigin));
   const inquiryAccess = {
     read: requirePermission('inquiry.read'),
     manage: requireInquiryPermission('inquiry.update', 'inquiry.owned.update'),
-    export: requireInquiryPermission('inquiry.export', 'inquiry.owned.export'),
+    export: requirePermission('inquiry.export'),
     assign: requirePermission('inquiry.assign'),
     requestRemoval: requirePermission('inquiry.removal.request'),
   };
@@ -499,15 +560,12 @@ if (localStaffAuth) {
     express, localStaffPool, inquiryAccess, isSameOrigin,
   ));
   if (adaptiveCaptureEnabled) {
-    const captureAccess = {
-      use: requirePermission('capture.use'),
-      review: requirePermission('capture.review'),
-      report: requirePermission('capture.report'),
-      manage: requirePermission('capture.manage'),
-    };
-    app.use('/api/staff/capture', require('./capture-router')(
-      express, localStaffPool, captureAccess, isSameOrigin,
-    ));
+    app.use('/api/staff/capture', require('./capture-router')(express, localStaffPool, {
+      use: requireCapturePermission('capture.use'),
+      review: requireCapturePermission('capture.review'),
+      report: requireCapturePermission('capture.report'),
+      manage: requireCapturePermission('capture.manage'),
+    }, isSameOrigin));
   }
 }
 if (process.env.ENABLE_LOCAL_INQUIRIES === 'true') {
@@ -544,6 +602,14 @@ app.get(["/staff", "/staff/"], (_request, response) => {
   response.redirect(302, "/staff/sign-in");
 });
 
+// IS 403: Reserve capture page URLs before broad Website staff asset and SPA mounts.
+app.use((request, response, next) => {
+  const pathname = new URL(request.url, `http://${request.headers.host || "localhost"}`).pathname;
+  if (!isCapturePagePath(pathname)) return next();
+  if (adaptiveCaptureEnabled) return next();
+  sendError(response, 404, 'The requested staff service or page was not found.');
+});
+
 // Unified staff bundle static assets (/staff/assets/*, /staff/field/sw.js, manifest, icon).
 app.use(
   "/staff",
@@ -564,6 +630,12 @@ app.use("/staff/admin", (request, response, next) => {
   sendHtmlFile(response, staffIndexPath, "Staff admin build not found. Run `npm --prefix frontend/staff run build`.");
 });
 
+// Field App preview (phone-shaped demo page inside the staff bundle).
+app.use("/staff/field-app", (request, response, next) => {
+  if (request.method !== "GET") return next();
+  sendHtmlFile(response, staffIndexPath, "Staff field build not found. Run `npm --prefix frontend/staff run build`.");
+});
+
 app.use("/staff/field", (request, response, next) => {
   if (request.method !== "GET") return next();
   sendHtmlFile(response, staffIndexPath, "Staff field build not found. Run `npm --prefix frontend/staff run build`.");
@@ -580,6 +652,12 @@ app.use("/assets", (_request, response) => {
 
 app.use((request, response, next) => {
   if (request.method !== "GET") return next();
+  if (localStaffAuth) {
+    // A public entry page can navigate to Impact without loading a new HTML document.
+    const mapTiles = ['a', 'b', 'c'].map((host) => `https://${host}.tile.openstreetmap.org`).join(' ');
+    const policy = response.get('Content-Security-Policy');
+    response.set('Content-Security-Policy', policy.replace("img-src 'self' data: blob:;", `img-src 'self' data: blob: ${mapTiles};`));
+  }
   sendHtmlFile(response, publicIndexPath, "Public homepage build not found. Run `npm --prefix frontend/public-site run build`.");
 });
 

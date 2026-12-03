@@ -1,7 +1,6 @@
+// Shared React state, lightweight history navigation, session loading, and field-shell registration.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { appPort, DEMO_MODE } from "./api.js";
-import { countUnsynced, getOfflineEnrollmentState, lockEnrollment, recordOnlineAuth } from "./capture/idb.js";
-import { drainOutbox } from "./capture/syncEngine.js";
 
 export const AppContext = createContext(null);
 export const emptySnapshot = { fieldEntries: [], inquiries: [], content: [], publicResults: [], available: { fieldEntries: false, inquiries: false, content: false, publicResults: false }, offlineOverride: false, failNextSync: false };
@@ -10,6 +9,7 @@ export const today = () => new Date().toISOString().slice(0, 10);
 export const useApp = () => useContext(AppContext);
 
 export function usePath() {
+  // Keep pathname state in sync with pushState navigation and browser back/forward.
   const [path, setPath] = useState(window.location.pathname);
   const navigate = useCallback((to, replace = false) => {
     if (replace) window.history.replaceState({}, "", to);
@@ -26,6 +26,7 @@ export function usePath() {
 }
 
 export function Link({ to, children, className, ...props }) {
+  // Preserve native modified-click behavior while routing ordinary same-app clicks locally.
   const { navigate } = useApp();
   return <a href={to} className={className} onClick={(event) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
@@ -35,9 +36,11 @@ export function Link({ to, children, className, ...props }) {
 }
 
 export function AppProvider({ children }) {
+  // Load either fictional demo storage or the authenticated production session and permitted snapshot.
   const [path, navigate] = usePath();
   const [snapshot, setSnapshot] = useState(emptySnapshot);
   const [loadError, setLoadError] = useState("");
+  const [signedOut, setSignedOut] = useState(false);
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
   const [role, setRole] = useState("Admin");
@@ -54,6 +57,7 @@ export function AppProvider({ children }) {
         setSnapshot(emptySnapshot);
         setSession(null);
         setLoadError(error.message);
+        setSignedOut(true);
       }
       throw error;
     }
@@ -65,27 +69,13 @@ export function AppProvider({ children }) {
     notify.timeout = window.setTimeout(() => setToast(""), 4200);
   }, []);
   const signOut = useCallback(async () => {
-    const staffId = session?.user?.staffId || session?.user?.id;
-    if (!DEMO_MODE && staffId && typeof indexedDB !== "undefined") {
-      try {
-        const unsynced = await countUnsynced(staffId);
-        if (unsynced > 0) {
-          const proceed = window.confirm(
-            `You have ${unsynced} unsynced capture item${unsynced === 1 ? "" : "s"} saved on this phone. Sign out anyway? Unsynced items stay protected for your account until you sign back in.`
-          );
-          if (!proceed) return;
-        }
-      } catch {
-        // Proceed if local DB check is unavailable.
-      }
-    }
     try {
       await appPort.signOut();
       window.location.assign("/staff/sign-in");
     } catch (error) {
       notify(error.message || "Could not sign out. Try again.");
     }
-  }, [notify, session]);
+  }, [notify]);
 
   useEffect(() => {
     if (bootStarted.current) return;
@@ -96,58 +86,13 @@ export function AppProvider({ children }) {
           await appPort.initialize();
           setSnapshot(await appPort.snapshot());
         } else {
-          try {
-            const authenticatedSession = await appPort.readSession();
-            setSession(authenticatedSession);
-            const staffId = authenticatedSession.user?.staffId || authenticatedSession.user?.id;
-            if (staffId && authenticatedSession.capabilities?.["capture.use"] && typeof indexedDB !== "undefined") {
-              recordOnlineAuth(staffId, authenticatedSession.user?.name, authenticatedSession.user?.email).catch(() => {});
-            }
-            setSnapshot(await appPort.snapshot({ capabilities: authenticatedSession.capabilities }));
-          } catch (error) {
-            const isFieldRoute = window.location.pathname === "/staff/field" || window.location.pathname.startsWith("/staff/field/");
-            const isAuthDenial = error?.status === 401 || error?.status === 403;
-            if (isAuthDenial && typeof indexedDB !== "undefined") {
-              try {
-                const state = await getOfflineEnrollmentState();
-                if (state?.staffId) {
-                  await lockEnrollment(state.staffId, "Server sign-in required before syncing or editing.");
-                }
-              } catch { /* Non-fatal */ }
-            }
-            if (!isAuthDenial && isFieldRoute && typeof indexedDB !== "undefined") {
-              let maybeEnrolled = true;
-              try {
-                if (typeof window.localStorage !== "undefined") {
-                  maybeEnrolled = window.localStorage.getItem("srnc_capture_enrolled") === "1";
-                }
-              } catch { /* Proceed to IDB check */ }
-              if (maybeEnrolled) {
-                try {
-                  const offlineState = await getOfflineEnrollmentState();
-                  if (offlineState?.valid && offlineState?.offlineReady && offlineState?.staffId) {
-                    setSession({
-                      user: {
-                        id: offlineState.staffId,
-                        staffId: offlineState.staffId,
-                        name: offlineState.name || "Enrolled field staff",
-                        email: offlineState.email || "",
-                        role: "Offline",
-                      },
-                      capabilities: { "capture.use": true },
-                      offlineEnrolled: true,
-                    });
-                    setSnapshot(emptySnapshot);
-                    return;
-                  }
-                } catch { /* Fall through to standard ServiceUnavailable UI */ }
-              }
-            }
-            throw error;
-          }
+          const authenticatedSession = await appPort.readSession();
+          setSession(authenticatedSession);
+          setSnapshot(await appPort.snapshot({ capabilities: authenticatedSession.capabilities }));
         }
       } catch (error) {
         setLoadError(error.message || "Could not open local device storage.");
+        setSignedOut(error.status === 401);
       } finally {
         setLoading(false);
       }
@@ -166,80 +111,46 @@ export function AppProvider({ children }) {
 
   useEffect(() => {
     const expireSession = (event) => {
-      const currentStaffId = session?.user?.staffId || session?.user?.id;
-      if (currentStaffId && typeof indexedDB !== "undefined") {
-        lockEnrollment(currentStaffId, "Session expired. Sign in again to sync.").catch(() => {});
-      }
       setSnapshot(emptySnapshot);
       setSession(null);
       setLoadError(event.detail?.message || "Your staff session has expired. Sign in again to continue.");
+      setSignedOut(true);
     };
     window.addEventListener("srnc:staff-session-expired", expireSession);
     return () => window.removeEventListener("srnc:staff-session-expired", expireSession);
-  }, [session]);
+  }, []);
 
   useEffect(() => {
-    if (DEMO_MODE || !online || !session?.offlineEnrolled) return;
-    let active = true;
-    appPort.readSession().then((authenticatedSession) => {
-      if (!active) return;
-      setSession({ ...authenticatedSession, offlineEnrolled: false });
-      const staffId = authenticatedSession.user?.staffId || authenticatedSession.user?.id;
-      if (staffId && authenticatedSession.capabilities?.["capture.use"] && typeof indexedDB !== "undefined") {
-        recordOnlineAuth(staffId, authenticatedSession.user?.name, authenticatedSession.user?.email).catch(() => {});
-      }
-      appPort.snapshot({ capabilities: authenticatedSession.capabilities })
-        .then((nextSnap) => { if (active) setSnapshot(nextSnap); })
-        .catch(() => {});
-    }).catch((err) => {
-      if (!active) return;
-      if (err?.status === 401 || err?.status === 403) {
-        const staffId = session?.user?.staffId || session?.user?.id;
-        if (staffId && typeof indexedDB !== "undefined") {
-          lockEnrollment(staffId, "Sign in to sync your saved field records.").catch(() => {});
-        }
-      }
-    });
-    return () => { active = false; };
-  }, [online, session]);
-
-  useEffect(() => {
-    if (DEMO_MODE || !online || !session || session.offlineEnrolled) return;
-    const staffId = session.user?.staffId || session.user?.id;
-    if (!staffId || !session.capabilities?.["capture.use"] || typeof indexedDB === "undefined") return;
-    if (!path.startsWith("/staff/field/")) return;
-
-    const triggerDrain = () => {
-      drainOutbox({
-        staffId,
-        onUpdate: () => {
-          window.dispatchEvent(new CustomEvent("srnc:capture-records-changed"));
+    const revokeCapture = () => {
+      const staffId = session?.user?.staffId || session?.user?.id;
+      const captureRoute = /^\/staff\/(?:admin|field)\/capture(?:\/|$)/.test(path);
+      if (!captureRoute || !staffId) return;
+      // IS 403: Close the capture boundary and lock only this identity's private queue after a fresh 403.
+      setSession((current) => current ? {
+        ...current,
+        capabilities: {
+          ...current.capabilities,
+          'capture.use': false,
+          'capture.review': false,
+          'capture.report': false,
+          'capture.manage': false,
         },
-        onAuthStopped: () => {
-          lockEnrollment(staffId, "Sign in to sync your saved field records.").catch(() => {});
-        },
-      }).catch(() => {});
+      } : current);
+      if (path.startsWith('/staff/field/capture')) {
+        import('./capture/idb.js').then(({ lockEnrollment }) => lockEnrollment(staffId, 'Capture access changed. Sign in again to continue.')).catch(() => {});
+        navigate('/staff/field/');
+      }
     };
-
-    triggerDrain();
-    const onFocusOrOnline = () => {
-      if (navigator.onLine && document.visibilityState !== "hidden") triggerDrain();
-    };
-    window.addEventListener("online", onFocusOrOnline);
-    window.addEventListener("focus", onFocusOrOnline);
-    document.addEventListener("visibilitychange", onFocusOrOnline);
-    return () => {
-      window.removeEventListener("online", onFocusOrOnline);
-      window.removeEventListener("focus", onFocusOrOnline);
-      document.removeEventListener("visibilitychange", onFocusOrOnline);
-    };
-  }, [online, path, session]);
+    window.addEventListener('srnc:capture-capability-revoked', revokeCapture);
+    return () => window.removeEventListener('srnc:capture-capability-revoked', revokeCapture);
+  }, [navigate, path, session]);
 
   useEffect(() => {
     if (path === "/staff/field") navigate("/staff/field/", true);
   }, [navigate, path]);
 
   useEffect(() => {
+    // Register only within the field route scope, then ask the worker to cache the current shell assets.
     if (!("serviceWorker" in navigator) || !path.startsWith("/staff/field/")) return;
     navigator.serviceWorker.register("/staff/field/sw.js", { scope: "/staff/field/" }).then(async (registration) => {
       const ready = await navigator.serviceWorker.ready;
@@ -268,11 +179,20 @@ export function AppProvider({ children }) {
   }), [path, navigate, snapshot, refresh, signOut, role, session, search, toast, notify, online]);
 
   if (loading) return <div className="loading-screen"><span className="brand-mark">S</span><p>Opening this device’s field workspace…</p></div>;
-  if (loadError) return <ServiceUnavailable detail={loadError} />;
+  if (loadError) return <ServiceUnavailable detail={loadError} signedOut={signedOut} />;
   return <AppContext.Provider value={value}>{children}{toast && <div className="toast" role="status" aria-live="polite">{toast}</div>}</AppContext.Provider>;
 }
 
-export function ServiceUnavailable({ detail }) {
+export function ServiceUnavailable({ detail, signedOut = false }) {
+  // Always offer a way out: the staff sign-in page, and the public website at the root route.
+  const exits = <div className="unavailable-actions"><a className="button button-primary" href="/staff/sign-in">Go to staff sign-in</a><a className="button button-secondary" href="/">Go to the public website</a></div>;
+  if (signedOut) return <main className="unavailable"><div className="unavailable-card">
+    <div className="brand-lockup"><span className="brand-mark">S</span><div><strong>SR&amp;C staff tools</strong><small>Solomon Rise &amp; Care Association</small></div></div>
+    <p className="eyebrow">Signed out</p>
+    <h1>Please sign in to continue.</h1>
+    <p>{detail || "You are not signed in to the staff tools."}</p>
+    {exits}
+  </div></main>;
   return <main className="unavailable"><div className="unavailable-card">
     <div className="brand-lockup"><span className="brand-mark">S</span><div><strong>SR&amp;C staff tools</strong><small>Solomon Rise &amp; Care Association</small></div></div>
     <p className="eyebrow">Service connection needed</p>
@@ -280,7 +200,7 @@ export function ServiceUnavailable({ detail }) {
     <p>This production build will not create a sign-in session or substitute fictional records. Connect the Express session and staff API contracts to open this workspace.</p>
     <p className="contract-note">Required services include session capabilities, field submissions and review, inquiry follow-up, content publication, and field sync.</p>
     {detail && <p className="error-note">{detail}</p>}
-    {detail && <p><a href="/staff/sign-in">Return to staff sign-in</a></p>}
+    {exits}
     <p className="muted">For the local workflow demonstration, start the explicitly labeled demo mode.</p>
   </div></main>;
 }

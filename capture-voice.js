@@ -1,4 +1,4 @@
-// Optional immediate Pijin voice transcription & schema-bounded field extraction adapter.
+// IS 403: Optional server voice adapter with schema-bounded Pijin extraction; manual capture remains the available fallback.
 // Default CAPTURE_VOICE_MODE=off; fixture mode runs locally only for testing.
 const { sendError } = require('./api-errors');
 const { isUuid, normalizeDecimalAnswer, isValidCalendarDate, SEED_IDS } = require('./capture-validation');
@@ -27,6 +27,10 @@ const NUMBER_WORDS = {
 };
 
 function resolveVoiceConfig(env = process.env) {
+  // IS 403: Keep audio disabled on AWS until Lex approves its provider, consent, and CSP path.
+  if (env.DATABASE_TARGET === 'aws') {
+    return { enabled: false, mode: 'off', ready: false, simulated: false, language: 'pis_Latn', maxSeconds: MAX_CLIP_SECONDS, maxBytes: MAX_AUDIO_BYTES };
+  }
   const raw = String(env.CAPTURE_VOICE_MODE || 'off').trim().toLowerCase();
   if (raw === 'fixture') {
     if (env.NODE_ENV === 'production') {
@@ -49,6 +53,13 @@ function resolveVoiceConfig(env = process.env) {
     };
   }
   return { enabled: false, mode: 'off', ready: false, simulated: false, language: 'pis_Latn', maxSeconds: MAX_CLIP_SECONDS, maxBytes: MAX_AUDIO_BYTES };
+}
+
+function captureUnavailable(res) {
+  return res.status(503).set('Cache-Control', 'no-store').json({
+    error: 'The capture database is unavailable or needs setup.',
+    code: 'CAPTURE_UNAVAILABLE',
+  });
 }
 
 function escapeRegex(value) {
@@ -342,6 +353,9 @@ function attachVoiceRoutes(router, express, pool, requireUse, isSameOrigin) {
           transcript,
           suggestions,
         });
+      } catch (error) {
+        if (['42P01', '42703', '42501'].includes(error?.code)) return captureUnavailable(res);
+        return sendError(res, 503, 'Voice capture is unavailable. Continue by hand.');
       } finally {
         inFlightByStaff.delete(staffId);
       }

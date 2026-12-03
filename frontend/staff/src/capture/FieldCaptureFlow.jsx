@@ -1,4 +1,4 @@
-// Mobile field capture flow: offline preparation, dynamic form entry, notes, review, and outbox queue.
+// IS 403: Mobile React capture screen for private offline forms, notes, and queued sync; requires a real capture.use session.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../context.jsx';
 import { captureApi } from './api.js';
@@ -11,6 +11,7 @@ import {
   getCachedFormVersion,
   getOfflineEnrollmentState,
   listRecords,
+  lockEnrollment,
   prepareForOffline,
   recordOnlineAuth,
   saveDraftRecord,
@@ -151,7 +152,10 @@ export function OfflinePrepareCard({
   swCheckFn,
 }) {
   const app = useApp();
-  const staffId = staffIdProp ?? app?.session?.user?.id ?? app?.session?.user?.staffId ?? app?.session?.staffId ?? '';
+  const identityCandidate = staffIdProp ?? app?.session?.user?.staffId ?? app?.session?.user?.id ?? app?.session?.staffId ?? '';
+  const staffId = typeof identityCandidate === 'string' && identityCandidate.trim().length > 0 && identityCandidate.trim().length <= 200
+    ? identityCandidate.trim()
+    : '';
   const isOnline = isOnlineProp ?? app?.isOnline ?? (typeof navigator !== 'undefined' ? navigator.onLine : true);
 
   const [preparing, setPreparing] = useState(false);
@@ -489,11 +493,14 @@ export function FieldCaptureFlow({
   }, [authStopped, canUseOnlineApi, runSync, staffId]);
 
   const isOfflineLocked = Boolean(
-    (!canUseOnlineApi || offlineMode)
-    && enrollment
-    && !enrollment.valid,
+    authStopped || ((!canUseOnlineApi || offlineMode) && enrollment && !enrollment.valid),
   );
   const lockReason = enrollment?.reason || 'Offline capture is locked. Connect and sign in to continue.';
+
+  async function handleSignOut() {
+    if (staffId) await lockEnrollment(staffId, 'Signed out. Sign in again before syncing saved capture work.').catch(() => {});
+    await app?.signOut?.();
+  }
 
   // Keep latest form state ref updated for flush
   useEffect(() => {
@@ -850,6 +857,7 @@ export function FieldCaptureFlow({
           <i />
           {canUseOnlineApi ? 'Online' : 'Offline'}
         </span>
+        <button type="button" className="field-signout" onClick={handleSignOut}>Sign out</button>
       </header>
 
       <main className="field-main">

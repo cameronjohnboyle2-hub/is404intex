@@ -1,3 +1,4 @@
+// Staff data adapter: separates fictional IndexedDB demo behavior from same-origin production APIs.
 import {
   initializeDemoStore, readDemoSnapshot, saveContentItem, saveFieldEntry,
   setDemoOffline, setNextSyncFailure, simulateSync, updateContentItem,
@@ -50,6 +51,7 @@ const endpoints = {
 };
 
 function endpointUrl(value, includeApiBase = true) {
+  // Reject non-local paths so configured staff endpoints cannot redirect requests off-origin.
   if (!value) return "";
   const path = includeApiBase && apiBase && value.startsWith("/") ? apiBase + value : value;
   if (!path.startsWith("/") || path.startsWith("//") || /[\\\u0000-\u0020\u007f?#]/.test(path)) {
@@ -59,6 +61,7 @@ function endpointUrl(value, includeApiBase = true) {
 }
 
 export async function request(url, { method = "GET", body, signal } = {}) {
+  // Send session cookies only to same-origin endpoints and turn transport/auth failures into visible UI errors.
   if (!url) throw new ServiceUnavailableError();
   let response;
   try {
@@ -121,13 +124,10 @@ function readItems(result) {
 const patchRecord = (name, id, changes) => request(recordUrl(name, id), { method: "PATCH", body: changes });
 
 export const productionPort = Object.freeze({
+  // Capability-gated reads and explicit writes; the server must recheck every permission.
   async readSession(options) {
     const session = await request(endpointUrl(endpoints.session, false), options);
-    const user = session?.user
-      ? { ...session.user, staffId: session.user.staffId || session.staffId || session.user.id }
-      : (session?.email
-          ? { id: session.staffId, staffId: session.staffId, name: session.name || session.email, email: session.email, role: session.role }
-          : null);
+    const user = session?.user || (session?.email ? { id: session.staffId, name: session.name || session.email, email: session.email, role: session.role } : null);
     if (!user) throw new ApiError("The session response is missing its authenticated user.");
     return { user, capabilities: session.capabilities || {} };
   },
@@ -148,15 +148,21 @@ export const productionPort = Object.freeze({
         return { value: null, available: false, error: error.message };
       }
     };
-    const [fieldEntries, inquiries, content, publicResults] = await Promise.all([
+    // Server-calculated totals for the whole set (not the visible page). Null means unavailable, never zero.
+    const fieldTotals = readFields && import.meta.env.VITE_LOCAL_FIELD_TEST === "true"
+      ? request("/api/staff/field-summary", options).catch((error) => { if (error.status === 401) throw error; return null; })
+      : Promise.resolve(null);
+    const [fieldEntries, inquiries, content, publicResults, fieldSummary] = await Promise.all([
       loadCollection("fieldEntries", readFields),
       loadCollection("inquiries", readInquiries),
       loadCollection("content", readContent),
       loadCollection("publicResults", readPublicResults),
+      fieldTotals,
     ]);
     return {
       fieldEntries: fieldEntries.value ?? [], inquiries: inquiries.value ?? [], content: content.value ?? [],
       publicResults: publicResults.value ?? [],
+      fieldSummary,
       inquirySummary: inquiries.summary || null,
       available: {
         fieldEntries: fieldEntries.available,
@@ -194,6 +200,7 @@ export const productionPort = Object.freeze({
 });
 
 export const demoPort = Object.freeze({
+  // Local fictional workflow; simulated sync never represents a production server acknowledgment.
   initialize: initializeDemoStore,
   async snapshot() {
     const snapshot = await readDemoSnapshot();

@@ -19,6 +19,8 @@ import {
 import { drainOutbox } from "../src/capture/syncEngine.js";
 import { solomonToday, validateCaptureFormInputs } from "../src/capture/validation.js";
 import { AppContext } from "../src/context.jsx";
+import App from "../src/App.jsx";
+import { captureApi } from "../src/capture/api.js";
 import { FieldCaptureFlow } from "../src/capture/FieldCaptureFlow.jsx";
 import { AdminForms } from "../src/capture/AdminForms.jsx";
 import { AdminRecords } from "../src/capture/AdminRecords.jsx";
@@ -171,6 +173,67 @@ describe("Adaptive capture IndexedDB & sync engine", () => {
     );
     expect(bad.valid).toBe(false);
     expect(bad.errors["answers.22222222-2222-4222-8222-222222222203"]).toMatch(/cannot exceed/i);
+  });
+});
+
+describe("capture integration boundaries", () => {
+  test("flag-off or unauthorized capture paths render no capture screen and issue no capture requests", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ error: "unexpected capture request" }, 500));
+    vi.stubGlobal("fetch", fetchMock);
+    const admin = makeAppValue({
+      path: "/staff/admin/capture/forms",
+      capabilities: { "field.read": true },
+      session: { user: { id: "ST-WEB-1", role: "Editor" }, capabilities: { "field.read": true } },
+    });
+    const { unmount } = render(<AppContext.Provider value={admin}><App /></AppContext.Provider>);
+    expect(screen.getByRole("heading", { name: /Daily overview/i })).toBeInTheDocument();
+    expect(screen.queryByText(/Form templates/i)).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+    unmount();
+
+    const captureEditor = makeAppValue({
+      path: "/staff/admin/capture/forms",
+      capabilities: { "capture.use": true },
+      session: { user: { id: "ST-CAP-EDITOR", role: "Editor" }, capabilities: { "capture.use": true } },
+    });
+    const { unmount: unmountEditor } = render(<AppContext.Provider value={captureEditor}><App /></AppContext.Provider>);
+    expect(screen.getByText(/does not have permission/i)).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+    unmountEditor();
+
+    const field = makeAppValue({
+      path: "/staff/field/capture/form",
+      capabilities: { "field.submit": true },
+      session: { user: { id: "ST-WEB-1", role: "Editor" }, capabilities: { "field.submit": true } },
+    });
+    render(<AppContext.Provider value={field}><App /></AppContext.Provider>);
+    expect(screen.getByRole("heading", { name: /Good morning/i })).toBeInTheDocument();
+    expect(screen.queryByText(/Configurable offline visit form/i)).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  test("Website FieldPhone and legacy field routes keep their original App dispatch", () => {
+    const phone = makeAppValue({ path: "/staff/field-app", isDemo: true });
+    const { unmount } = render(<AppContext.Provider value={phone}><App /></AppContext.Provider>);
+    expect(screen.getByRole("heading", { name: /How the field app works/i })).toBeInTheDocument();
+    unmount();
+
+    const legacy = makeAppValue({
+      path: "/staff/field/school_fee",
+      capabilities: { "field.submit": true },
+      session: { user: { id: "ST-WEB-1", role: "Editor" }, capabilities: { "field.submit": true } },
+    });
+    render(<AppContext.Provider value={legacy}><App /></AppContext.Provider>);
+    expect(screen.getByRole("heading", { name: /Record school-fee support/i })).toBeInTheDocument();
+  });
+
+  test("capture 503 remains local and does not expire the Website session", async () => {
+    const expired = vi.fn();
+    window.addEventListener("srnc:staff-session-expired", expired);
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ error: "Capture database unavailable", code: "CAPTURE_UNAVAILABLE" }, 503)));
+    await expect(captureApi.getCatalog()).rejects.toMatchObject({ status: 503 });
+    expect(expired).not.toHaveBeenCalled();
+    window.removeEventListener("srnc:staff-session-expired", expired);
   });
 });
 

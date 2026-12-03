@@ -1,10 +1,11 @@
+/* Default public copy and adapters for optional approved impact feeds; normalization limits content to presentation fields and same-origin links. */
 import { sameOriginFeedPath } from "./impact-map-data.js";
 import localSampleResults from './sample-results.js';
 
 const content = {
   organization: 'Solomon Rise & Care Association',
   eyebrow: 'Solomon Islands / community rooted',
-  headline: 'A future with dignity,\nfaith, and self-reliance.',
+  headline: 'Locally led support for Solomon Islands families.',
   mission:
     'Solomon Rise and Care works alongside families and communities in the Solomon Islands through education, safe homes, clean water, and humanitarian support.',
   vision:
@@ -82,6 +83,7 @@ const content = {
   },
 };
 
+// Selects live-safe defaults or explicitly enabled fictional result examples.
 export function contentForMode(isLocalSampleMode) {
   return {
     ...content,
@@ -91,10 +93,12 @@ export function contentForMode(isLocalSampleMode) {
 
 const CONTENT_COLLECTIONS = ['projects', 'stories', 'photos', 'results'];
 
+// Trims a feed string and caps its length before it reaches public presentation.
 function cleanText(value, maxLength = 500) {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
 }
 
+// Accepts only links resolving to the current site origin.
 function cleanPublicLink(value) {
   const candidate = cleanText(value, 1000);
   if (!candidate) return '';
@@ -107,6 +111,7 @@ function cleanPublicLink(value) {
   }
 }
 
+// Keeps approved public presentation fields and excludes records missing required photo or metric details.
 function approvedPublicItems(items, kind) {
   if (!Array.isArray(items)) return [];
   return items.flatMap((item) => {
@@ -121,7 +126,10 @@ function approvedPublicItems(items, kind) {
     const value = kind === 'results' ? cleanText(item.value, 80) : '';
     const label = kind === 'results' ? cleanText(item.label, 160) : '';
     if (kind === 'results' && (!value || !label)) return [];
-    return [{ id, title, summary, url, alt, value, label, period: cleanText(item.period, 100) }];
+    // Projects may carry an approved photo (already checked by the server on every request).
+    const imageUrl = kind === 'projects' ? cleanPublicLink(item.imageUrl) : '';
+    const imageAlt = imageUrl ? cleanText(item.imageAlt, 300) : '';
+    return [{ id, title, summary, url, alt, value, label, period: cleanText(item.period, 100), ...(imageUrl && imageAlt ? { imageUrl, imageAlt } : {}) }];
   });
 }
 
@@ -154,10 +162,9 @@ export function normalizePublicContent(payload) {
   };
 }
 
+// Chooses the configured or default same-origin content feed path.
 export function publicContentEndpoint() {
-  let endpoint = import.meta.env?.VITE_PUBLIC_CONTENT_FEED_ENDPOINT;
-  if (!endpoint && import.meta.env?.VITE_LOCAL_HOME_CONTENT === 'true') {
-    endpoint = '/api/public-content';
-  }
+  // Fetch reviewed results from the same-origin API even in builds without a Vite override.
+  const endpoint = import.meta.env?.VITE_PUBLIC_CONTENT_FEED_ENDPOINT || '/api/public-content';
   return sameOriginFeedPath(endpoint, window.location.origin);
 }

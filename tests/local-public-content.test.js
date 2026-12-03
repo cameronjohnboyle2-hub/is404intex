@@ -1,3 +1,4 @@
+// Local PostgreSQL integration checks for approved public-feed filtering and media sanitization.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
@@ -17,7 +18,7 @@ test('shared public feed filters local results and sanitizes reviewed media', as
   try {
     const staff = await database.query(`
       SELECT staff_id FROM srca_demo.staff
-      WHERE staff_access_active = true
+      WHERE staff_access_active = true AND staff_id LIKE 'LOCAL-STAFF-%' -- seeded staff only; other tests create and delete short-lived staff
       ORDER BY staff_id LIMIT 1
     `);
     assert.equal(staff.rowCount, 1, 'An existing active fictional staff member is required');
@@ -55,7 +56,7 @@ test('shared public feed filters local results and sanitizes reviewed media', as
       `, [randomUUID(), staff.rows[0].staff_id, status]);
 
       await database.query(`
-        INSERT INTO srca_demo.local_field_test_detail (
+        INSERT INTO srca_demo.field_entry_detail (
           field_entry_id, client_id, request_hash, title, community, site,
           participant_reference, notes, amount, participant_consent,
           involves_child, guardian_consent, public_share, people_in_media
@@ -63,6 +64,15 @@ test('shared public feed filters local results and sanitizes reviewed media', as
           'Private site marker', 'Private person marker', 'Private notes marker',
           500, true, $3, $4, $5, false)
       `, [record.rows[0].field_entry_id, randomUUID(), child, guardian, share]);
+      // Recorded permissions (not old checkboxes): one to record, one to share anonymously.
+      for (const [purpose, granted] of [['record_activity', true], ['share_anonymous_result', share]]) {
+        await database.query(`
+          INSERT INTO srca_demo.consent (consent_id, field_entry_id, purpose, origin, subject_ref, guardian_required,
+            guardian_ref, recorded_by_staff_id, decision, recorded_at, method)
+          VALUES ($1, $2, $3, 'recorded', 'QA-REF', $4, $5, $6, $7, now(), 'verbal')`,
+          [randomUUID(), record.rows[0].field_entry_id, purpose, child, guardian ? 'QA-GUARDIAN' : null,
+            staff.rows[0].staff_id, granted ? 'granted' : 'declined']);
+      }
     }
 
     await addEntry('approved', true, false, false);

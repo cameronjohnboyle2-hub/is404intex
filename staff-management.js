@@ -97,10 +97,11 @@ module.exports = function staffManagement(express, pool, requireAdmin, sameOrigi
         VALUES ($1,$2,$3) ON CONFLICT (staff_id) DO UPDATE
         SET password_salt=$2,password_hash=$3,password_changed_at=now()
       `, [id, password.salt, password.hash]);
+      // The details say only that a password was set; the password itself is never logged.
       await client.query(`
-        INSERT INTO srca_demo.audit_log (audit_id,actor_staff_id,action,entity_type,entity_id,occurred_at)
-        VALUES ($1,$2,$3,'staff',$4,now())
-      `, [randomUUID(), req.localStaff.staff_id, creating ? 'staff_created' : 'staff_updated', id]);
+        INSERT INTO srca_demo.audit_log (audit_id,actor_staff_id,action,entity_type,entity_id,occurred_at,details)
+        VALUES ($1,$2,$3,'staff',$4,now(),$5)
+      `, [randomUUID(), req.localStaff.staff_id, creating ? 'staff_created' : 'staff_updated', id, JSON.stringify({ passwordSet: Boolean(password) })]);
       await client.query('COMMIT');
       if (!creating) invalidateSessions(id);
       res.status(creating ? 201 : 200).json({ id, sessionChanged: !creating && id === req.localStaff.staff_id });

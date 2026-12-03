@@ -1,3 +1,4 @@
+// IS 403: Admin React screen for private approved-only capture metrics; gated before load by capture.report.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useApp } from '../context.jsx';
 import { captureApi } from './api.js';

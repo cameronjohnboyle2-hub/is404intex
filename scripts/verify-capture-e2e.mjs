@@ -1,3 +1,4 @@
+// IS 403: Orchestrator-only browser verifier for capture and the Website demo on disposable PostgreSQL.
 // Real-browser end-to-end verification of the Minimum Reviewable Demo + offline capture lifecycle
 // against Express + local disposable PostgreSQL on an unused loopback port (4321).
 import assert from 'node:assert/strict';

@@ -1,3 +1,4 @@
+// Local database and HTTP check that staff results and public counts expose only approved aggregate data.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
@@ -38,7 +39,7 @@ test('local field review feeds staff results and public counts without private d
     assert.equal((await call('/staff/public-results','GET',undefined,false)).status,401);
     const before = await call('/staff/public-results');
     assert.equal(before.status,200);
-    const makeEntry = share => ({clientId:randomUUID(),type:'school_fee',title:'QA local result',community:'Private community marker',site:'Private site marker',visitDate:'2026-12-02',participantReference:'Private reference marker',notes:'Private note marker',amount:30,involvesChild:false,consent:{participant:true,guardian:false,publicShare:share},peopleInMedia:[],privateEvidence:[]});
+    const makeEntry = share => ({clientId:randomUUID(),type:'school_fee',title:'QA local result',community:'Private community marker',site:'Private site marker',visitDate:'2026-12-02',participantReference:'Private reference marker',notes:'Private note marker',amount:30,involvesChild:false,consent:{participant:true,guardian:false,publicShare:share,method:'verbal',subjectRef:'QA-REF'},peopleInMedia:[],privateEvidence:[]});
     for (const share of [true,false]) {
       const entry = makeEntry(share);
       const created = await call('/staff/field-entries','POST',entry);

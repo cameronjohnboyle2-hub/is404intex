@@ -18,6 +18,7 @@ test('local HTTPS server: authentication, inquiry follow-up, permissions and dat
   let child;
   const fixtureStaffIds = [`${marker}-admin`, `${marker}-editor`];
   let output = '';
+  const startedAt = new Date();
   let inquiryId;
   const port = Number(process.env.LOCAL_SERVER_TEST_PORT || 3447);
   const origin = `https://127.0.0.1:${port}`;
@@ -102,7 +103,7 @@ test('local HTTPS server: authentication, inquiry follow-up, permissions and dat
     });
     await t.test('Admin inquiry workflow persists; Editors cannot mutate unassigned inquiries', async () => {
       const scopedExport = await request('/api/staff/inquiries-export', { cookie: staffCookie });
-      assert.equal(scopedExport.status, 200); assert.ok(!scopedExport.text.includes(email));
+      assert.equal(scopedExport.status, 403, 'Only an Admin may download the CSV');
       assert.equal((await request('/api/staff/assignable-staff', { cookie: staffCookie })).status, 403);
       for (const [route, method, body] of [
         [`/api/staff/inquiries/${inquiryId}/assign`, 'POST', { staffId: staff.staff_id }],
@@ -122,8 +123,28 @@ test('local HTTPS server: authentication, inquiry follow-up, permissions and dat
       const csv = await request('/api/staff/inquiries-export', { cookie: adminCookie });
       assert.equal(csv.status, 200); assert.ok(csv.text.includes(email)); assert.ok(csv.text.includes("'=QA spreadsheet formula"));
     });
+    await t.test('sign-in, failed sign-in, export and sign-out are logged with verified actors only', async () => {
+      const events = async (action, actor) => (await pool.query(
+        'SELECT actor_staff_id, entity_id, details FROM srca_demo.audit_log WHERE action=$1 AND occurred_at >= $2 AND ($3::text IS NULL OR actor_staff_id=$3)', [action, startedAt, actor])).rows;
+      assert.equal((await events('sign_in', admin.staff_id)).length, 1);
+      assert.equal((await events('sign_in', staff.staff_id)).length, 1);
+      const failed = await events('sign_in_failed', null);
+      assert.ok(failed.length >= 1);
+      assert.ok(failed.every(row => row.actor_staff_id === null), 'failed sign-ins are never attributed to an employee');
+      assert.ok(!JSON.stringify(failed).includes(admin.email) && !JSON.stringify(failed).includes('invalid'), 'no email or password in the event');
+      const exported = await events('inquiries_exported', admin.staff_id);
+      assert.equal(exported.length, 1, 'the CSV export is logged once, for the Admin');
+      assert.ok(!(await events('inquiries_exported', staff.staff_id)).length);
+      // Admin Activity log: Admin only, filterable and paged.
+      assert.equal((await request('/api/staff/activity', { cookie: staffCookie })).status, 403);
+      const log = await request(`/api/staff/activity?action=sign_in&employee=${admin.staff_id}&pageSize=5`, { cookie: adminCookie });
+      assert.equal(log.status, 200); assert.equal(log.json.total, 1); assert.equal(log.json.items[0].employeeId, admin.staff_id);
+      assert.equal((await request('/api/staff/activity?from=bad', { cookie: adminCookie })).status, 400);
+    });
     await t.test('logout invalidates session', async () => {
       assert.equal((await request('/auth/logout', { method: 'POST', cookie: adminCookie })).status, 200);
+      await new Promise(resolve => setTimeout(resolve, 200));
+      assert.equal((await pool.query("SELECT 1 FROM srca_demo.audit_log WHERE action='sign_out' AND actor_staff_id=$1", [admin.staff_id])).rowCount, 1);
       assert.equal((await request('/auth/me', { cookie: adminCookie })).status, 401);
       assert.equal((await request('/api/staff/inquiries', { cookie: adminCookie })).status, 401);
     });
@@ -139,6 +160,7 @@ test('local HTTPS server: authentication, inquiry follow-up, permissions and dat
       await client.query('DELETE FROM srca_demo.inquiry WHERE inquiry_id=$1 AND inquiry_email=$2', [id, email]);
     }
     await client.query('DELETE FROM srca_demo.audit_log WHERE actor_staff_id=ANY($1::text[])', [fixtureStaffIds]);
+    await client.query("DELETE FROM srca_demo.audit_log WHERE action='sign_in_failed' AND actor_staff_id IS NULL AND occurred_at >= $1", [startedAt]);
     await client.query('DELETE FROM srca_demo.staff WHERE staff_id=ANY($1::text[])', [fixtureStaffIds]);
     await client.query('COMMIT'); } catch (error) { await client.query('ROLLBACK'); throw error; }
     finally { client.release(); await pool.end(); }

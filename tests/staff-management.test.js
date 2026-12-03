@@ -1,4 +1,5 @@
 // Full local HTTP integration test. Creates only uniquely named fictional staff/inquiries.
+// Exercises staff lifecycle and inquiry ownership through the authenticated server routes.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
@@ -110,8 +111,9 @@ test('Admin staff lifecycle and Editor inquiry ownership are enforced end to end
     assert.equal((await request(`/api/staff/inquiries/${unrelated}`, { method: 'PATCH', cookie: editorCookie, body: { status: 'responded' } })).status, 403);
     assert.equal((await request(`/api/staff/inquiries/${own}`, { method: 'PATCH', cookie: editorCookie, body: { status: 'responded' } })).status, 204);
     const csv = await request('/api/staff/inquiries-export', { cookie: editorCookie });
-    assert.equal(csv.status, 200); assert(csv.text.includes(prefix + '-owned')); assert(!csv.text.includes(prefix + '-unrelated'));
+    assert.equal(csv.status, 403, 'Only an Admin may download the CSV');
     assert.equal((await request('/api/staff/inquiries-export', { cookie: viewerCookie })).status, 403);
+    assert.equal((await request('/api/staff/inquiries-export', { cookie: admin })).status, 200);
     assert.equal((await assign(own, other.id, editorCookie)).status, 403);
     const visible = await request('/api/staff/inquiries', { cookie: editorCookie });
     assert(visible.json.items.some(item => item.id === own));
@@ -155,10 +157,11 @@ test('Admin staff lifecycle and Editor inquiry ownership are enforced end to end
     assert.equal(privateOwn.notes, 'PRIVATE-QA-NOTES');
     const adminField = await request('/api/staff/field-entries', { method: 'POST', cookie: admin, body: fieldBody('-field-admin') });
     assert.equal(adminField.status, 201); const ownAdminField = adminField.json.item.id;
-    assert.equal((await review(ownAdminField, admin)).status, 403, 'Admins cannot approve their own field work');
+    // Unapproved Admin work stays hidden from Editors; policy (Dec 2 2026): an Admin may approve their own field work.
     assert.equal((await request('/api/staff/field-entries', { cookie: editorCookie })).json.items.some(item => item.id === ownAdminField), false);
+    assert.equal((await review(ownAdminField, admin)).status, 204, 'Admins may approve their own field work');
     const reviewer = await create('reviewer', 'Admin'); const reviewerCookie = await login(reviewer.email);
-    assert.equal((await review(ownAdminField, reviewerCookie)).status, 204);
+    assert.equal((await review(ownAdminField, reviewerCookie)).status, 409, 'A decided record cannot be decided twice');
     assert.equal((await request('/api/staff/media/story/review', { method: 'POST', cookie: editorCookie, body: { confirmed: true } })).status, 403);
     const viewerMedia = await request('/api/staff/media', { cookie: viewerCookie });
     assert.equal(viewerMedia.status, 200);
@@ -168,9 +171,14 @@ test('Admin staff lifecycle and Editor inquiry ownership are enforced end to end
     assert.equal((await request('/api/staff/users/' + editor.id, { method: 'DELETE', cookie: admin })).status, 409);
     assert.equal((await request('/api/staff/users/' + editor.id, { method: 'PATCH', cookie: admin, body: { ...editor, password: '', active: false } })).status, 200);
     assert.equal((await request('/auth/password', { method: 'POST', body: { email: editor.email, password: newPassword } })).status, 401);
-    assert.equal((await request('/api/staff/users/' + viewer.id, { method: 'DELETE', cookie: admin })).status, 204);
+    // The viewer signed in, so the audit log now names them and they can only be deactivated (history is kept).
+    assert.equal((await request('/api/staff/users/' + viewer.id, { method: 'DELETE', cookie: admin })).status, 409);
+    assert.equal((await request('/api/staff/users/' + viewer.id, { method: 'PATCH', cookie: admin, body: { ...viewer, password: '', active: false } })).status, 200);
     assert.equal((await request('/auth/me', { cookie: viewerCookie })).status, 401);
-    assert.equal((await pool.query('SELECT * FROM srca_demo.staff_login_credentials WHERE staff_id=$1', [viewer.id])).rowCount, 0);
+    // Someone who never signed in or acted has no history and can be removed with their credentials.
+    const neverSignedIn = await create('never', 'Viewer');
+    assert.equal((await request('/api/staff/users/' + neverSignedIn.id, { method: 'DELETE', cookie: admin })).status, 204);
+    assert.equal((await pool.query('SELECT * FROM srca_demo.staff_login_credentials WHERE staff_id=$1', [neverSignedIn.id])).rowCount, 0);
   } finally {
     if (child && child.exitCode === null) { child.kill('SIGTERM'); await once(child, 'exit'); }
     const client = await pool.connect();
@@ -183,8 +191,8 @@ test('Admin staff lifecycle and Editor inquiry ownership are enforced end to end
       await client.query('DELETE FROM srca_demo.inquiry_support_interest WHERE inquiry_id=ANY($1::text[])', [inquiries]);
       await client.query('DELETE FROM srca_demo.inquiry_removal_request WHERE inquiry_id=ANY($1::text[])', [inquiries]);
       await client.query('DELETE FROM srca_demo.inquiry WHERE inquiry_id=ANY($1::text[])', [inquiries]);
-      const fields = (await client.query('SELECT field_entry_id FROM srca_demo.local_field_test_detail WHERE client_id LIKE $1', [prefix + '%'])).rows.map(row => row.field_entry_id);
-      await client.query('DELETE FROM srca_demo.local_field_test_detail WHERE field_entry_id=ANY($1::bigint[])', [fields]);
+      const fields = (await client.query('SELECT field_entry_id FROM srca_demo.field_entry_detail WHERE client_id LIKE $1', [prefix + '%'])).rows.map(row => row.field_entry_id);
+      await client.query('DELETE FROM srca_demo.field_entry_detail WHERE field_entry_id=ANY($1::bigint[])', [fields]);
       await client.query('DELETE FROM srca_demo.field_entry WHERE field_entry_id=ANY($1::bigint[])', [fields]);
       await client.query('DELETE FROM srca_demo.staff WHERE staff_id=ANY($1::text[])', [staffIds]);
       await client.query('COMMIT');

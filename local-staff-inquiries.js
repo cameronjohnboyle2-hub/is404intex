@@ -1,3 +1,4 @@
+// Authenticated inquiry workflows scope edits to owners, reserve global actions for Admins, and expose notification previews.
 const { sendError, databaseError, recordId } = require('./api-errors');
 // Staff inquiry workflows use the authenticated staff identity supplied by access middleware.
 const { randomBytes } = require('node:crypto');
@@ -62,6 +63,7 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
   }
 
   async function checkOwnership(client, req, lock = true) {
+    // Lock and recheck ownership before a non-Admin changes an inquiry.
     const result = await client.query(`
       SELECT inquiry_owner_staff_id FROM srca_demo.inquiry WHERE inquiry_id=$1
       ${lock ? 'FOR UPDATE' : ''}
@@ -117,6 +119,11 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
       const header = ['Name', 'Email', 'Phone', 'Organization', 'Region', 'Country', 'Program', 'Message', 'Received', 'Responded', 'Owner'];
       const lines = [header, ...rows.map(inquiryCsvRow)];
       const csv = lines.map(line => line.map(escapeCsvCell).join(',')).join('\r\n');
+      // Record the export before the data leaves the server. "Generated" means the file was produced
+      // and served to this employee; it is not proof the whole download arrived. If the event cannot be
+      // saved, nothing is released.
+      await require('./audit').writeAudit(pool, { actorId: req.localStaff.staff_id, action: 'inquiries_exported',
+        entityType: 'inquiry_export', entityId: 'csv', details: { rows: rows.length, scope: isAdmin(req) ? 'all' : 'owned' } });
       res.set({
         'Cache-Control': 'no-store',
         'Content-Disposition': 'attachment; filename="local-inquiries.csv"',

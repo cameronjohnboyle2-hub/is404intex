@@ -1,4 +1,4 @@
-// Express router for configurable adaptive field capture (/api/staff/capture).
+// IS 403: Express API router for configurable adaptive field capture, mounted only behind authenticated staff capability gates.
 // Keeps private answers/notes isolated from public feeds, legacy local_field_test_detail,
 // logs, and audit details strings.
 const { randomUUID } = require('node:crypto');
@@ -49,6 +49,17 @@ function formatNumberResult(raw) {
   const str = String(raw).trim();
   if (!str.includes('.')) return str;
   return str.replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '');
+}
+
+// IS 403: Keep capture schema/ACL failures distinct and sanitized for the private offline client.
+function captureDatabaseError(res, error, fallback) {
+  if (['42P01', '42703', '42501'].includes(error?.code)) {
+    return res.status(503).set('Cache-Control', 'no-store').json({
+      error: 'The capture database is unavailable or needs setup.',
+      code: 'CAPTURE_UNAVAILABLE',
+    });
+  }
+  return databaseError(res, error || {}, fallback);
 }
 
 async function writeAudit(client, actorStaffId, action, entityType, entityId, details = null) {
@@ -104,15 +115,15 @@ module.exports = function createCaptureRouter(express, pool, access, isSameOrigi
     next();
   });
 
-  // Voice endpoints attach first with their own route-scoped raw 100 KiB parser.
-  attachVoiceRoutes(router, express, pool, requireUse, isSameOrigin);
-
   router.use((req, res, next) => {
     if (req.method !== 'GET' && !isSameOrigin(req, req.headers.origin)) {
       return sendError(res, 403, 'Request origin could not be verified.');
     }
     next();
   });
+
+  // IS 403: Mount route-scoped voice parsers only after origin validation and before catalog/business routes.
+  attachVoiceRoutes(router, express, pool, requireUse, isSameOrigin);
 
   // ── Field Catalog ─────────────────────────────────────────────────────────────
   router.get('/catalog', requireUse, async (_req, res) => {
@@ -132,7 +143,7 @@ module.exports = function createCaptureRouter(express, pool, access, isSameOrigi
         .sort((a, b) => a.title.localeCompare(b.title));
       res.json({ items });
     } catch (error) {
-      databaseError(res, error, 'Could not load form catalog.');
+      captureDatabaseError(res, error, 'Could not load form catalog.');
     }
   });
 
@@ -187,7 +198,7 @@ module.exports = function createCaptureRouter(express, pool, access, isSameOrigi
       });
       res.json({ items });
     } catch (error) {
-      databaseError(res, error, 'Could not load form templates.');
+      captureDatabaseError(res, error, 'Could not load form templates.');
     }
   });
 
@@ -244,7 +255,7 @@ module.exports = function createCaptureRouter(express, pool, access, isSameOrigi
         },
       });
     } catch (error) {
-      databaseError(res, error, 'Could not load form template details.');
+      captureDatabaseError(res, error, 'Could not load form template details.');
     }
   });
 
@@ -325,7 +336,7 @@ module.exports = function createCaptureRouter(express, pool, access, isSameOrigi
       });
     } catch (error) {
       if (client) await client.query('ROLLBACK').catch(() => {});
-      databaseError(res, error, 'Could not create form template.');
+      captureDatabaseError(res, error, 'Could not create form template.');
     } finally {
       if (client) client.release();
     }
@@ -426,7 +437,7 @@ module.exports = function createCaptureRouter(express, pool, access, isSameOrigi
       res.json({ item: formatVersionItem(savedRow) });
     } catch (error) {
       if (client) await client.query('ROLLBACK').catch(() => {});
-      databaseError(res, error, 'Could not save template draft.');
+      captureDatabaseError(res, error, 'Could not save template draft.');
     } finally {
       if (client) client.release();
     }
@@ -525,7 +536,7 @@ module.exports = function createCaptureRouter(express, pool, access, isSameOrigi
       });
     } catch (error) {
       if (client) await client.query('ROLLBACK').catch(() => {});
-      databaseError(res, error, 'Could not publish template.');
+      captureDatabaseError(res, error, 'Could not publish template.');
     } finally {
       if (client) client.release();
     }
@@ -554,7 +565,7 @@ module.exports = function createCaptureRouter(express, pool, access, isSameOrigi
       res.json({ item: { id: row.id, slug: row.slug, archivedAt: row.archived_at } });
     } catch (error) {
       if (client) await client.query('ROLLBACK').catch(() => {});
-      databaseError(res, error, 'Could not archive form template.');
+      captureDatabaseError(res, error, 'Could not archive form template.');
     } finally {
       if (client) client.release();
     }
@@ -654,7 +665,7 @@ module.exports = function createCaptureRouter(express, pool, access, isSameOrigi
       });
     } catch (error) {
       if (client) await client.query('ROLLBACK').catch(() => {});
-      databaseError(res, error, 'Could not save capture submission.');
+      captureDatabaseError(res, error, 'Could not save capture submission.');
     } finally {
       if (client) client.release();
     }
@@ -763,7 +774,7 @@ module.exports = function createCaptureRouter(express, pool, access, isSameOrigi
         nextCursor,
       });
     } catch (error) {
-      databaseError(res, error, 'Could not load field capture records.');
+      captureDatabaseError(res, error, 'Could not load field capture records.');
     }
   });
 
@@ -812,7 +823,7 @@ module.exports = function createCaptureRouter(express, pool, access, isSameOrigi
         },
       });
     } catch (error) {
-      databaseError(res, error, 'Could not load capture record.');
+      captureDatabaseError(res, error, 'Could not load capture record.');
     }
   });
 
@@ -916,7 +927,7 @@ module.exports = function createCaptureRouter(express, pool, access, isSameOrigi
       });
     } catch (error) {
       if (client) await client.query('ROLLBACK').catch(() => {});
-      databaseError(res, error, 'Could not save review decision.');
+      captureDatabaseError(res, error, 'Could not save review decision.');
     } finally {
       if (client) client.release();
     }
@@ -1094,7 +1105,7 @@ module.exports = function createCaptureRouter(express, pool, access, isSameOrigi
       `);
       res.json({ items: result.rows.map(formatMetricCard) });
     } catch (error) {
-      databaseError(res, error, 'Could not load metrics.');
+      captureDatabaseError(res, error, 'Could not load metrics.');
     }
   });
 
@@ -1117,7 +1128,7 @@ module.exports = function createCaptureRouter(express, pool, access, isSameOrigi
       const buckets = await runMetricAggregate(pool, check.normalized, registry, win.from, win.to);
       res.json({ item: { metricId: null, from: win.from, to: win.to, buckets } });
     } catch (error) {
-      databaseError(res, error, 'Could not preview metric.');
+      captureDatabaseError(res, error, 'Could not preview metric.');
     }
   });
 
@@ -1151,7 +1162,7 @@ module.exports = function createCaptureRouter(express, pool, access, isSameOrigi
       res.status(201).json({ item: formatMetricCard({ ...ins.rows[0], template_title: registry.latestPublished.title }) });
     } catch (error) {
       if (client) await client.query('ROLLBACK').catch(() => {});
-      databaseError(res, error, 'Could not create metric card.');
+      captureDatabaseError(res, error, 'Could not create metric card.');
     } finally {
       if (client) client.release();
     }
@@ -1195,7 +1206,7 @@ module.exports = function createCaptureRouter(express, pool, access, isSameOrigi
       res.json({ item: formatMetricCard({ ...upd.rows[0], template_title: registry.latestPublished?.title }) });
     } catch (error) {
       if (client) await client.query('ROLLBACK').catch(() => {});
-      databaseError(res, error, 'Could not update metric card.');
+      captureDatabaseError(res, error, 'Could not update metric card.');
     } finally {
       if (client) client.release();
     }
@@ -1224,7 +1235,7 @@ module.exports = function createCaptureRouter(express, pool, access, isSameOrigi
       res.json({ item: formatMetricCard(row) });
     } catch (error) {
       if (client) await client.query('ROLLBACK').catch(() => {});
-      databaseError(res, error, 'Could not archive metric card.');
+      captureDatabaseError(res, error, 'Could not archive metric card.');
     } finally {
       if (client) client.release();
     }
@@ -1249,7 +1260,7 @@ module.exports = function createCaptureRouter(express, pool, access, isSameOrigi
       const buckets = await runMetricAggregate(pool, metricDef, registry, win.from, win.to);
       res.json({ item: { metricId: mRow.id, from: win.from, to: win.to, buckets } });
     } catch (error) {
-      databaseError(res, error, 'Could not calculate metric results.');
+      captureDatabaseError(res, error, 'Could not calculate metric results.');
     }
   });
 
@@ -1347,7 +1358,7 @@ module.exports = function createCaptureRouter(express, pool, access, isSameOrigi
         nextCursor,
       });
     } catch (error) {
-      databaseError(res, error, 'Could not load contributing metric records.');
+      captureDatabaseError(res, error, 'Could not load contributing metric records.');
     }
   });
 

@@ -1,3 +1,4 @@
+// Local inquiry routes validate public submissions and provide fictional impact data from PostgreSQL.
 const { sendError, databaseError } = require('./api-errors');
 // Local-only proof of the inquiry-to-PostgreSQL workflow.
 const { createApplicationPool, applicationConnectionOptions } = require('./database/connection');
@@ -17,6 +18,7 @@ function localInquiryRouter(express, { pool: injectedPool } = {}) {
   const router = express.Router();
   const submissionWindows = new Map();
   function protectSubmission(req, res, next) {
+    // Check origin and rate limits before accepting untrusted contact details.
     // A browser form must submit to its own origin; never trust forwarded headers.
     let origin;
     try { origin = new URL(req.get('origin')); } catch {}
@@ -40,20 +42,59 @@ function localInquiryRouter(express, { pool: injectedPool } = {}) {
     }
     next();
   }
-  // Only projects explicitly marked published and map-visible may appear here.
+  // Only explicitly published project/business details and generalized,
+  // map-visible locations may appear here. Text stays private until published.
   router.get('/public/impact', async (_req, res) => {
     try {
-      const { rows } = await pool.query(`SELECT project_id, project_name, project_summary,
+      const projects = await pool.query(`SELECT project_id, project_name, project_summary,
           map_location_name, map_latitude, map_longitude
         FROM srca_demo.project
         WHERE project_publication_status = 'published' AND map_visible = true
           AND map_location_name IS NOT NULL AND map_latitude IS NOT NULL AND map_longitude IS NOT NULL
+          AND map_latitude BETWEEN -12.3 AND -6.1
+          AND map_longitude BETWEEN 155.2 AND 167.8
         ORDER BY project_name, project_id`);
-      res.set('Cache-Control', 'no-store').json({ items: rows.map((row) => ({
-        id: row.project_id, type: 'project', title: row.project_name,
-        summary: row.project_summary || '', approved: true, visibility: 'public',
+      const businesses = await pool.query(`
+        SELECT b.map_business_id, b.map_business_name, b.map_location_name,
+               b.map_latitude, b.map_longitude, profile.summary
+        FROM srca_demo.business b
+        JOIN LATERAL (
+          SELECT c.content_live_text AS summary
+          FROM srca_demo.content c
+          WHERE c.content_business_id = b.map_business_id
+            AND c.content_type = 'text'
+            AND c.content_publication_state = 'published'
+            AND c.content_published_at IS NOT NULL
+            AND c.content_withdrawn_at IS NULL
+            AND nullif(trim(c.content_live_text), '') IS NOT NULL
+          ORDER BY c.content_published_at DESC, c.content_id
+          LIMIT 1
+        ) profile ON true
+        WHERE b.map_visible = true
+          AND nullif(trim(b.map_location_name), '') IS NOT NULL
+          AND b.map_latitude BETWEEN -12.3 AND -6.1
+          AND b.map_longitude BETWEEN 155.2 AND 167.8
+        ORDER BY b.map_business_name, b.map_business_id`);
+      // An approved photo is included only while every publication and permission gate passes.
+      const photoFor = async (kind, id) => {
+        const photo = await require('./local-photos').readPublicSlotPhoto(pool, kind, id);
+        return photo ? { imageUrl: photo.url, imageAlt: photo.alt } : {};
+      };
+      for (const row of projects.rows) row.photoFields = await photoFor('project', row.project_id);
+      for (const row of businesses.rows) row.photoFields = await photoFor('business', row.map_business_id);
+      const items = [
+        ...projects.rows.map((row) => ({
+          id: `project/${row.project_id}`, type: 'project', title: row.project_name,
+        summary: row.project_summary || '', approved: true, visibility: 'public', ...row.photoFields,
         location: { label: row.map_location_name, latitude: Number(row.map_latitude), longitude: Number(row.map_longitude) },
-      })) });
+        })),
+        ...businesses.rows.map((row) => ({
+          id: `business/${row.map_business_id}`, type: 'business', title: row.map_business_name,
+          summary: row.summary, approved: true, visibility: 'public', ...row.photoFields,
+          location: { label: row.map_location_name, latitude: Number(row.map_latitude), longitude: Number(row.map_longitude) },
+        })),
+      ];
+      res.set('Cache-Control', 'no-store').json({ items });
     } catch (error) {
       console.error('Local impact feed failed:', error.code || 'DATABASE_ERROR');
       sendError(res, 503, 'Impact feed unavailable.');
@@ -90,6 +131,11 @@ function localInquiryRouter(express, { pool: injectedPool } = {}) {
         // Serialize retries; the audit stores a hash, never another copy of the message.
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [id]);
         const existing = await client.query('SELECT inquiry_id FROM srca_demo.inquiry WHERE inquiry_id=$1', [id]);
+        if (!existing.rowCount) {
+          // Deleted by an Admin: a late retry of the same submission must not re-create it.
+          const deleted = await client.query("SELECT 1 FROM srca_demo.audit_log WHERE entity_type='inquiry' AND entity_id=$1 AND action='permanent_delete'", [id]);
+          if (deleted.rowCount) { await client.query('ROLLBACK'); return res.status(201).json({ id }); }
+        }
         if (existing.rowCount) {
           const matching = await client.query(`
             SELECT audit_id FROM srca_demo.audit_log

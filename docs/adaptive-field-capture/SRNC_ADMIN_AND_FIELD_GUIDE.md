@@ -22,9 +22,9 @@ One-page guide for staff using the internal adaptive field capture beta (`/staff
 ## 2. How to Prepare a Phone & Capture Offline Visits (Field Staff)
 
 1. While connected to mobile data or Wi-Fi, sign in at `/staff/sign-in` and open **Field app** (`/staff/field/`).
-2. Tap **Prepare for offline** on the home screen. Wait until all three checks pass and the status says **Ready for field visits** (form definitions cached, app shell cached by the Service Worker, and phone database verified).
+2. Tap **Prepare for offline** on the home screen. Wait until all three checks pass and the status says **Ready for field visits** (form definitions cached, app shell cached by the Service Worker, and phone database verified). Keep this signed-in capture tab open while offline; the server-side feature flag cannot be checked by a cold offline reload.
 3. In the field (even with **zero signal / airplane mode**):
-   - Reopen `/staff/field/` or `/staff/field/capture/`.
+   - Continue in the already-open, authorized capture workspace. If the browser is restarted or the page is cold-reloaded without connectivity, reconnect and sign in again before opening capture.
    - Tap **Fill out a form**, pick the form (e.g., **Water & WASH**), check the pre-filled Solomon Islands calendar date (`Pacific/Guadalcanal`), enter answers, and optionally add a note. Drafts save automatically on the phone.
    - Or tap **Take a note** for a quick visit reminder note.
    - Tap **Review entry** and then **Confirm & save to phone**. The status updates to **Saved on this phone**.

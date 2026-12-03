@@ -1,3 +1,4 @@
+// Component tests for fictional IndexedDB workflows, offline persistence, and consent-aware previews.
 import React from "react";
 import { expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";

@@ -1,0 +1,192 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Recreates the foundational public VPC network used by the SR&C staging
+  Elastic Beanstalk environment in us-east-2. This stack does not create or
+  modify an Elastic Beanstalk environment, load balancer, EC2 instances, or database.
+
+Resources:
+  # Creates the 10.20.0.0/16 network with DNS support and hostnames enabled.
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.20.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+        - Key: Name
+          Value: !Sub '${AWS::StackName}-vpc'
+        - Key: Project
+          Value: Solomon Rise and Care
+
+  # Public subnet in the first available AZ; instances receive public IPv4 addresses at launch.
+  PublicSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.20.0.0/24
+      AvailabilityZone:
+        Fn::Select:
+          - 0
+          - Fn::GetAZs: ''
+      MapPublicIpOnLaunch: true
+      Tags:
+        - Key: Name
+          Value: !Sub '${AWS::StackName}-public-a'
+
+  # Second public subnet in a separate selected AZ for multi-AZ network placement.
+  PublicSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.20.1.0/24
+      AvailabilityZone:
+        Fn::Select:
+          - 1
+          - Fn::GetAZs: ''
+      MapPublicIpOnLaunch: true
+      Tags:
+        - Key: Name
+          Value: !Sub '${AWS::StackName}-public-b'
+
+  # Provides the VPC's internet attachment; the dependent default route waits for this attachment.
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags:
+        - Key: Name
+          Value: !Sub '${AWS::StackName}-igw'
+
+  # Attaches the gateway to the VPC before public routing is established.
+  InternetGatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Vpc
+      InternetGatewayId: !Ref InternetGateway
+
+  # Shared route table for both public subnets.
+  PublicRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - Key: Name
+          Value: !Sub '${AWS::StackName}-public-routes'
+
+  # Sends IPv4 default traffic through the attached Internet Gateway.
+  DefaultPublicRoute:
+    Type: AWS::EC2::Route
+    DependsOn: InternetGatewayAttachment
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+
+  # Associates subnet A with the shared public route table.
+  PublicSubnetARouteAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      SubnetId: !Ref PublicSubnetA
+
+  # Associates subnet B with the shared public route table.
+  PublicSubnetBRouteAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      SubnetId: !Ref PublicSubnetB
+
+  # Allows public HTTP and HTTPS to the future load balancer; the template does not create that balancer.
+  LoadBalancerSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow public HTTP and HTTPS traffic to a load balancer.
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - Description: Public HTTP (Cloudflare redirects visitors to HTTPS).
+          IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+        - Description: Public HTTPS.
+          IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+      SecurityGroupEgress:
+        - Description: Allow load balancer connections to targets and health checks.
+          IpProtocol: -1
+          CidrIp: 0.0.0.0/0
+      Tags:
+        - Key: Name
+          Value: !Sub '${AWS::StackName}-load-balancer-sg'
+
+  # Allows application and health-check HTTP only from the load balancer security group.
+  InstanceSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow application HTTP traffic only from the load balancer security group.
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - Description: Application and health-check traffic from the load balancer.
+          IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          SourceSecurityGroupId: !GetAtt LoadBalancerSecurityGroup.GroupId
+      SecurityGroupEgress:
+        - Description: Allow instances to reach external services through the Internet Gateway.
+          IpProtocol: -1
+          CidrIp: 0.0.0.0/0
+      Tags:
+        - Key: Name
+          Value: !Sub '${AWS::StackName}-instances-sg'
+
+Outputs:
+  # Exposes the created VPC identifier for environment configuration.
+  VpcId:
+    Description: ID of the recreated VPC.
+    Value: !Ref Vpc
+
+  # Reports the fixed VPC address range.
+  VpcCidr:
+    Description: VPC IPv4 range.
+    Value: 10.20.0.0/16
+
+  # Exposes subnet A's identifier and address range.
+  PublicSubnetAId:
+    Description: Public subnet A ID.
+    Value: !Ref PublicSubnetA
+
+  # Reports subnet A's fixed IPv4 range.
+  PublicSubnetACidr:
+    Description: Public subnet A IPv4 range.
+    Value: 10.20.0.0/24
+
+  # Exposes subnet B's identifier and address range.
+  PublicSubnetBId:
+    Description: Public subnet B ID.
+    Value: !Ref PublicSubnetB
+
+  # Reports subnet B's fixed IPv4 range.
+  PublicSubnetBCidr:
+    Description: Public subnet B IPv4 range.
+    Value: 10.20.1.0/24
+
+  # Exposes the attached Internet Gateway identifier.
+  InternetGatewayId:
+    Description: Attached Internet Gateway ID.
+    Value: !Ref InternetGateway
+
+  # Exposes the route table shared by both public subnets.
+  PublicRouteTableId:
+    Description: Route table associated with both public subnets.
+    Value: !Ref PublicRouteTable
+
+  # Exposes the security group intended for an internet-facing load balancer.
+  LoadBalancerSecurityGroupId:
+    Description: Security group for an internet-facing load balancer.
+    Value: !GetAtt LoadBalancerSecurityGroup.GroupId
+
+  # Exposes the instance group whose inbound HTTP is limited to the load balancer group.
+  InstanceSecurityGroupId:
+    Description: Security group for app instances; inbound port 80 is limited to the load balancer group.
+    Value: !GetAtt InstanceSecurityGroup.GroupId

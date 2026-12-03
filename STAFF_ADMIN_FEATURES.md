@@ -16,7 +16,7 @@ Use this file for staff admin release priorities and the [Trello Product Backlog
 | Backlog item | What to build | Priority |
 |---|---|---|
 | Find and open field submissions | List incoming school-fee and wash-station records. Filter by review status and open a record to see its details, evidence, and consent status. #69 | MH |
-| Approve or reject a field submission | Save the decision, reviewer, timestamp, and reason if rejected. Refresh the queue and dashboard count after the save. #69 | MH |
+| Approve or reject a field submission | Save the decision, reviewer, timestamp, and reason if rejected. Refresh the queue and dashboard count after the save. Only Admins can decide; an Admin may approve their own submission, and every other role needs an Admin's approval (decided December 2, 2026). #69 | MH |
 | Share approved field results with the public site | Agree on the fields the website can read. Supply approved records for public results, pillar pages, and the map. Keep receipts and private evidence inside the portal. #70 | MH |
 
 #### Inquiries and follow-up
