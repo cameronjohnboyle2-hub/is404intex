@@ -1,3 +1,4 @@
+// Authenticated inquiry workflows scope edits to owners, reserve global actions for Admins, and expose notification previews.
 const { sendError, databaseError, recordId } = require('./api-errors');
 // Staff inquiry workflows use the authenticated staff identity supplied by access middleware.
 const { randomBytes } = require('node:crypto');
@@ -62,6 +63,7 @@ module.exports = function staffInquiryRouter(express, pool, access, isSameOrigin
   }
 
   async function checkOwnership(client, req, lock = true) {
+    // Lock and recheck ownership before a non-Admin changes an inquiry.
     const result = await client.query(`
       SELECT inquiry_owner_staff_id FROM srca_demo.inquiry WHERE inquiry_id=$1
       ${lock ? 'FOR UPDATE' : ''}

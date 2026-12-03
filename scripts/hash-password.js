@@ -1,3 +1,4 @@
+// Interactive local utility for deriving a staff password hash without echoing or storing plaintext in source.
 const { randomBytes, scryptSync } = require("node:crypto");
 
 const email = process.argv[2]?.trim().toLowerCase();

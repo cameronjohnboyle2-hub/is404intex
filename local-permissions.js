@@ -30,6 +30,7 @@ const adminPermissions = {
 };
 
 function normalizeRole(databaseRole) {
+  // Collapse stored role labels to supported roles before any route grants access.
   if (typeof databaseRole !== 'string') return null;
 
   const role = databaseRole.trim().toLowerCase();
@@ -40,6 +41,7 @@ function normalizeRole(databaseRole) {
 }
 
 function permissionsForRole(databaseRole) {
+  // Return a fresh capability map so callers cannot mutate shared role definitions.
   const role = normalizeRole(databaseRole);
   if (role === 'Admin') return { ...adminPermissions };
   if (role === 'Editor') return { ...editorPermissions };
