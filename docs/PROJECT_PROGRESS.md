@@ -132,3 +132,10 @@ User decisions applied: (1) Admins may approve their own field submissions; ever
 - Tests changed to the new rule: `tests/staff-management.test.js`, `scripts/test-supabase-local.js`, `database/aws-handoff/test-supabase.js`, `database/aws-handoff/test-local.js`, `scripts/test-field-browser.js` (adds an Editor check), `frontend/staff/test/production-flows.test.jsx`. Docs updated and `database/aws-handoff/CHECKSUMS.sha256` regenerated (SQL files untouched).
 - Results: public 24 passed; staff 35 passed; local PostgreSQL 37 passed plus content test; handoff fresh-database test, both Supabase integration tests and the Supabase browser test passed; local browser test passed; both builds succeeded.
 - Needs a team heads-up: Nolan's and Lex's handoff documents previously said self-approval is denied.
+
+### Branch status and GitHub check (December 2, 2026, evening)
+
+- `origin/main` is at `d4c8933`, which this branch already contains; `origin/Website` has no content this branch lacks. This branch (`feat/pm-local-integration-20261202`) is 11 commits ahead of `main`, so landing it on `main` means a pull request from this branch into `main` (course requirement: merged feature PR). Nothing was pushed or merged.
+- The approval-rule change (Admins may approve their own submissions) is a shared-contract change under issue #1's rules; it is recorded in `AGENTS.md` (Current policy decisions) and `STAFF_ADMIN_FEATURES.md`, and still needs to be posted on issue #1 for Nolan, Lex and Cameron.
+- Open items from Nolan's `github-review-notes` branch that affect release: Editor CSV export vs requirement #32; draft vs publish-on-save in the website text editor; the dropped 10-entries offline acceptance test; local upgrade needs two schema migrations; VPC template assumes two default-subnet zones; Facebook sign-in unverified; placeholder sign-in wordmark.
+- Final retest on this code: all suites passed on local PostgreSQL and the shared Supabase test database (public 24, staff 37, local 37 plus content, fresh-database handoff test, both Supabase tests, browser tests on both databases, both builds).
