@@ -155,9 +155,7 @@ export function normalizePublicContent(payload) {
 }
 
 export function publicContentEndpoint() {
-  let endpoint = import.meta.env?.VITE_PUBLIC_CONTENT_FEED_ENDPOINT;
-  if (!endpoint && import.meta.env?.VITE_LOCAL_HOME_CONTENT === 'true') {
-    endpoint = '/api/public-content';
-  }
+  // Fetch reviewed results from the same-origin API even in builds without a Vite override.
+  const endpoint = import.meta.env?.VITE_PUBLIC_CONTENT_FEED_ENDPOINT || '/api/public-content';
   return sameOriginFeedPath(endpoint, window.location.origin);
 }
