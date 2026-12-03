@@ -1,3 +1,4 @@
+// Public-site verification uses Node.js to check public content defaults and explicit opt-in sample data. Fixtures are test evidence, not proof of deployed services.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';

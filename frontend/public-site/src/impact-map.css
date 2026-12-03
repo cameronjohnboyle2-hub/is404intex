@@ -1,3 +1,4 @@
+/* Public impact-map CSS adapts the SVG map, filters and location details to desktop and narrow screens. */
 .impact-map {
   padding: clamp(28px, 5vw, 68px) 0 clamp(48px, 7vw, 96px);
 }

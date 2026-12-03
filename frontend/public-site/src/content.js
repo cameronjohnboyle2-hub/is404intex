@@ -1,3 +1,4 @@
+// The public JavaScript content model supplies page copy and validates published feed items so missing integrations do not become invented impact claims.
 import { sameOriginFeedPath } from "./impact-map-data.js";
 import localSampleResults from './sample-results.js';
 
@@ -82,6 +83,7 @@ const content = {
   },
 };
 
+// Select fictional sample results only when the caller explicitly enables local sample mode.
 export function contentForMode(isLocalSampleMode) {
   return {
     ...content,
@@ -91,10 +93,12 @@ export function contentForMode(isLocalSampleMode) {
 
 const CONTENT_COLLECTIONS = ['projects', 'stories', 'photos', 'results'];
 
+// Trim and bound a string before exposing it as public display text.
 function cleanText(value, maxLength = 500) {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
 }
 
+// Return a safe public link or an empty string for invalid or disallowed schemes.
 function cleanPublicLink(value) {
   const candidate = cleanText(value, 1000);
   if (!candidate) return '';
@@ -107,6 +111,7 @@ function cleanPublicLink(value) {
   }
 }
 
+// Filter to approved public records and normalize their bounded display fields.
 function approvedPublicItems(items, kind) {
   if (!Array.isArray(items)) return [];
   return items.flatMap((item) => {
@@ -131,6 +136,7 @@ function approvedPublicItems(items, kind) {
  * presentation fields and intentionally drops private notes, evidence,
  * contacts, consent records, and unapproved records.
  */
+// Normalize public feed collections into supported pillars and empty defaults for missing data.
 export function normalizePublicContent(payload) {
   if (!payload || typeof payload !== 'object') {
     return { results: [], pillars: {}, homepage: { stories: [], photos: [] } };
@@ -154,6 +160,7 @@ export function normalizePublicContent(payload) {
   };
 }
 
+// Resolve an explicitly configured same-origin feed or the opt-in local content endpoint.
 export function publicContentEndpoint() {
   let endpoint = import.meta.env?.VITE_PUBLIC_CONTENT_FEED_ENDPOINT;
   if (!endpoint && import.meta.env?.VITE_LOCAL_HOME_CONTENT === 'true') {

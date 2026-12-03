@@ -1,3 +1,4 @@
+// The public React context loads approved website text and a consented hero photo while retaining catalog defaults when content cannot load.
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import catalog from '../../../public-page-sections.json';
 import { normalizeSiteContent } from './site-copy.js';
@@ -8,10 +9,12 @@ for (const page of catalog.pages) {
 }
 const SiteCopyContext = createContext({sections: {}, heroPhoto: null});
 
+// Provide normalized published copy and the hero photo to public React screens, with catalog fallbacks.
 export function SiteCopyProvider({children}) {
   const [content, setContent] = useState({sections: {}, heroPhoto: null});
   useEffect(() => {
     const controller = new AbortController();
+    // Load the published section text and hero photo and update React state after the service responds.
     async function load() {
       try {
         const response = await fetch('/api/public/site-content', {
@@ -32,6 +35,7 @@ export function SiteCopyProvider({children}) {
 }
 
 // Components provide old published-copy values only while the new feed is unavailable.
+// Return a section lookup that merges catalog defaults with normalized published text.
 export function useSiteCopy() {
   const {sections} = useContext(SiteCopyContext);
   return (pageKey, sectionKey, fallback = {}) => {
@@ -46,10 +50,12 @@ export function useSiteCopy() {
   };
 }
 
+// Read the current public hero photo from the website content context.
 export function useHeroPhoto() {
   return useContext(SiteCopyContext).heroPhoto;
 }
 
+// Render supplied text with React line breaks so text is not interpreted as HTML.
 export function LineBreaks({text}) {
   return String(text || '').split('\n').map((line, index) => (
     <React.Fragment key={index}>{index > 0 && <br/>}{line}</React.Fragment>

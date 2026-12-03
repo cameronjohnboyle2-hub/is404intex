@@ -1,3 +1,4 @@
+-- The deployment database seed uses PostgreSQL to create minimal fictional configuration and private draft text slots for a new installation; it does not create real beneficiary records or staff credentials.
 -- Minimal new-installation configuration. No copied Supabase records or passwords.
 -- New database only. Intentionally fails on duplicate IDs; do not reseed existing databases.
 BEGIN;

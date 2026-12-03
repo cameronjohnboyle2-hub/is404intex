@@ -1,3 +1,4 @@
+// Public-site verification uses Node.js to check a local public map fixture build with explicitly configured preview endpoints. Fixtures are test evidence, not proof of deployed services.
 import { build } from 'vite';
 
 process.env.VITE_PUBLIC_IMPACT_FEED_URL = '/__fixture/impact';

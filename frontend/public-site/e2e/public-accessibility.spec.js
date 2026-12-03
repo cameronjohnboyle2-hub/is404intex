@@ -1,3 +1,4 @@
+// Public-site verification uses Node.js to check public keyboard, responsive layout, inquiry and impact-map flows with fictional browser fixtures. Fixtures are test evidence, not proof of deployed services.
 import { mkdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { test, expect } from '@playwright/test';

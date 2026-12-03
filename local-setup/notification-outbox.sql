@@ -1,4 +1,6 @@
+-- The local inquiry database fixture uses PostgreSQL to persist acknowledgment and assignment previews; these rows are not delivered emails.
 -- Local testing only. Preview records do not represent sent emails.
+-- Stores local acknowledgment/assignment previews with an explicit preview status, without claiming email delivery.
 CREATE TABLE IF NOT EXISTS srca_demo.local_notification_outbox (
   notification_id text PRIMARY KEY,
   inquiry_id text NOT NULL REFERENCES srca_demo.inquiry(inquiry_id),

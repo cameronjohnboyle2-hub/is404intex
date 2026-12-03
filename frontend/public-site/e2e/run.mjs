@@ -1,3 +1,4 @@
+// Public-site verification uses Node.js to check public browser test build/server orchestration and bundle inspection. Fixtures are test evidence, not proof of deployed services.
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

@@ -1,3 +1,4 @@
+// The public React inquiry form handles prefills, accessible validation and explicit server acknowledgment before reporting a successful submission.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './inquiry.css';
 import {useSiteCopy, LineBreaks} from './SiteCopy.jsx';
@@ -12,6 +13,7 @@ const interestOptions = [
   ['other', 'Another kind of support'],
 ];
 
+// Build a blank inquiry form with only supported query-string prefills.
 function initialValues() {
   const prefill = inquiryPrefill();
   return {
@@ -21,6 +23,7 @@ function initialValues() {
   };
 }
 
+// Render the public contact form, retain validation failures and show success only after the API confirms saving.
 export default function InquiryPage() {
   const copy = useSiteCopy();
   const [values, setValues] = useState(initialValues);
@@ -42,6 +45,7 @@ export default function InquiryPage() {
     if (status === 'success') successRef.current?.focus();
   }, [status]);
 
+  // Update the chosen form field and clear its stale validation/submission error.
   const update = (field, value) => {
     setValues((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined }));
@@ -49,6 +53,7 @@ export default function InquiryPage() {
     setSubmitError('');
   };
 
+  // Toggle a support-interest checkbox without duplicating the selected value.
   const toggleInterest = (interest) => {
     setValues((current) => ({
       ...current,
@@ -59,6 +64,7 @@ export default function InquiryPage() {
     setErrors((current) => ({ ...current, supportInterests: undefined }));
   };
 
+  // Validate and focus the first invalid field, then submit once and show success only after acknowledgment.
   async function handleSubmit(event) {
     event.preventDefault();
     if (status === 'submitting') return;

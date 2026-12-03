@@ -1,5 +1,7 @@
+-- This PostgreSQL database migration stores Editor removal requests for Admin decisions while keeping inquiry ownership enforcement in the API.
 -- Local-only migration for Editor requests; an Admin retains ownership control.
 BEGIN;
+-- Stores an Editor request and its Admin decision while retaining the inquiry record and ownership history.
 CREATE TABLE IF NOT EXISTS srca_demo.inquiry_removal_request (
   request_id text PRIMARY KEY,
   inquiry_id text NOT NULL REFERENCES srca_demo.inquiry(inquiry_id),

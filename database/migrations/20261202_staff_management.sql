@@ -1,3 +1,4 @@
+-- This PostgreSQL database migration adds salted staff credentials, normalized email uniqueness and generated staff IDs so the API can manage account access consistently.
 -- Add staff logins and database-generated IDs without changing existing staff IDs.
 -- Apply locally first. This file has not been applied to Supabase.
 BEGIN;
@@ -18,6 +19,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS staff_email_unique
   ON srca_demo.staff (lower(trim(staff_email)))
   WHERE staff_email IS NOT NULL AND trim(staff_email) <> '';
 
+-- Stores only salted password hashes for staff IDs, with cascade cleanup when an eligible staff record is deleted.
 CREATE TABLE IF NOT EXISTS srca_demo.staff_login_credentials (
   staff_id text PRIMARY KEY REFERENCES srca_demo.staff(staff_id) ON DELETE CASCADE,
   password_salt text NOT NULL,

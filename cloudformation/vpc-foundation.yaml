@@ -1,3 +1,4 @@
+# Deployment networking uses AWS CloudFormation YAML to reproduce VPC, subnet, route and security-group resources; application/database deployment is separate.
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >-
   Recreates the foundational public VPC network used by the SR&C staging
@@ -5,6 +6,7 @@ Description: >-
   modify an Elastic Beanstalk environment, load balancer, EC2 instances, or database.
 
 Resources:
+  # Creates the isolated VPC address space and DNS settings for application networking.
   Vpc:
     Type: AWS::EC2::VPC
     Properties:
@@ -17,6 +19,7 @@ Resources:
         - Key: Project
           Value: Solomon Rise and Care
 
+  # Creates a public subnet in the first available Availability Zone with automatic instance public IP assignment.
   PublicSubnetA:
     Type: AWS::EC2::Subnet
     Properties:
@@ -31,6 +34,7 @@ Resources:
         - Key: Name
           Value: !Sub '${AWS::StackName}-public-a'
 
+  # Creates a second public subnet in a different Availability Zone so the network can support multi-AZ application placement.
   PublicSubnetB:
     Type: AWS::EC2::Subnet
     Properties:
@@ -45,6 +49,7 @@ Resources:
         - Key: Name
           Value: !Sub '${AWS::StackName}-public-b'
 
+  # Creates the VPC internet gateway used by public subnet outbound and inbound routing.
   InternetGateway:
     Type: AWS::EC2::InternetGateway
     Properties:
@@ -52,12 +57,14 @@ Resources:
         - Key: Name
           Value: !Sub '${AWS::StackName}-igw'
 
+  # Attaches the gateway to this VPC before the public default route is created.
   InternetGatewayAttachment:
     Type: AWS::EC2::VPCGatewayAttachment
     Properties:
       VpcId: !Ref Vpc
       InternetGatewayId: !Ref InternetGateway
 
+  # Creates the shared route table used by both public subnets.
   PublicRouteTable:
     Type: AWS::EC2::RouteTable
     Properties:
@@ -66,6 +73,7 @@ Resources:
         - Key: Name
           Value: !Sub '${AWS::StackName}-public-routes'
 
+  # Routes nonlocal IPv4 traffic to the attached internet gateway.
   DefaultPublicRoute:
     Type: AWS::EC2::Route
     DependsOn: InternetGatewayAttachment
@@ -74,18 +82,21 @@ Resources:
       DestinationCidrBlock: 0.0.0.0/0
       GatewayId: !Ref InternetGateway
 
+  # Associates subnet A with the public route table so its default route is effective.
   PublicSubnetARouteAssociation:
     Type: AWS::EC2::SubnetRouteTableAssociation
     Properties:
       RouteTableId: !Ref PublicRouteTable
       SubnetId: !Ref PublicSubnetA
 
+  # Associates subnet B with the same public routing rules in the second Availability Zone.
   PublicSubnetBRouteAssociation:
     Type: AWS::EC2::SubnetRouteTableAssociation
     Properties:
       RouteTableId: !Ref PublicRouteTable
       SubnetId: !Ref PublicSubnetB
 
+  # Defines HTTP/HTTPS ingress for a future load balancer; the template itself does not create the load balancer.
   LoadBalancerSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
@@ -110,6 +121,7 @@ Resources:
         - Key: Name
           Value: !Sub '${AWS::StackName}-load-balancer-sg'
 
+  # Allows application port 80 only from the load-balancer security group, keeping direct public application ingress closed.
   InstanceSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:

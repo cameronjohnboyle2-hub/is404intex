@@ -1,3 +1,4 @@
+// Public-site verification uses Node.js to check same-origin feed validation and filtering of malformed or unapproved public locations. Fixtures are test evidence, not proof of deployed services.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizePublicImpactItems, sameOriginFeedPath } from '../src/impact-map-data.js';

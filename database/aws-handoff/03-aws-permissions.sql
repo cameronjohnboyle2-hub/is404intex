@@ -1,3 +1,4 @@
+-- The deployment database permissions use PostgreSQL grants and row-level security policies to constrain the backend runtime role separately from the schema owner.
 -- Run as database provisioning administrator. Dedicated database required.
 -- Password is deliberately absent. Set it interactively using psql \password srca_app.
 BEGIN;

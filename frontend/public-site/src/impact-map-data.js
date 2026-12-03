@@ -1,3 +1,4 @@
+// Public map JavaScript validates same-origin feed configuration and approved location records before React receives displayable data.
 const PUBLIC_TYPES = new Set(['project', 'business']);
 
 const SOLOMON_ISLANDS_BOUNDS = Object.freeze({
@@ -8,6 +9,7 @@ const SOLOMON_ISLANDS_BOUNDS = Object.freeze({
 });
 
 /** Convert a configured feed URL to an origin-relative path or reject it. */
+// Validate a feed path against the page origin and return empty when configuration could leave that origin.
 export function sameOriginFeedPath(configuredPath, pageOrigin) {
   if (typeof configuredPath !== 'string') return '';
   const candidate = configuredPath.trim();
@@ -26,6 +28,7 @@ export function sameOriginFeedPath(configuredPath, pageOrigin) {
  * Accept only records explicitly approved for public display. Feed locations
  * must be generalized coordinates, never exact beneficiary addresses.
  */
+// Filter and normalize approved public locations, rejecting malformed coordinates and duplicate identities.
 export function normalizePublicImpactItems(payload) {
   if (!payload || !Array.isArray(payload.items)) return [];
   const seenIds = new Set();
@@ -76,6 +79,7 @@ export function normalizePublicImpactItems(payload) {
   });
 }
 
+// Return a relative or HTTPS public URL and reject unsafe schemes.
 function safePublicUrl(value) {
   try {
     const url = new URL(value, 'https://srca.example');

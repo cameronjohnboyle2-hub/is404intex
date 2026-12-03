@@ -1,3 +1,4 @@
+// The public-site JavaScript fixture supplies explicitly labeled fictional impact examples for opt-in sample mode.
 export default [
   {
     id: 'fictional-wash-station-example',

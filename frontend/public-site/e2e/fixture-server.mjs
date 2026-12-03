@@ -1,3 +1,4 @@
+// Public-site verification uses Node.js to check a loopback HTTP fixture serving built public pages and deterministic inquiry responses. Fixtures are test evidence, not proof of deployed services.
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { resolve, sep } from 'node:path';

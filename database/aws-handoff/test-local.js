@@ -1,3 +1,4 @@
+// API/database verification uses Node.js to check local application login, permissions and end-to-end database workflows. Fixtures are test evidence, not proof of deployed services.
 // Disposable database only. Never alters the configured database's application schema.
 require('dotenv').config({quiet:true});
 const fs=require('node:fs');const path=require('node:path');const assert=require('node:assert/strict');

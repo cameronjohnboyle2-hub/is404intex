@@ -1,4 +1,6 @@
+// Public JavaScript normalizers constrain website text to known catalog sections and reject malformed story records before React renders them.
 // Only known text slots may change. The feed cannot add markup, routes or controls.
+// Accept text only for known catalog sections and normalize the public hero-photo metadata.
 export function normalizeSiteContent(payload, catalog) {
   const allowedPages = new Map(catalog.pages.map(page => [page.key, page]));
   const sections = {};
@@ -24,6 +26,7 @@ export function normalizeSiteContent(payload, catalog) {
   return {sections, heroPhoto};
 }
 
+// Validate and deduplicate public story records before they enter the display list.
 export function normalizeStories(payload) {
   if (!Array.isArray(payload?.items)) throw new Error('The story list could not be read.');
   const seen = new Set();
@@ -42,6 +45,7 @@ export function normalizeStories(payload) {
   });
 }
 
+// Translate known pillar aliases into a public slug, returning empty for unknown categories.
 export function storyPillar(value) {
   const code = String(value || '').trim().toLowerCase();
   if (['edu','education'].includes(code)) return 'education';

@@ -1,3 +1,4 @@
+// Public-site verification uses Node.js to check catalog-bounded text and safe public story normalization. Fixtures are test evidence, not proof of deployed services.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';

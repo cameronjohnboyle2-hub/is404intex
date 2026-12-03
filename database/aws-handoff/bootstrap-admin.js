@@ -1,7 +1,9 @@
+// The deployment handoff uses Node.js and PostgreSQL to create an initial Admin from environment values without embedding account secrets.
 // Run from the repository after npm ci. Secrets enter through environment, never arguments.
 require('dotenv').config({quiet:true});
 const {createPool}=require('../connection');
 const {hashPassword}=require('../../staff-passwords');
+// Validate environment-provided account details and create the initial Admin with salted credentials in a transaction.
 async function main(){
  const email=(process.env.BOOTSTRAP_ADMIN_EMAIL||'').trim().toLowerCase();
  const password=process.env.BOOTSTRAP_ADMIN_PASSWORD||'';

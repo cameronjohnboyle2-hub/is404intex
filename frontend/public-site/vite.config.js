@@ -1,3 +1,4 @@
+// The public-site build uses Vite to bundle React assets and configure route bases, aliases and test settings for this application.
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';

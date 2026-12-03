@@ -1,7 +1,9 @@
+-- This PostgreSQL database migration adds private prototype workflow support tables. The runner owns the transaction so schema verification can fail atomically.
 -- Add only the support tables used by the existing prototype workflows.
 -- The migration runner supplies BEGIN/COMMIT and verifies the result.
 -- No existing tables or application rows are changed.
 
+-- Holds fictional visit details and consent flags keyed to a field entry; client IDs and request hashes support safe retries.
 CREATE TABLE srca_demo.local_field_test_detail (
   field_entry_id bigint PRIMARY KEY REFERENCES srca_demo.field_entry(field_entry_id),
   client_id text NOT NULL UNIQUE,
@@ -19,6 +21,7 @@ CREATE TABLE srca_demo.local_field_test_detail (
   people_in_media boolean NOT NULL
 );
 
+-- Records the staff reviewer and consent fingerprint so changed permission cannot reuse an obsolete review.
 CREATE TABLE srca_demo.local_media_review (
   media_kind text NOT NULL CHECK (media_kind IN ('story', 'photo')),
   media_id text NOT NULL,
@@ -29,6 +32,7 @@ CREATE TABLE srca_demo.local_media_review (
 );
 
 -- These are notification previews, not delivered emails.
+-- Stores local acknowledgment/assignment previews with an explicit preview status, without claiming email delivery.
 CREATE TABLE srca_demo.local_notification_outbox (
   notification_id text PRIMARY KEY,
   inquiry_id text NOT NULL REFERENCES srca_demo.inquiry(inquiry_id),

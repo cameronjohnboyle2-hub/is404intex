@@ -1,3 +1,4 @@
+-- The deployment database check uses PostgreSQL assertions and rollback-only fixtures to verify runtime grants, RLS and required seed records without retaining its test rows.
 -- Run through psql as srca_app (not the provisioning administrator).
 -- Any failed assertion aborts; all verification writes roll back.
 BEGIN;

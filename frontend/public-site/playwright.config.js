@@ -1,3 +1,4 @@
+// Public-site browser verification uses Playwright to exercise the built React application at local desktop and mobile viewport sizes.
 import { defineConfig } from '@playwright/test';
 
 export default defineConfig({

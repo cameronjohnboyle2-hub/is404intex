@@ -1,3 +1,4 @@
+// The public React impact page displays validated, approved public locations using an SVG map that avoids a remote map dependency.
 import { useEffect, useMemo, useState } from 'react';
 import outline from './map-data/solomon-islands-outline.json';
 import { normalizePublicImpactItems, sameOriginFeedPath } from './impact-map-data.js';
@@ -25,6 +26,7 @@ const MAJOR_ISLANDS = [
   { name: 'Makira', latitude: -10.6, longitude: 161.85 },
 ];
 
+// Project latitude/longitude into the SVG view box using the fixed Solomon Islands bounds.
 function plotPosition(latitude, longitude) {
   const { west, east, south, north } = SOLOMON_ISLANDS_BOUNDS;
   const x = 42 + ((longitude - west) / (east - west)) * 916;
@@ -32,6 +34,7 @@ function plotPosition(latitude, longitude) {
   return { x, y };
 }
 
+// Render approved locations as selectable SVG markers using the items and selection callback props.
 function LocationMap({ items, selectedId, onSelect }) {
   const longitudes = [156, 160, 164, 167];
   const latitudes = [-7, -9, -11];
@@ -111,6 +114,7 @@ function LocationMap({ items, selectedId, onSelect }) {
   );
 }
 
+// Load the approved public feed and coordinate map markers, type filters and the selected location details.
 export default function ImpactMap() {
   const copy = useSiteCopy();
   const [items, setItems] = useState([]);
@@ -131,6 +135,7 @@ export default function ImpactMap() {
     }
 
     const controller = new AbortController();
+    // Fetch and normalize the configured approved-location feed; canceled requests must not update stale UI.
     async function loadApprovedLocations() {
       try {
         const response = await fetch(feedPath, {
@@ -159,6 +164,7 @@ export default function ImpactMap() {
   );
   const selectedItem = visibleItems.find((item) => item.id === selectedId) ?? visibleItems[0];
 
+  // Update the location type filter and select the first item still visible in that filter.
   function changeFilter(nextFilter) {
     setFilter(nextFilter);
     const nextSelection = nextFilter === 'all'

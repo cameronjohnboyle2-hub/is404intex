@@ -1,11 +1,14 @@
+// The public React story list fetches approved stories and cancels obsolete requests when the selected pillar or mounted screen changes.
 import React, { useEffect, useState } from 'react';
 import { normalizeStories, storyPillar } from './site-copy.js';
 
 // Stories have their own reviewed feed. They never use private field notes as copy.
+// Render the selected pillar's public stories with distinct loading, empty and unavailable states.
 export default function StoryUpdates({pillar = ''}) {
   const [state, setState] = useState({status:'loading', items:[]});
   useEffect(() => {
     const controller = new AbortController();
+    // Load the approved public story list and update React state after the service responds.
     async function load() {
       try {
         const response = await fetch('/api/public/stories', {

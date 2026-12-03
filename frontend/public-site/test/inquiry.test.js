@@ -1,3 +1,4 @@
+// Public-site verification uses Node.js to check public inquiry prefills, validation, payloads and submission failures. Fixtures are test evidence, not proof of deployed services.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildInquiryPayload, inquiryPrefill, submitInquiry, validateInquiry, validateInquiryEndpoint } from '../src/inquiry.js';

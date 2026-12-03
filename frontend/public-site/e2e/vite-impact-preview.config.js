@@ -1,3 +1,4 @@
+// Public-site verification uses Node.js to check deterministic approved/unapproved impact records served only by the local Vite preview fixture. Fixtures are test evidence, not proof of deployed services.
 import { defineConfig } from 'vite';
 const baseItem = (id, type, title, latitude, longitude, label) => ({
   id, type, title, summary: `LOCAL QA ONLY: fictional ${type} record for browser acceptance.`,
