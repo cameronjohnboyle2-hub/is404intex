@@ -5,9 +5,9 @@ async function prepareImage(file) {
   if (
     !file ||
     !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
-    file.size > 8 * 1024 * 1024
+    file.size > 12 * 1024 * 1024
   ) {
-    throw new Error("Choose a JPEG, PNG or WebP image under 8 MB.");
+    throw new Error("Choose a JPEG, PNG or WebP image under 12 MB.");
   }
   const bitmap = await createImageBitmap(file);
   try {
@@ -20,8 +20,10 @@ async function prepareImage(file) {
     canvas
       .getContext("2d")
       .drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
-    return dataUrl.slice(dataUrl.indexOf(",") + 1);
+    // Shrink before uploading to save data; the server checks and shrinks it again.
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.82));
+    if (!blob) throw new Error("This image could not be prepared.");
+    return blob;
   } finally {
     bitmap.close();
   }
@@ -61,16 +63,18 @@ export function HomepagePhoto({ onChanged = () => {} }) {
     setMessage("");
     try {
       const image = await prepareImage(file);
-      const result = await request("/api/staff/homepage-photo", {
-        method: "POST",
-        body: {
-          image,
-          alt,
-          people,
-          permissionConfirmed,
-          expectedPhotoId: photo?.id || null,
-        },
+      const form = new FormData();
+      form.append("image", image, "photo.jpg");
+      form.append("alt", alt);
+      form.append("people", JSON.stringify(people));
+      form.append("permissionConfirmed", String(permissionConfirmed));
+      form.append("expectedPhotoId", photo?.id || "");
+      const response = await fetch("/api/staff/homepage-photo", {
+        method: "POST", credentials: "same-origin", body: form, redirect: "error",
       });
+      const result = await response.json().catch(() => null);
+      if (!response.ok)
+        throw new Error(result?.error || "The homepage photo could not be saved. Your form is still filled in.");
       setPhoto(result.photo);
       setFile(null);
       setPeople([]);

@@ -82,6 +82,15 @@ test(
     server = app.listen(0, "127.0.0.1");
     await once(server, "listening");
     const origin = `http://127.0.0.1:${server.address().port}`;
+    function multipart(fields) {
+      const form = new FormData();
+      form.append("image", new Blob([fields.image], { type: "image/jpeg" }), "anything.jpg");
+      form.append("alt", fields.alt);
+      form.append("people", JSON.stringify(fields.people));
+      form.append("permissionConfirmed", String(fields.permissionConfirmed));
+      form.append("expectedPhotoId", fields.expectedPhotoId || "");
+      return form;
+    }
     async function request(
       route,
       method = "GET",
@@ -94,9 +103,10 @@ test(
         headers: {
           Origin: foreign ? "http://other.invalid" : origin,
           "x-qa-role": role,
-          ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+          ...(body === undefined || body.image ? {} : { "Content-Type": "application/json" }),
         },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        // Uploads are multipart (the browser sets the boundary); everything else is JSON.
+        body: body === undefined ? undefined : body.image ? multipart(body) : JSON.stringify(body),
       });
       const bytes = Buffer.from(await response.arrayBuffer());
       let json;
@@ -122,7 +132,7 @@ test(
         .withMetadata()
         .jpeg()
         .toBuffer()
-    ).toString("base64");
+    );
     const upload = {
       image,
       alt: "Fictional school garden illustration",
@@ -153,7 +163,7 @@ test(
         (
           await request("/staff/homepage-photo", "POST", {
             ...upload,
-            image: Buffer.from("not an image").toString("base64"),
+            image: Buffer.from("not an image"),
           })
         ).status,
         400,
@@ -188,15 +198,24 @@ test(
       const publicImage = await request("/public/site-photo");
       assert.equal(publicImage.status, 200);
       assert.equal(publicImage.headers.get("content-type"), "image/webp");
-      assert.equal(publicImage.headers.get("cache-control"), "no-store");
+      assert.equal(publicImage.headers.get("cache-control"), "private, no-store");
       const metadata = await sharp(publicImage.bytes).metadata();
       assert.equal(metadata.width, 1600);
       assert.equal(metadata.format, "webp");
       assert.equal(metadata.exif, undefined);
+      // The bytes now live in PostgreSQL (not on disk) and match what visitors receive.
+      const storedRow = (await db.query("SELECT image_bytes,sha256 FROM srca_demo.photo_image WHERE photo_id=$1", [firstId])).rows[0];
+      assert.equal(Buffer.compare(storedRow.image_bytes, publicImage.bytes), 0);
       assert.equal(
-        (await fs.stat(path.join(uploadRoot, firstId + ".webp"))).mode & 0o777,
-        0o600,
+        require("node:crypto").createHash("sha256").update(storedRow.image_bytes).digest("hex"),
+        storedRow.sha256,
       );
+      await assert.rejects(fs.access(path.join(uploadRoot, firstId + ".webp")), "no file is written to disk");
+      // Admin may download it; Editors may not even preview it.
+      const adminDownload = await request("/staff/homepage-photo/image?download=1");
+      assert.equal(adminDownload.status, 200);
+      assert.match(adminDownload.headers.get("content-disposition"), /attachment/);
+      assert.equal((await request("/staff/homepage-photo/image", "GET", undefined, "editor")).status, 403);
       assert.equal(
         (await request("/staff/homepage-photo", "POST", upload)).status,
         409,
@@ -282,8 +301,10 @@ test(
         ).rowCount,
         0,
       );
-      await assert.rejects(
-        fs.access(path.join(uploadRoot, failedId + ".webp")),
+      assert.equal(
+        (await db.query("SELECT 1 FROM srca_demo.photo_image WHERE photo_id=$1", [failedId])).rowCount,
+        0,
+        "a failed save leaves no image bytes behind",
       );
       assert.equal((await request("/staff/homepage-photo")).json.photo, null);
     } finally {
