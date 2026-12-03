@@ -1,5 +1,10 @@
+INSERT INTO srca_demo.pillar (pillar_code, pillar_name, pillar_goal) VALUES
+  ('education',   'Education',         'Support access to education'),
+  ('basic-needs', 'Basic human needs', 'Support essential community needs'),
+  ('livelihoods', 'Livelihoods',       'Support work and self-sufficiency')
+ON CONFLICT (pillar_code) DO NOTHING;
+
 -- Fictional demo projects with coordinates generalized to town and province.
--- Requires the education, basic-needs and livelihoods pillar codes from the AWS seed.
 INSERT INTO srca_demo.project (
   project_id, project_name, pillar_code, project_summary, project_publication_status,
   map_visible, map_location_name, map_latitude, map_longitude
