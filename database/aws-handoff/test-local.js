@@ -45,12 +45,31 @@ async function main(){
    await login(1);const entry={clientId:randomUUID(),type,title:'Fictional handoff '+type,community:'Fictional',site:'Fictional',visitDate:'2026-12-02',participantReference:'',notes:'Private QA only',amount:null,involvesChild:false,consent:{participant:true,guardian:false,publicShare:true},peopleInMedia:[],privateEvidence:[]};
    const saved=await req('/api/staff/field-entries','POST',entry);assert.equal(saved.status,201);const id=saved.json.item.id;
    const retry=await req('/api/staff/field-entries','POST',entry);assert.equal(retry.json.item.id,id);
+   // Real photo bytes through the runtime role: private evidence upload (idempotent), listing and Admin download.
+   const sharp=require('sharp');const photo=await sharp({create:{width:800,height:600,channels:3,background:'#3a7'}}).jpeg().toBuffer();
+   const attach=()=>{const f=new FormData();f.append('clientAttachmentId','handoff-'+id);f.append('evidenceType','site_photo');f.append('image',new Blob([photo],{type:'image/jpeg'}),'a.jpg');return fetch(`${origin}/api/staff/field-entries/${id}/evidence`,{method:'POST',headers:{Origin:origin,Cookie:cookie},body:f})};
+   assert.equal((await attach()).status,201);assert.equal((await attach()).status,200,'retry must not create a second photo');
+   const evidence=await req(`/api/staff/field-entries/${id}/evidence`);assert.equal(evidence.json.items.length,1);
+   const download=await fetch(origin+evidence.json.items[0].url+'?download=1',{headers:{Cookie:cookie}});assert.equal(download.status,200);assert.match(download.headers.get('content-disposition'),/attachment/);
    assert.equal((await req(`/api/staff/field-entries/${id}`,'PATCH',{status:'approved'})).status,204);
    await login(2);assert.equal((await req(`/api/staff/field-entries/${id}`,'PATCH',{status:'approved'})).status,409);
    const results=await req('/api/staff/public-results');assert.equal(results.status,200);assert(results.json.items.some(x=>String(x.id)===String(id)));
    assert(!JSON.stringify(results.json).includes('Private QA only'));
    console.log('PASS actual Express + runtime role:',type,'save/retry/Admin self-approval/private-data filtering');
   }
+  // Public photo journey with the runtime role: private draft -> Admin publish -> public bytes -> withdraw -> closed.
+  {const sharp=require('sharp');const jpg=await sharp({create:{width:600,height:400,channels:3,background:'#46a'}}).jpeg().toBuffer();
+   const slot='/api/staff/photo-slots/project/AWS-FIELD-001';const publicUrl=origin+'/api/public/photos/project/AWS-FIELD-001/image';
+   const form=new FormData();form.append('alt','Fictional handoff photo');form.append('permissionConfirmed','true');form.append('people','[]');form.append('expectedPhotoId','');form.append('image',new Blob([jpg],{type:'image/jpeg'}),'p.jpg');
+   const up=await fetch(origin+slot,{method:'POST',headers:{Origin:origin,Cookie:cookie},body:form});assert.equal(up.status,201);const photoId=(await up.json()).photo.id;
+   assert.equal((await fetch(publicUrl)).status,404,'upload alone is not public');
+   assert.equal((await req(slot+'/publish','POST',{expectedPhotoId:photoId})).status,409,'a photo cannot be published while its project is still a draft');
+   await db.query("UPDATE srca_demo.project SET project_publication_status='published' WHERE project_id='AWS-FIELD-001'"); // disposable database, owner connection
+   assert.equal((await req(slot+'/publish','POST',{expectedPhotoId:photoId})).status,204);
+   assert.equal((await fetch(publicUrl)).status,200);
+   assert.equal((await req(slot+'/withdraw','POST',{expectedPhotoId:photoId})).status,204);
+   assert.equal((await fetch(publicUrl)).status,404,'withdrawn photo URL is closed');
+   console.log('PASS actual Express + runtime role: photo upload, database bytes, publish, public image, withdrawal');}
   assert.equal((await req('/auth/logout','POST')).status,200);assert.equal((await req('/auth/me')).status,401);
   console.log('PASS actual Express: login, anonymous denial, pages, inquiries, assignment/response/CSV, draft save, logout');
  }finally{

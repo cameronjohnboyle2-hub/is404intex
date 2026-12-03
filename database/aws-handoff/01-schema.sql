@@ -1316,6 +1316,34 @@ ALTER TABLE srca_demo.staff_login_credentials ENABLE ROW LEVEL SECURITY;
 
 
 
+-- Image bytes (see database/migrations/20261203_photo_image_bytes.sql).
+CREATE TABLE srca_demo.photo_image (
+    photo_id   text PRIMARY KEY REFERENCES srca_demo.photo(photo_id) ON DELETE CASCADE,
+    image_bytes bytea NOT NULL,
+    mime_type  text NOT NULL CHECK (mime_type = 'image/webp'),
+    byte_size  integer NOT NULL CHECK (byte_size > 0 AND byte_size <= 2097152),
+    sha256     text NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
+    width_px   integer NOT NULL CHECK (width_px > 0),
+    height_px  integer NOT NULL CHECK (height_px > 0),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CHECK (byte_size = octet_length(image_bytes))
+);
+
+CREATE TABLE srca_demo.evidence_image (
+    evidence_id bigint PRIMARY KEY REFERENCES srca_demo.evidence(evidence_id) ON DELETE CASCADE,
+    -- The phone creates this once per attachment, so a retried upload cannot add a second copy.
+    client_attachment_id text NOT NULL UNIQUE CHECK (length(client_attachment_id) BETWEEN 8 AND 100),
+    image_bytes bytea NOT NULL,
+    mime_type  text NOT NULL CHECK (mime_type = 'image/webp'),
+    byte_size  integer NOT NULL CHECK (byte_size > 0 AND byte_size <= 2097152),
+    sha256     text NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
+    width_px   integer NOT NULL CHECK (width_px > 0),
+    height_px  integer NOT NULL CHECK (height_px > 0),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CHECK (byte_size = octet_length(image_bytes))
+);
+
+
 -- Keep every application table private even before the runtime role is installed.
 DO $$ DECLARE t record; BEGIN
   FOR t IN SELECT tablename FROM pg_tables WHERE schemaname='srca_demo' LOOP

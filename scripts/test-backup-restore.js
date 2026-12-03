@@ -92,6 +92,13 @@ async function main() {
     await source.query("INSERT INTO srca_demo.inquiry(inquiry_id,inquiry_submitted_at,first_name,inquiry_email,inquiry_message) VALUES('RESTORE-PROOF',now(),'Fictional restore proof','restore-proof@example.invalid','Fictional backup validation only')");
     const field = (await source.query("INSERT INTO srca_demo.field_entry(offline_entry_uuid,project_id,entered_by_staff_id,entry_type,activity_on,field_received_at,field_review_status) VALUES($1,'AWS-FIELD-001',$2,'school_fee',current_date,now(),'pending') RETURNING field_entry_id", [randomUUID(), staff])).rows[0].field_entry_id;
     await source.query("INSERT INTO srca_demo.local_field_test_detail(field_entry_id,client_id,request_hash,title,community,site,participant_consent,involves_child,guardian_consent,public_share,people_in_media) VALUES($1,'restore-proof','fictional','Restore proof','Fictional','Fictional',true,false,false,false,false)", [field]);
+    // Real image bytes (a small valid WebP-sized blob) must survive dump and restore byte for byte.
+    const imageBytes = require('node:crypto').randomBytes(4096);
+    const imageSha = createHash('sha256').update(imageBytes).digest('hex');
+    await source.query("INSERT INTO srca_demo.photo(photo_id,photo_alt_text,photo_publication_status) VALUES('RESTORE-PHOTO','Fictional restore photo','draft')");
+    await source.query("INSERT INTO srca_demo.photo_image(photo_id,image_bytes,mime_type,byte_size,sha256,width_px,height_px) VALUES('RESTORE-PHOTO',$1,'image/webp',$2,$3,10,10)", [imageBytes, imageBytes.length, imageSha]);
+    const evidence = (await source.query("INSERT INTO srca_demo.evidence(field_entry_id,evidence_number,evidence_type,evidence_file_key) VALUES($1,1,'site_photo','database:restore-proof') RETURNING evidence_id", [field])).rows[0].evidence_id;
+    await source.query("INSERT INTO srca_demo.evidence_image(evidence_id,client_attachment_id,image_bytes,mime_type,byte_size,sha256,width_px,height_px) VALUES($1,'restore-proof-attachment',$2,'image/webp',$3,$4,10,10)", [evidence, imageBytes, imageBytes.length, imageSha]);
     const expected = await snapshot(source);
     temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'srca-restore-proof-'));
     await fs.chmod(temporary, 0o700);
@@ -107,6 +114,10 @@ async function main() {
     assert(JSON.stringify(actual) === JSON.stringify(expected), 'Restored metadata, row fingerprints or sequence states differ');
     assert.equal((await target.query("SELECT count(*)::int AS n FROM srca_demo.inquiry WHERE inquiry_id='RESTORE-PROOF'")).rows[0].n, 1);
     assert.equal((await target.query('SELECT count(*)::int AS n FROM srca_demo.field_entry WHERE field_entry_id=$1 AND entered_by_staff_id=$2', [field, staff])).rows[0].n, 1);
+    for (const table of ['photo_image', 'evidence_image']) {
+      const restoredImage = (await target.query(`SELECT image_bytes, sha256 FROM srca_demo.${table}`)).rows[0];
+      assert(Buffer.compare(restoredImage.image_bytes, imageBytes) === 0 && restoredImage.sha256 === imageSha, `Restored ${table} bytes differ`);
+    }
     // Check continuation on BOTH disposable databases, after the equality snapshot.
     for (const sequence of expected.metadata.sequences) {
       const qualified = 'srca_demo.' + quote(sequence.sequencename);
@@ -114,7 +125,7 @@ async function main() {
       const nextTarget = (await target.query('SELECT nextval($1::regclass)::text AS n', [qualified])).rows[0].n;
       assert.equal(nextTarget, nextSource, 'Restored sequence does not continue identically');
     }
-    console.log('PASS: 27 tables; columns, constraints, indexes, RLS flags, sequence definitions/state, all-row fingerprints and core sample reads match.');
+    console.log(`PASS: ${manifest.tables.length} tables, including photo_image and evidence_image bytes;`+' columns, constraints, indexes, RLS flags, sequence definitions/state, all-row fingerprints and core sample reads match.');
     console.log(`PASS: ${expected.metadata.sequences.length} restored sequences continue identically. Configured application database was neither dumped nor restored.`);
   } catch (error) {
     console.error(`Restore proof failed during ${stage}:`, /^[A-Z0-9_]+$/.test(error.code || '') ? error.code : 'VALIDATION_FAILED');

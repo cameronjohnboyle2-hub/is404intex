@@ -5,6 +5,7 @@
     "consent",
     "content",
     "evidence",
+    "evidence_image",
     "field_entry",
     "field_photo_link",
     "field_result",
@@ -19,6 +20,7 @@
     "local_notification_outbox",
     "page",
     "photo",
+    "photo_image",
     "pillar",
     "project",
     "project_photo_link",
@@ -124,7 +126,8 @@
       "SELECT"
     ],
     "evidence": [
-      "SELECT"
+      "SELECT",
+      "INSERT"
     ],
     "file_upload": [
       "SELECT"
@@ -137,6 +140,14 @@
     ],
     "inquiry_pillar": [
       "SELECT"
+    ],
+    "photo_image": [
+      "SELECT",
+      "INSERT"
+    ],
+    "evidence_image": [
+      "SELECT",
+      "INSERT"
     ]
   },
   "sequenceUsage": [
@@ -144,7 +155,8 @@
     "field_story_link_field_story_link_id_seq",
     "inquiry_support_interest_inquiry_support_interest_id_seq",
     "project_story_link_project_story_link_id_seq",
-    "staff_id_seq"
+    "staff_id_seq",
+    "evidence_evidence_id_seq"
   ],
   "fieldProjectId": "AWS-FIELD-001",
   "baseline": "local 27-table schema plus current code; main d4c8933 included"
