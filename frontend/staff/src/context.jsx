@@ -121,6 +121,31 @@ export function AppProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    const revokeCapture = () => {
+      const staffId = session?.user?.staffId || session?.user?.id;
+      const captureRoute = /^\/staff\/(?:admin|field)\/capture(?:\/|$)/.test(path);
+      if (!captureRoute || !staffId) return;
+      // IS 403: Close the capture boundary and lock only this identity's private queue after a fresh 403.
+      setSession((current) => current ? {
+        ...current,
+        capabilities: {
+          ...current.capabilities,
+          'capture.use': false,
+          'capture.review': false,
+          'capture.report': false,
+          'capture.manage': false,
+        },
+      } : current);
+      if (path.startsWith('/staff/field/capture')) {
+        import('./capture/idb.js').then(({ lockEnrollment }) => lockEnrollment(staffId, 'Capture access changed. Sign in again to continue.')).catch(() => {});
+        navigate('/staff/field/');
+      }
+    };
+    window.addEventListener('srnc:capture-capability-revoked', revokeCapture);
+    return () => window.removeEventListener('srnc:capture-capability-revoked', revokeCapture);
+  }, [navigate, path, session]);
+
+  useEffect(() => {
     if (path === "/staff/field") navigate("/staff/field/", true);
   }, [navigate, path]);
 

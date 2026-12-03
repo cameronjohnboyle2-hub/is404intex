@@ -13,6 +13,8 @@ const { OAuth2Client } = require("google-auth-library");
 
 const loginPagePath = path.join(__dirname, "login.html");
 const { normalizeRole, permissionsForRole } = require("./local-permissions");
+const { permissionsWithCaptureForRole } = require('./local-permissions');
+const { isCapturePagePath } = require('./capture-paths');
 const staffPasswords = require('./staff-passwords');
 const { errorBody, sendError, errorHandler } = require('./api-errors');
 const publicDistDir = path.join(__dirname, "frontend", "public-site", "dist");
@@ -50,6 +52,8 @@ try {
 }
 const googleClient = googleClientId ? new OAuth2Client(googleClientId) : null;
 const localStaffAuth = process.env.ENABLE_LOCAL_STAFF_AUTH === 'true';
+// IS 403: Capture is available only inside the initialized, database-backed staff route mode.
+const adaptiveCaptureEnabled = process.env.ENABLE_ADAPTIVE_CAPTURE === 'true' && localStaffAuth;
 let localStaffPool;
 if (localStaffAuth) {
   localStaffPool = require('./database/connection').createApplicationPool();
@@ -375,6 +379,9 @@ async function handleRequest(request, response) {
       staffId: localStaff?.staff_id,
       role: role || 'Unrecognized',
       capabilities: permissionsForRole(localStaff?.staff_role),
+      ...(adaptiveCaptureEnabled ? {
+        capabilities: permissionsWithCaptureForRole(localStaff?.staff_role, { adaptiveCapture: adaptiveCaptureEnabled }),
+      } : {}),
     });
     return;
   }
@@ -481,6 +488,20 @@ if (localStaffAuth) {
     };
   }
 
+  // IS 403: Capture gets a separate gate so Website capability checks remain byte-for-byte unchanged.
+  const requireCaptureReadiness = adaptiveCaptureEnabled
+    ? require('./capture-readiness')(localStaffPool, adaptiveCaptureEnabled)
+    : null;
+  function requireCapturePermission(permission) {
+    return function checkCapturePermission(req, res, next) {
+      requireLocalStaff(req, res, async function staffVerified() {
+        const capabilities = permissionsWithCaptureForRole(req.localStaff.staff_role, { adaptiveCapture: adaptiveCaptureEnabled });
+        if (capabilities[permission] !== true) return sendError(res, 403, 'Your role cannot perform this action.');
+        requireCaptureReadiness(req, res, next);
+      });
+    };
+  }
+
   app.use('/api', require('./staff-management')(
     express, localStaffPool, requirePermission('staff.manage'), isSameOrigin,
     staffId => {
@@ -538,6 +559,14 @@ if (localStaffAuth) {
   app.use('/api', require('./local-staff-inquiries')(
     express, localStaffPool, inquiryAccess, isSameOrigin,
   ));
+  if (adaptiveCaptureEnabled) {
+    app.use('/api/staff/capture', require('./capture-router')(express, localStaffPool, {
+      use: requireCapturePermission('capture.use'),
+      review: requireCapturePermission('capture.review'),
+      report: requireCapturePermission('capture.report'),
+      manage: requireCapturePermission('capture.manage'),
+    }, isSameOrigin));
+  }
 }
 if (process.env.ENABLE_LOCAL_INQUIRIES === 'true') {
   app.use('/api', require('./local-inquiries').localInquiryRouter(express, { pool: localStaffPool }));
@@ -571,6 +600,14 @@ app.use((request, response, next) => {
 
 app.get(["/staff", "/staff/"], (_request, response) => {
   response.redirect(302, "/staff/sign-in");
+});
+
+// IS 403: Reserve capture page URLs before broad Website staff asset and SPA mounts.
+app.use((request, response, next) => {
+  const pathname = new URL(request.url, `http://${request.headers.host || "localhost"}`).pathname;
+  if (!isCapturePagePath(pathname)) return next();
+  if (adaptiveCaptureEnabled) return next();
+  sendError(response, 404, 'The requested staff service or page was not found.');
 });
 
 // Unified staff bundle static assets (/staff/assets/*, /staff/field/sw.js, manifest, icon).

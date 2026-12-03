@@ -1,5 +1,6 @@
 // Admin portal routes, dashboards, field review, inquiry follow-up, and content workflows.
 import React, { useState, useEffect } from "react";
+import { Suspense, lazy } from "react";
 import { appPort, request as staffRequest, refreshAfterSave } from "./api.js";
 import { Link, useApp } from "./context.jsx";
 import { WebsiteContent } from "./WebsiteContent.jsx";
@@ -9,6 +10,11 @@ import { EvidencePhotos } from "./EvidencePhotos.jsx";
 import { ActivityLog } from "./ActivityLog.jsx";
 import { ConsentPanel } from "./ConsentPanel.jsx";
 import { DeleteRecord } from "./DeleteRecord.jsx";
+
+// IS 403: Load private adaptive-capture screens only when an authenticated capability selects them.
+const CaptureForms = lazy(() => import("./capture/AdminForms.jsx").then((m) => ({ default: m.AdminForms })));
+const CaptureRecords = lazy(() => import("./capture/AdminRecords.jsx").then((m) => ({ default: m.AdminRecords })));
+const CaptureMetrics = lazy(() => import("./capture/AdminMetrics.jsx").then((m) => ({ default: m.AdminMetrics })));
 
 const adminNav = [
   ["/staff/admin", "Overview", "OV"],
@@ -24,8 +30,17 @@ export function AdminApp() {
   // Chooses a page from the pathname and applies capability-aware UI gates before rendering it.
   const { path, search, setSearch, role, setRole, snapshot, isDemo, session, can, signOut } = useApp();
   const simpleWebsite = !isDemo && import.meta.env.VITE_STAFF_CONTENT_ENDPOINT === "/api/staff/content";
+  const captureMatch = path.match(/^\/staff\/admin\/capture\/(forms|records|metrics)(?:\/([^/]+))?\/?$/);
+  const captureAvailable = !isDemo && ["capture.use", "capture.review", "capture.report", "capture.manage"].some(can);
   let content;
   if (path === "/staff/admin" || path === "/staff/admin/") content = <Dashboard />;
+  else if (captureMatch) {
+    const [_, section] = captureMatch;
+    const allowed = !isDemo && can(section === "forms" ? "capture.manage" : section === "records" ? "capture.review" : "capture.report");
+    content = !captureAvailable ? <Dashboard /> : !allowed ? <PermissionNotice /> : <Suspense fallback={<section className="page-content"><p className="muted">Loading capture workspace…</p></section>}>
+      {section === "forms" ? <CaptureForms /> : section === "records" ? <CaptureRecords /> : <CaptureMetrics />}
+    </Suspense>;
+  }
   else if (path === "/staff/admin/field" || path === "/staff/admin/field/") content = <FieldQueue />;
   else if (path.startsWith("/staff/admin/field/")) content = <FieldReview id={path.split("/").at(-1)} />;
   else if (path === "/staff/admin/results") content = <PublicResults />;
@@ -63,6 +78,12 @@ export function AdminApp() {
         }
         return <Link key={to} to={to} className={"side-link " + (active ? "active" : "")}><span className="side-icon">{icon}</span><span>{label}</span>{count !== null && <span className={"side-count " + (label === "Inquiries" ? "side-count-warm" : "")}>{count}</span>}</Link>;
       })}
+      {!isDemo && (can("capture.manage") || can("capture.review") || can("capture.report")) && <>
+        <p className="side-label">ADAPTIVE CAPTURE</p>
+        {can("capture.manage") && <Link to="/staff/admin/capture/forms" className={"side-link " + (path.startsWith("/staff/admin/capture/forms") ? "active" : "")}><span className="side-icon">FM</span><span>Form templates</span></Link>}
+        {can("capture.review") && <Link to="/staff/admin/capture/records" className={"side-link " + (path.startsWith("/staff/admin/capture/records") ? "active" : "")}><span className="side-icon">CR</span><span>Capture records</span></Link>}
+        {can("capture.report") && <Link to="/staff/admin/capture/metrics" className={"side-link " + (path.startsWith("/staff/admin/capture/metrics") ? "active" : "")}><span className="side-icon">MT</span><span>Field metrics</span></Link>}
+      </>}
     </nav>
     <div className="sidebar-bottom"><div className="avatar">{(session?.user?.name || "S").split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</div><div><strong>{session?.user?.name || "Staff member"}</strong><small>{isDemo ? "Program coordinator · demo" : (session?.user?.role || "Staff")}</small></div></div>
   </aside><main className="admin-main">{isDemo && <DemoRibbon />}<header className="topbar"><span className="crumb">SR&amp;C <span>/</span> Staff workspace</span><label className="global-search"><span aria-hidden="true">⌕</span><span className="sr-only">Search records</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search people, records, or locations" /></label>{isDemo && <label className="role-switch">Preview role<select value={role} onChange={(event) => setRole(event.target.value)} aria-label="Simulated preview role"><option>Admin</option><option>Editor</option><option>Viewer</option></select></label>}{can("field.submit") && <Link to="/staff/field-app" className="button button-secondary topbar-link">Field App</Link>}{!isDemo && <button className="button button-secondary" type="button" onClick={signOut}>Sign out</button>}</header>{(path.startsWith("/staff/admin/field") && !can("field.read")) || (path === "/staff/admin/results" && !can("results.read")) ? <PermissionNotice /> : path.startsWith("/staff/admin/inquiries") && !can("inquiry.read") ? <PermissionNotice /> : path.startsWith("/staff/admin/content") && !can("content.read") ? <PermissionNotice /> : content}</main></div>;
