@@ -95,10 +95,9 @@ function Results({ results = content.results }) {
     <div className="results-heading">
       <p className="eyebrow">Accountability</p>
       <h2 id="results-heading">{text.title}</h2>
-      <p className="micro">APPROVED RESULTS</p>
     </div>
     {results.length ? <div className="result-list">{results.map((result) => <article className="result" key={result.id}><strong>{result.value}</strong><div><h3>{result.label}</h3>{result.summary && <p>{result.summary}</p>}{result.period && <p>{result.period}</p>}</div></article>)}<p className="result-note">{text.body}</p></div> :
-      <div className="empty-results"><p>No approved results are available for publication yet.</p><span>Updates will appear here after review.</span></div>}
+      <div className="empty-results"><p>Results will appear here after review and approval.</p></div>}
   </section>;
 }
 
@@ -110,7 +109,7 @@ function HomePage({ publicContent, publicCopy, homeSections }) {
   const homepageMedia = publicContent.homepage || { stories: [], photos: [] };
   return <>
     <section className="hero" aria-labelledby="hero-title">
-      <div className="hero-meta"><span>Solomon Islands / community rooted</span><span>Education · basic needs · livelihoods</span></div>
+      <div className="hero-meta"><span>Solomon Islands / community rooted</span></div>
       <h1 id="hero-title"><LineBreaks text={hero.title}/></h1>
       {hero.body && <p className="mission">{hero.body}</p>}
       {photo ? <figure className="lead-figure"><img src={photo.url} alt={photo.alt}/></figure> : sampleMode && leadIllustration ? <figure className="lead-figure"><img src={leadIllustration} alt="Concept illustration of a community member at a shared wash station." /><figcaption><span>Practical community support, shaped by local needs.</span><span>AI-generated concept illustration · not a field photograph</span></figcaption></figure> :
@@ -120,7 +119,7 @@ function HomePage({ publicContent, publicCopy, homeSections }) {
       <section className="dispatch" aria-labelledby="story-title">
         <p className="eyebrow">Our vision</p>{vision.title && <h2 id="story-title">{vision.title}</h2>}
         <p>{vision.body}</p>
-        <AppLink className="text-link" href="/about">Meet SR&amp;C <span aria-hidden="true">↗</span></AppLink>
+        <AppLink className="text-link" href="/about">About SR&amp;C <span aria-hidden="true">↗</span></AppLink>
         <div className="pillars" id="work">
           <p className="eyebrow">Our areas of work</p>
           {content.pillars.map((pillar) => <article key={pillar.slug}>
@@ -156,17 +155,17 @@ function HomePage({ publicContent, publicCopy, homeSections }) {
       </section>
     }
     <section className="home-map-promo" aria-labelledby="map-title">
-      <div><p className="eyebrow">Where we work</p><h2 id="map-title">{copy("home", "map").title}</h2>
+      <div><p className="eyebrow">Project locations</p><h2 id="map-title">{copy("home", "map").title}</h2>
       <p>{copy("home", "map").body}</p></div>
-      <AppLink className="nav-cta" href="/impact">Explore the impact map <span aria-hidden="true">↗</span></AppLink>
+      <AppLink className="nav-cta" href="/impact">View project locations <span aria-hidden="true">↗</span></AppLink>
     </section>
     <section className="support" id="support" aria-labelledby="support-title">
       <div><p className="eyebrow">Come alongside the work</p><h2 id="support-title"><LineBreaks text={copy("home", "support").title}/></h2></div>
       <div className="support-paths">
         {[
-          ['Give or fund a project', 'donor'],
-          ['Partner as a university', 'university'],
-          ['Bring business skills or mentorship', 'business'],
+          ['Donate or fund a project', 'donor'],
+          ['University partnerships', 'university'],
+          ['Business support and mentoring', 'business'],
         ].map(([label, key]) => <AppLink key={key} href={`/inquire?type=${key}`} className="support-path"><strong>{label}</strong><span aria-hidden="true">↗</span></AppLink>)}
         <p className="support-note">{copy("home", "support").body}</p>
       </div>
