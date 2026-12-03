@@ -80,7 +80,7 @@ describe("Simple fixed-section website editor", () => {
       screen.getByLabelText("Paragraph text"),
       "Changed paragraph",
     );
-    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await user.click(screen.getByRole("button", { name: "Publish to website" }));
     await waitFor(() =>
       expect(request).toHaveBeenCalledWith(
         "/api/staff/site-content/home/hero",
@@ -95,7 +95,7 @@ describe("Simple fixed-section website editor", () => {
       ),
     );
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "now on the public website",
+      "now live on the public website",
     );
     await user.selectOptions(screen.getByLabelText("Section"), "vision");
     expect(
@@ -112,7 +112,7 @@ describe("Simple fixed-section website editor", () => {
       new Error("This section changed. Reload it before saving."),
     );
     await user.type(screen.getByLabelText("Heading"), " unsaved");
-    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await user.click(screen.getByRole("button", { name: "Publish to website" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "section changed",
     );

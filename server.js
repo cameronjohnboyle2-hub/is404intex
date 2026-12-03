@@ -492,7 +492,7 @@ if (localStaffAuth) {
   const inquiryAccess = {
     read: requirePermission('inquiry.read'),
     manage: requireInquiryPermission('inquiry.update', 'inquiry.owned.update'),
-    export: requireInquiryPermission('inquiry.export', 'inquiry.owned.export'),
+    export: requirePermission('inquiry.export'),
     assign: requirePermission('inquiry.assign'),
     requestRemoval: requirePermission('inquiry.removal.request'),
   };

@@ -110,8 +110,9 @@ test('Admin staff lifecycle and Editor inquiry ownership are enforced end to end
     assert.equal((await request(`/api/staff/inquiries/${unrelated}`, { method: 'PATCH', cookie: editorCookie, body: { status: 'responded' } })).status, 403);
     assert.equal((await request(`/api/staff/inquiries/${own}`, { method: 'PATCH', cookie: editorCookie, body: { status: 'responded' } })).status, 204);
     const csv = await request('/api/staff/inquiries-export', { cookie: editorCookie });
-    assert.equal(csv.status, 200); assert(csv.text.includes(prefix + '-owned')); assert(!csv.text.includes(prefix + '-unrelated'));
+    assert.equal(csv.status, 403, 'Only an Admin may download the CSV');
     assert.equal((await request('/api/staff/inquiries-export', { cookie: viewerCookie })).status, 403);
+    assert.equal((await request('/api/staff/inquiries-export', { cookie: admin })).status, 200);
     assert.equal((await assign(own, other.id, editorCookie)).status, 403);
     const visible = await request('/api/staff/inquiries', { cookie: editorCookie });
     assert(visible.json.items.some(item => item.id === own));

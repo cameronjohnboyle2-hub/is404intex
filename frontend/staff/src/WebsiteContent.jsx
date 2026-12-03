@@ -94,7 +94,7 @@ export function WebsiteContent() {
         ),
       );
       setForm({ title, body });
-      setMessage("Changes saved. They are now on the public website.");
+      setMessage("Published. These changes are now live on the public website.");
     } catch (error) {
       setError(error.message);
       setFields(error.details?.fields || {});
@@ -246,7 +246,7 @@ export function WebsiteContent() {
                   {fields.body && <p className="error-note">{fields.body}</p>}
                   <div className="stacked-actions">
                     <button className="button button-primary" disabled={!dirty}>
-                      {busy ? "Saving…" : "Save changes"}
+                      {busy ? "Publishing…" : "Publish to website"}
                     </button>
                     <a
                       className="button button-secondary"
