@@ -102,7 +102,7 @@ test('local HTTPS server: authentication, inquiry follow-up, permissions and dat
     });
     await t.test('Admin inquiry workflow persists; Editors cannot mutate unassigned inquiries', async () => {
       const scopedExport = await request('/api/staff/inquiries-export', { cookie: staffCookie });
-      assert.equal(scopedExport.status, 200); assert.ok(!scopedExport.text.includes(email));
+      assert.equal(scopedExport.status, 403, 'Only an Admin may download the CSV');
       assert.equal((await request('/api/staff/assignable-staff', { cookie: staffCookie })).status, 403);
       for (const [route, method, body] of [
         [`/api/staff/inquiries/${inquiryId}/assign`, 'POST', { staffId: staff.staff_id }],

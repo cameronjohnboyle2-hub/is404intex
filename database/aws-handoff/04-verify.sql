@@ -3,6 +3,21 @@
 BEGIN;
 DO $$ DECLARE r record; BEGIN
  IF current_user <> 'srca_app' THEN RAISE EXCEPTION 'Connect as srca_app to verify actual runtime access'; END IF;
+ IF NOT EXISTS (
+   SELECT 1 FROM information_schema.columns
+   WHERE table_schema='srca_demo' AND table_name='business' AND column_name='map_location_name'
+ ) OR NOT EXISTS (
+   SELECT 1 FROM information_schema.columns
+   WHERE table_schema='srca_demo' AND table_name='business' AND column_name='map_latitude'
+ ) OR NOT EXISTS (
+   SELECT 1 FROM information_schema.columns
+   WHERE table_schema='srca_demo' AND table_name='business' AND column_name='map_longitude'
+ ) OR NOT EXISTS (
+   SELECT 1 FROM information_schema.columns
+   WHERE table_schema='srca_demo' AND table_name='business' AND column_name='map_visible'
+ ) THEN
+   RAISE EXCEPTION 'Missing generalized public business-map fields';
+ END IF;
  SELECT * INTO r FROM pg_roles WHERE rolname=current_user;
  IF r.rolsuper OR r.rolbypassrls OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication THEN RAISE EXCEPTION 'Runtime role has elevated privileges'; END IF;
  IF EXISTS(SELECT FROM pg_auth_members WHERE member=r.oid) THEN RAISE EXCEPTION 'Runtime role has unexpected memberships'; END IF;

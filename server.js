@@ -492,7 +492,7 @@ if (localStaffAuth) {
   const inquiryAccess = {
     read: requirePermission('inquiry.read'),
     manage: requireInquiryPermission('inquiry.update', 'inquiry.owned.update'),
-    export: requireInquiryPermission('inquiry.export', 'inquiry.owned.export'),
+    export: requirePermission('inquiry.export'),
     assign: requirePermission('inquiry.assign'),
     requestRemoval: requirePermission('inquiry.removal.request'),
   };
@@ -552,6 +552,12 @@ app.use("/staff/assets", (_request, response) => {
 app.use("/staff/admin", (request, response, next) => {
   if (request.method !== "GET") return next();
   sendHtmlFile(response, staffIndexPath, "Staff admin build not found. Run `npm --prefix frontend/staff run build`.");
+});
+
+// Field App preview (phone-shaped demo page inside the staff bundle).
+app.use("/staff/field-app", (request, response, next) => {
+  if (request.method !== "GET") return next();
+  sendHtmlFile(response, staffIndexPath, "Staff field build not found. Run `npm --prefix frontend/staff run build`.");
 });
 
 app.use("/staff/field", (request, response, next) => {

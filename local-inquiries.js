@@ -40,20 +40,52 @@ function localInquiryRouter(express, { pool: injectedPool } = {}) {
     }
     next();
   }
-  // Only projects explicitly marked published and map-visible may appear here.
+  // Only explicitly published project/business details and generalized,
+  // map-visible locations may appear here. Text stays private until published.
   router.get('/public/impact', async (_req, res) => {
     try {
-      const { rows } = await pool.query(`SELECT project_id, project_name, project_summary,
+      const projects = await pool.query(`SELECT project_id, project_name, project_summary,
           map_location_name, map_latitude, map_longitude
         FROM srca_demo.project
         WHERE project_publication_status = 'published' AND map_visible = true
           AND map_location_name IS NOT NULL AND map_latitude IS NOT NULL AND map_longitude IS NOT NULL
+          AND map_latitude BETWEEN -12.3 AND -6.1
+          AND map_longitude BETWEEN 155.2 AND 167.8
         ORDER BY project_name, project_id`);
-      res.set('Cache-Control', 'no-store').json({ items: rows.map((row) => ({
-        id: row.project_id, type: 'project', title: row.project_name,
+      const businesses = await pool.query(`
+        SELECT b.map_business_id, b.map_business_name, b.map_location_name,
+               b.map_latitude, b.map_longitude, profile.summary
+        FROM srca_demo.business b
+        JOIN LATERAL (
+          SELECT c.content_live_text AS summary
+          FROM srca_demo.content c
+          WHERE c.content_business_id = b.map_business_id
+            AND c.content_type = 'text'
+            AND c.content_publication_state = 'published'
+            AND c.content_published_at IS NOT NULL
+            AND c.content_withdrawn_at IS NULL
+            AND nullif(trim(c.content_live_text), '') IS NOT NULL
+          ORDER BY c.content_published_at DESC, c.content_id
+          LIMIT 1
+        ) profile ON true
+        WHERE b.map_visible = true
+          AND nullif(trim(b.map_location_name), '') IS NOT NULL
+          AND b.map_latitude BETWEEN -12.3 AND -6.1
+          AND b.map_longitude BETWEEN 155.2 AND 167.8
+        ORDER BY b.map_business_name, b.map_business_id`);
+      const items = [
+        ...projects.rows.map((row) => ({
+          id: `project/${row.project_id}`, type: 'project', title: row.project_name,
         summary: row.project_summary || '', approved: true, visibility: 'public',
         location: { label: row.map_location_name, latitude: Number(row.map_latitude), longitude: Number(row.map_longitude) },
-      })) });
+        })),
+        ...businesses.rows.map((row) => ({
+          id: `business/${row.map_business_id}`, type: 'business', title: row.map_business_name,
+          summary: row.summary, approved: true, visibility: 'public',
+          location: { label: row.map_location_name, latitude: Number(row.map_latitude), longitude: Number(row.map_longitude) },
+        })),
+      ];
+      res.set('Cache-Control', 'no-store').json({ items });
     } catch (error) {
       console.error('Local impact feed failed:', error.code || 'DATABASE_ERROR');
       sendError(res, 503, 'Impact feed unavailable.');

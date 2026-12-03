@@ -407,7 +407,7 @@ describe('Admin staff management and assigned inquiry controls', () => {
   });
 
   it.each([['fictional-staff', true], ['another-staff', false]])('allows follow-up only when the Editor owns the inquiry (%s)', async (ownerId, allowed) => {
-    mock.reset({ session: staffSession({ 'inquiry.read': true, 'inquiry.owned.update': true, 'inquiry.owned.export': true }),
+    mock.reset({ session: staffSession({ 'inquiry.read': true, 'inquiry.owned.update': true }),
       inquiries: [{ id: 'owned-check', ownerId, subject: 'Fictional inquiry', organization: 'Fictional partner',
         kind: 'Volunteer', owner: 'Fictional owner', status: 'awaiting_response', createdAt: '2026-12-02T10:00:00Z',
         message: 'Fictional test message', location: 'Fictional location', pillar: 'Education' }] });

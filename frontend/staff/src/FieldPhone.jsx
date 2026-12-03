@@ -1,0 +1,367 @@
+import React, { useEffect, useState } from "react";
+import { Link, makeId, today, useApp } from "./context.jsx";
+import "./fieldphone.css";
+
+/*
+ * Field App preview (demo). A phone-shaped page that shows how the field app
+ * works online and offline. It is NOT the installed phone app: it runs inside
+ * the staff website so the team can demonstrate the flow.
+ *
+ * - Offline: a report is saved on the "phone" (browser localStorage) and no
+ *   sign-in is needed.
+ * - Online: the first send asks for the same email and password as the staff
+ *   website, so the server knows who submitted. Then saved reports are sent to
+ *   the existing field-entries service for Admin review.
+ * - Photo upload, compression, resumable upload and conflict resolution are
+ *   DEMONSTRATIONS only. The photo is shrunk on the phone, but it is never sent
+ *   anywhere (private file storage does not exist yet); the upload bar and the
+ *   conflict card are simulated.
+ * The phone's own sign-in uses plain fetch calls (not the shared request helper)
+ * so a wrong password or an expired session never signs the admin page out.
+ */
+
+const QUEUE_KEY = "srca-field-app-queue-v1";
+const PROJECTS_KEY = "srca-field-app-projects-v1";
+const KINDS = {
+  wash_station: { label: "Water station report", short: "Water station", siteLabel: "Water station name", refLabel: "Station reference or ID", mark: "WA", title: "Water station visit" },
+  school_fee: { label: "School-fee support", short: "School fees", siteLabel: "School name", refLabel: "Student reference (no full names)", mark: "ED", title: "School-fee support" },
+};
+
+const readJson = (key, fallback) => {
+  try { return JSON.parse(window.localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+};
+const blankForm = (type) => ({ type, community: "", site: "", visitDate: today(), participantReference: "", amount: "", notes: "", projectId: "", participantConsent: false, involvesChild: false, guardianConsent: false, publicShare: false });
+
+// Shrink a photo on the phone (what the real app will do before uploading).
+async function preparePhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject; });
+    const draw = (max, quality) => {
+      const scale = Math.min(1, max / Math.max(image.width, image.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+      return new Promise((resolve) => canvas.toBlob((blob) => resolve({ blob, thumb: canvas.toDataURL("image/jpeg", quality) }), "image/jpeg", quality));
+    };
+    const full = await draw(1280, 0.72);
+    const small = await draw(96, 0.6);
+    return { name: file.name.replace(/\.[^.]+$/, "") + ".jpg", thumb: small.thumb, originalKb: Math.ceil(file.size / 1024), compressedKb: Math.ceil(full.blob.size / 1024), progress: 0 };
+  } finally { URL.revokeObjectURL(url); }
+}
+
+async function send(url, body) {
+  const response = await fetch(url, {
+    method: "POST", credentials: "same-origin", redirect: "error",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  let data = null;
+  try { data = await response.json(); } catch { /* no JSON body */ }
+  return { status: response.status, ok: response.ok, data };
+}
+
+export function FieldPhone() {
+  const { online: browserOnline } = useApp();
+  const [pretendOffline, setPretendOffline] = useState(false);
+  const online = browserOnline && !pretendOffline;
+  const [screen, setScreen] = useState("home"); // home | wash_station | school_fee
+  const [user, setUser] = useState(null); // set only after signing in inside this phone
+  const [queue, setQueue] = useState(() => readJson(QUEUE_KEY, []));
+  const [projects, setProjects] = useState(() => readJson(PROJECTS_KEY, []));
+  const [signIn, setSignIn] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => { window.localStorage.setItem(QUEUE_KEY, JSON.stringify(queue)); }, [queue]);
+  const waiting = queue.filter((item) => item.status === "waiting" || item.status === "failed");
+  const review = queue.filter((item) => item.status === "review");
+  const sent = queue.filter((item) => item.status === "sent");
+  // Simulated resumable upload: advances only while online and signed in, and
+  // keeps its place when the connection drops.
+  const uploading = sent.some((item) => item.photo && item.photo.progress < 100);
+  useEffect(() => {
+    if (!online || !user || !uploading) return undefined;
+    const timer = setInterval(() => setQueue((all) => all.map((row) => row.status === "sent" && row.photo && row.photo.progress < 100 ? { ...row, photo: { ...row.photo, progress: Math.min(100, row.photo.progress + 10) } } : row)), 600);
+    return () => clearInterval(timer);
+  }, [online, user, uploading]);
+
+  // Coming back online with saved reports: ask who is sending them.
+  useEffect(() => {
+    if (online && waiting.length && !user) setSignIn(true);
+  }, [online]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function loadProjects() {
+    try {
+      const response = await fetch("/api/staff/project-stories", { credentials: "same-origin", headers: { Accept: "application/json" } });
+      if (!response.ok) return;
+      const list = (await response.json()).options?.projects || [];
+      setProjects(list);
+      window.localStorage.setItem(PROJECTS_KEY, JSON.stringify(list));
+    } catch { /* offline or unavailable: keep the saved list */ }
+  }
+
+  // Send every waiting report. Stops at the first sign-in or connection problem.
+  async function sendAll(items = waiting) {
+    setBusy(true);
+    let sentCount = 0;
+    try {
+      for (const item of items) {
+        let result;
+        try { result = await send("/api/staff/field-entries", item.entry); }
+        catch { setNotice("Could not reach the server. Your reports are still saved on this phone."); break; }
+        if (result.status === 401) { setUser(null); setSignIn(true); setNotice("Please sign in again to send your reports."); break; }
+        if (result.ok) { sentCount += 1; setQueue((all) => all.map((row) => row.id === item.id ? { ...row, status: "sent", error: "" } : row)); }
+        else {
+          const why = result.status === 403 ? "Your account is not allowed to submit field reports." : (result.data?.error || "The server could not accept this report.");
+          setQueue((all) => all.map((row) => row.id === item.id ? { ...row, status: "failed", error: why } : row));
+        }
+      }
+      if (sentCount) setNotice(`${sentCount} report${sentCount === 1 ? "" : "s"} sent for Admin review.`);
+    } finally { setBusy(false); }
+  }
+
+  function syncNow() {
+    if (!online) return setNotice("You are offline. Reports stay saved on this phone.");
+    if (!user) return setSignIn(true);
+    sendAll();
+  }
+
+  function addConflictDemo() {
+    const entry = { title: "Water station visit · Demo station", community: "Demo community", visitDate: today() };
+    setQueue((all) => [{ id: makeId("saved"), savedAt: new Date().toISOString(), status: "review", error: "", entry,
+      conflict: { phone: "Pump repaired on Monday. Needs a new filter.", other: "Pump repaired on Tuesday. Filter replaced." } }, ...all]);
+    setNotice("Demo: the same report was changed in the office while this phone was offline.");
+  }
+  function resolveConflict(id, keep) {
+    setQueue((all) => all.filter((row) => row.id !== id));
+    setNotice(keep === "phone" ? "Demo: kept the phone version." : "Demo: used the office version.");
+  }
+
+  async function saveReport(form, photo) {
+    const kind = KINDS[form.type];
+    const entry = {
+      clientId: makeId("client"),
+      type: form.type,
+      title: `${kind.title} · ${form.site.trim()}`.slice(0, 200),
+      community: form.community.trim(),
+      site: form.site.trim(),
+      visitDate: form.visitDate,
+      participantReference: form.participantReference.trim(),
+      amount: form.type === "school_fee" ? Number(form.amount) : null,
+      notes: form.notes.trim(),
+      consent: { participant: true, guardian: form.involvesChild && form.guardianConsent, publicShare: form.publicShare },
+      involvesChild: form.involvesChild,
+      peopleInMedia: [],
+      ...(form.projectId ? { projectId: form.projectId } : {}),
+    };
+    const item = { id: makeId("saved"), savedAt: new Date().toISOString(), status: "waiting", error: "", entry, ...(photo ? { photo } : {}) };
+    setQueue((all) => [item, ...all]);
+    setScreen("home");
+    if (!online) return setNotice("Saved on this phone. It will be sent when you are back online.");
+    if (!user) { setNotice("Saved on this phone. Sign in to send it."); return setSignIn(true); }
+    await sendAll([item]);
+  }
+
+  async function signInSubmit(email, password) {
+    const result = await send("/auth/password", { email, password }).catch(() => null);
+    if (!result) return "Could not reach the server. Check your connection.";
+    if (!result.ok) return result.data?.error || "Sign-in did not work. Try again.";
+    setUser({ name: result.data?.name || email, email });
+    setSignIn(false);
+    loadProjects();
+    // Send whatever is waiting now that we know who is submitting.
+    const items = queue.filter((row) => row.status === "waiting" || row.status === "failed");
+    if (items.length) sendAll(items);
+    return "";
+  }
+
+  return (
+    <main className="phone-page">
+      <aside className="phone-explainer">
+        <Link to="/staff/admin" className="phone-back">← Back to admin</Link>
+        <p className="eyebrow">FIELD APP PREVIEW</p>
+        <h1>How the field app works</h1>
+        <p>This is a preview of the phone app, shown on a phone-sized screen. Try it both ways:</p>
+        <ol>
+          <li><strong>Offline.</strong> Turn the connection off, fill in a report and save it. No sign-in is needed. It waits on the phone.</li>
+          <li><strong>Online.</strong> Turn the connection on. The app asks for your staff email and password so the office knows who sent the report, then sends it for Admin review.</li>
+        </ol>
+        <label className="phone-switch">
+          <input type="checkbox" checked={pretendOffline} onChange={(event) => setPretendOffline(event.target.checked)} />
+          <span>Pretend this phone has no signal</span>
+        </label>
+        {!browserOnline && <p className="phone-note">Your computer is offline, so the phone is offline too.</p>}
+        <p className="phone-note">Preview only. Photos and receipts are not included until private file storage is set up.</p>
+      </aside>
+      <section className="phone-stage" aria-label="Field app preview">
+        <div className="phone-frame">
+          <div className="phone-screen">
+            <PhoneHeader online={online} user={user} />
+            {/* Shown only on a real phone-sized screen (see fieldphone.css); on a computer the side panel has these controls. */}
+            <div className="ph-tools">
+              <button type="button" className="ph-tool" onClick={() => setPretendOffline(!pretendOffline)} disabled={!browserOnline}>{online ? "Go offline" : "Go online"}</button>
+              <Link to="/staff/admin" className="ph-tool">Back to admin</Link>
+            </div>
+            {screen === "home" ? (
+              <Home online={online} user={user} waiting={waiting} review={review} sent={sent} busy={busy} notice={notice} onConflict={addConflictDemo} onResolve={resolveConflict}
+                onOpen={setScreen} onSync={syncNow} onDismiss={() => setNotice("")}
+                onRemove={(id) => setQueue((all) => all.filter((row) => row.id !== id))} />
+            ) : (
+              <ReportForm key={screen} type={screen} projects={projects} onCancel={() => setScreen("home")} onSave={saveReport} />
+            )}
+            {signIn && <SignInSheet pending={waiting.length} onSubmit={signInSubmit} onCancel={() => setSignIn(false)} />}
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function PhoneHeader({ online, user }) {
+  return (
+    <header className="ph-top">
+      <div><strong>SR&amp;C Field</strong><small>{user ? user.name : "Not signed in"}</small></div>
+      <span className={"ph-chip " + (online ? "ph-online" : "ph-offline")}><i />{online ? "Online" : "Offline"}</span>
+    </header>
+  );
+}
+
+function Home({ online, user, waiting, review, sent, busy, notice, onConflict, onResolve, onOpen, onSync, onDismiss, onRemove }) {
+  return (
+    <div className="ph-body">
+      <h2 className="ph-heading">What are you reporting?</h2>
+      <div className="ph-choices">
+        {Object.entries(KINDS).map(([type, kind]) => (
+          <button key={type} type="button" className={"ph-choice ph-" + type} onClick={() => onOpen(type)}>
+            <span className="ph-mark">{kind.mark}</span>
+            <span><strong>{kind.label}</strong><small>{type === "wash_station" ? "Check on a station and record its condition" : "Record fees paid for a student"}</small></span>
+          </button>
+        ))}
+      </div>
+      <div className={"ph-status " + (online ? "" : "ph-status-off")}>
+        <strong>{online ? (waiting.length ? `${waiting.length} waiting to send` : "Everything is sent") : "Offline: reports save on this phone"}</strong>
+        <p>{online ? (user ? "Signed in. Reports send automatically." : "You will be asked to sign in when you send.") : "No sign-in needed until you are back online."}</p>
+        <button type="button" className="ph-button" onClick={onSync} disabled={busy || !waiting.length}>{busy ? "Sending…" : "Send now"}</button>
+      </div>
+      {notice && <p className="ph-notice" role="status">{notice} <button type="button" onClick={onDismiss} aria-label="Dismiss message">✕</button></p>}
+      {waiting.length > 0 && <h3 className="ph-sub">Saved on this phone</h3>}
+      {waiting.map((item) => (
+        <article className="ph-card" key={item.id}>
+          <strong>{item.entry.title}</strong>
+          <small>{item.entry.community} · {item.entry.visitDate}</small>
+          <span className={"ph-tag " + (item.status === "failed" ? "ph-tag-bad" : "")}>{item.status === "failed" ? "Not accepted" : "Waiting to send"}</span>
+          {item.photo && <PhotoLine photo={item.photo} online={online} uploaded={false} />}
+          {item.error && <p className="ph-error">{item.error}</p>}
+          {item.status === "failed" && <button type="button" className="ph-link" onClick={() => onRemove(item.id)}>Delete this report</button>}
+        </article>
+      ))}
+      {sent.length > 0 && <h3 className="ph-sub">Sent</h3>}
+      {sent.slice(0, 4).map((item) => (
+        <article className="ph-card ph-card-sent" key={item.id}>
+          <strong>{item.entry.title}</strong>
+          <small>{item.entry.community} · {item.entry.visitDate}</small>
+          <span className="ph-tag ph-tag-good">✓ Sent for review</span>
+          {item.photo && <PhotoLine photo={item.photo} online={online} uploaded />}
+        </article>
+      ))}
+      {review.length > 0 && <h3 className="ph-sub">Needs your decision</h3>}
+      {review.map((item) => (
+        <article className="ph-card" key={item.id}>
+          <strong>{item.entry.title}</strong>
+          <span className="ph-tag ph-tag-bad">Changed in two places</span>
+          <div className="ph-compare"><div><small>Your phone</small><p>{item.conflict.phone}</p></div><div><small>Office version</small><p>{item.conflict.other}</p></div></div>
+          <div className="ph-two"><button type="button" className="ph-button" onClick={() => onResolve(item.id, "phone")}>Keep mine</button><button type="button" className="ph-button ph-alt" onClick={() => onResolve(item.id, "office")}>Use office</button></div>
+        </article>
+      ))}
+      <details className="ph-demo"><summary>Demo tools</summary><p>Shows a feature that will work later. Nothing is sent.</p><button type="button" className="ph-link" onClick={onConflict}>Show a conflict example</button></details>
+    </div>
+  );
+}
+
+function PhotoLine({ photo, online, uploaded }) {
+  const done = photo.progress >= 100;
+  const text = !uploaded ? `Photo ready · ${photo.compressedKb} KB (was ${photo.originalKb} KB)`
+    : done ? "Photo upload shown as finished (demo, not stored)"
+    : online ? `Uploading photo… ${photo.progress}% (demo)` : `Upload paused at ${photo.progress}% · resumes when online (demo)`;
+  return <div className="ph-photo"><img src={photo.thumb} alt="" width="40" height="40" /><div><small>{text}</small>{uploaded && !done && <progress max="100" value={photo.progress} aria-label="Photo upload progress" />}</div></div>;
+}
+
+function ReportForm({ type, projects, onCancel, onSave }) {
+  const kind = KINDS[type];
+  const [form, setForm] = useState(() => blankForm(type));
+  const [saving, setSaving] = useState(false);
+  const [photo, setPhoto] = useState(null);
+  const [photoError, setPhotoError] = useState("");
+  const pickPhoto = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setPhotoError("");
+    try { setPhoto(await preparePhoto(file)); } catch { setPhotoError("That photo could not be prepared. Try another."); }
+  };
+  const set = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.type === "checkbox" ? event.target.checked : event.target.value }));
+  const fee = type === "school_fee";
+  const submit = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    await onSave(form, photo);
+  };
+  return (
+    <form className="ph-body ph-form" onSubmit={submit}>
+      <button type="button" className="ph-link ph-cancel" onClick={onCancel}>← Back</button>
+      <h2 className="ph-heading">{kind.label}</h2>
+      <label>Community<input required maxLength={200} value={form.community} onChange={set("community")} autoComplete="off" /></label>
+      <label>{kind.siteLabel}<input required maxLength={120} value={form.site} onChange={set("site")} autoComplete="off" /></label>
+      <label>Visit date<input required type="date" max={today()} value={form.visitDate} onChange={set("visitDate")} /></label>
+      <label>{kind.refLabel}<input required maxLength={200} value={form.participantReference} onChange={set("participantReference")} autoComplete="off" /></label>
+      {fee && <label>Amount paid (SBD)<input required type="number" inputMode="decimal" min="0" step="0.01" value={form.amount} onChange={set("amount")} /></label>}
+      {projects.length > 0 && <label>Project<select value={form.projectId} onChange={set("projectId")}><option value="">Default field project</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>}
+      <label>{fee ? "Notes (what the fees covered)" : "Notes (station condition, repairs needed)"}<textarea rows={3} maxLength={5000} value={form.notes} onChange={set("notes")} /></label>
+      <div className="ph-photo-field">
+        <label>Photo or receipt (demo)<input type="file" accept="image/*" capture="environment" onChange={pickPhoto} /></label>
+        {photo && <PhotoLine photo={photo} online uploaded={false} />}
+        {photoError && <p className="ph-error" role="alert">{photoError}</p>}
+        <p className="ph-hint">Demo only: the photo is shrunk on this phone but not stored or uploaded yet.</p>
+      </div>
+      <fieldset>
+        <legend>Consent</legend>
+        <label className="ph-check"><input required type="checkbox" checked={form.participantConsent} onChange={set("participantConsent")} /><span>The person or community agreed to this being recorded</span></label>
+        <label className="ph-check"><input type="checkbox" checked={form.involvesChild} onChange={set("involvesChild")} /><span>A child is involved</span></label>
+        {form.involvesChild && <label className="ph-check"><input required type="checkbox" checked={form.guardianConsent} onChange={set("guardianConsent")} /><span>A parent or guardian agreed</span></label>}
+        <label className="ph-check"><input type="checkbox" checked={form.publicShare} onChange={set("publicShare")} /><span>OK to share results publicly without names</span></label>
+      </fieldset>
+      <p className="ph-hint">Saves on this phone first. Sends when you are online and signed in.</p>
+      <button className="ph-button ph-big" disabled={saving}>{saving ? "Saving…" : "Save report"}</button>
+    </form>
+  );
+}
+
+function SignInSheet({ pending, onSubmit, onCancel }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [working, setWorking] = useState(false);
+  const submit = async (event) => {
+    event.preventDefault();
+    setWorking(true); setError("");
+    const message = await onSubmit(email.trim(), password);
+    if (message) { setError(message); setWorking(false); }
+  };
+  return (
+    <div className="ph-sheet" role="dialog" aria-modal="true" aria-labelledby="ph-signin-title">
+      <form className="ph-sheet-card" onSubmit={submit}>
+        <h2 id="ph-signin-title">Sign in to send</h2>
+        <p>{pending ? `${pending} report${pending === 1 ? " is" : "s are"} waiting. ` : ""}Use your staff email and password so the office knows who sent them.</p>
+        <label>Email<input required type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+        <label>Password<input required type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+        {error && <p className="ph-error" role="alert">{error}</p>}
+        <button className="ph-button ph-big" disabled={working}>{working ? "Signing in…" : "Sign in and send"}</button>
+        <button type="button" className="ph-link" onClick={onCancel}>Not now</button>
+      </form>
+    </div>
+  );
+}

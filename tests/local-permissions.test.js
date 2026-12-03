@@ -87,7 +87,7 @@ test('HTTP permissions enforce Viewer, Editor, inactive and unknown database rol
       assert.equal((await request('/api/staff/field-entries/not-numeric',{method:'PATCH',body:{},cookie:cookies.Editor})).status,403);
       assert.equal((await request('/api/staff/media/story/review',{method:'POST',body:{confirmed:true},cookie:cookies.Editor})).status,403);
       const csv=await request('/api/staff/inquiries-export',{cookie:cookies.Editor});
-      assert.equal(csv.status,200);assert.equal(csv.text.split('\r\n').length,1,'No assigned inquiries means a header-only export');
+      assert.equal(csv.status,403,'Only an Admin may download the CSV');
       assert.equal((await request('/api/staff/inquiries/absent/assign',{method:'POST',body:{staffId:'absent'},cookie:cookies.Editor})).status,403);
       assert.equal((await request('/api/staff/inquiries/absent',{method:'PATCH',body:{status:'responded'},cookie:cookies.Editor})).status,404);
     });
