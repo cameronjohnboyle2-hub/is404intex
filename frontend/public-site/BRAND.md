@@ -1,26 +1,44 @@
 # SR&C brand assets
 
-## Files
+## System and files
+
+The **Rise & Care** system pairs a sun with an open cradle: growth supported by care. This original geometric drawing does not trace the former client logo or claim to depict a specific Solomon Islands cultural symbol. The full name uses outlined DM Sans. SVGs contain paths, with no live text, embedded fonts or external images.
 
 | Use | Color | Black | White |
 |---|---|---|---|
-| Full horizontal wordmark | `public/brand/srnc-wordmark-color.svg` | `public/brand/srnc-wordmark-black.svg` | `public/brand/srnc-wordmark-white.svg` |
-| Compact standalone mark | `public/brand/srnc-mark-color.svg` | `public/brand/srnc-mark-black.svg` | `public/brand/srnc-mark-white.svg` |
+| Horizontal full-name lockup | `public/brand/srnc-wordmark-color.svg` | `public/brand/srnc-wordmark-black.svg` | `public/brand/srnc-wordmark-white.svg` |
+| Compact mark | `public/brand/srnc-mark-color.svg` | `public/brand/srnc-mark-black.svg` | `public/brand/srnc-mark-white.svg` |
 
-The SVG files are the editable masters. Keep the surrounding clear space at least the height of the sun symbol. Use the horizontal wordmark where it remains legible. The compact mark suits small navigation or app placements. The white variant needs a dark background. The colored variant uses green for the horizon and yellow for the sun, with the wordmark in near-black. The mark is an original geometric dawn motif and makes no claim to represent a specific Solomon Islands cultural symbol.
+Each SVG has a matching transparent PNG and vector PDF beside it. Mark PNGs are 512 × 512 px; wordmark PNGs are 1200 × 288 px. PDF artboards are 96 × 96 pt and 400 × 96 pt, scalable for print. Use color on light backgrounds, black for single-ink printing, and white on dark backgrounds. White artwork is intentionally invisible on white.
+
+## Geometry and placement
+
+The mark uses a 96-unit square, centered on x=48, with visible bounds x=16–80 and y=16–80. Paired 32/20-unit radii form the 12-unit cradle band. The sun has a 13-unit radius with a 9-unit yellow inset in color; its green surround preserves the silhouette on light paper. Monochrome variants use a solid sun.
+
+Preserve the built-in margins and at least 12 units of clear space from the visible drawing to unrelated content. Never stretch, rotate or add shadows. Use the compact SVG at 24 px or larger. The wordmark is intended for 44–48 px tall navigation, with a minimum height of 40 px; below that use the compact mark with a separate accessible organization name. Existing header/footer image paths are preserved.
+
+`public/favicon.svg` uses the color mark. Repository file `frontend/staff/public/field/icon.svg` uses the same drawing in white/yellow on a full-bleed green square. All artwork fits within the maskable central safe circle (radius 38.4 on its 96-unit canvas). Do not round the source square's corners.
 
 ## Palette and type
 
-- Forest green `#235E4A` for prominent brand shapes and accents.
-- Charcoal `#20211E` for primary text and outlines.
-- Warm paper `#F7F6F0` for page backgrounds.
-- Signal yellow `#F4E846` for the rising sun and high-visibility actions. Use charcoal text on yellow. Do not use yellow text on a light background.
-- DM Sans for interface and body copy, Playfair Display for editorial headings, and DM Mono for small metadata. These are the fonts already used by the public site. Use a system fallback when the webfont is unavailable.
+- Forest green `#235E4A`: brand shapes and accents.
+- Charcoal `#20211E`: primary interface text.
+- Warm paper `#F7F6F0`: light backgrounds.
+- Signal yellow `#F4E846`: sun inset and high-visibility actions. Use charcoal text on yellow; never yellow text on a light background.
 
-The current public site uses this palette in `src/styles.css`. Check contrast in each final context when choosing size and placement.
+Keep DM Sans for interface/body copy, Playfair Display for editorial headings, and DM Mono for metadata. The wordmark uses DM Sans weight 650 for the name and 550 for the tracked association line. See `public/brand/OFL-DM-Sans.txt` for its SIL Open Font License. The outlined artwork requires no installed font to display.
 
-## Export and rights handoff
+## Editable sources and regeneration
 
-The SVG masters are ready for design review. PNG and PDF copies are exported beside the masters at 1200 px for the full wordmark and 512 px for the compact mark. These exports are convenience files. Use SVG for web and editable design work.
+SVGs are the editable vector masters. Repository scripts `scripts/generate-brand.py` and `scripts/export-brand.mjs` record the geometry, font-to-path construction, vector PDF generation and PNG exports. No application dependencies were added. Install Python `fonttools`, `reportlab` and `svglib` in an isolated environment, obtain the [DM Sans variable TTF](https://github.com/google/fonts/blob/main/ofl/dmsans/DMSans%5Bopsz,wght%5D.ttf), then run from repository root:
 
-The motif, vector drawing, and exports were created for this project. The client/team still needs to review and approve the logo, verify brand-name presentation, and document transfer or ownership in the appropriate project records. This package does not constitute legal assignment or client approval.
+```sh
+python scripts/generate-brand.py /path/to/DMSans.ttf
+node scripts/export-brand.mjs
+```
+
+Use the same font version to reproduce identical outlines; new font versions can change geometry. The supplied masters and exports require no network for ordinary use. All six SVG/PNG/PDF variants are included in the repository and submission code zip; no separate brand archive is needed.
+
+## Review and rights handoff
+
+This refresh replaces the earlier project-generated artwork. AI assisted the geometry, layout, outlining and exports. The original drawing was made for SR&C; DM Sans remains under its own font license. Client/team approval and formal ownership transfer still need to be recorded by the team. This package does not assert legal assignment or client approval.

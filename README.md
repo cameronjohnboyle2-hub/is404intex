@@ -1,5 +1,9 @@
 # SRCA INTEX Project
 
+## Brand assets
+
+Logo masters and exports live in [`frontend/public-site/public/brand/`](frontend/public-site/public/brand/) and are included in the submission code zip. Use `srnc-wordmark-color.svg` for the header/footer and full organization name, or `srnc-mark-color.svg` for compact placements. Matching `-black` and `-white` SVGs support single-ink printing and dark backgrounds; matching PNGs (512 px mark / 1200 px wordmark) and vector PDFs are provided. The favicon and staff field icon use the same mark. See [BRAND.md](frontend/public-site/BRAND.md) for sizing, palette, editable sources, font license and handoff status.
+
 Thursday’s remaining work for Lex and Nolan is in [What Lex and Nolan still need to do](docs/LEX_NOLAN_DEADLINE_HANDOFF.md).
 
 ## Shared test database

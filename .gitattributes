@@ -1,0 +1,2 @@
+# Preserve exported PDF bytes and xref offsets on Windows checkouts.
+frontend/public-site/public/brand/*.pdf binary
