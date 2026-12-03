@@ -14,8 +14,8 @@ async function main() {
   const target = process.argv.includes('--supabase') ? 'supabase' : 'local';
   const pool = createPool({ target });
   const marker = `browser-qa-${randomUUID()}`;
-  const staffIds = [marker + '-a', marker + '-b', marker + '-c'];
-  const roles = ['Admin', 'Admin', 'Viewer'];
+  const staffIds = [marker + '-a', marker + '-b', marker + '-c', marker + '-d'];
+  const roles = ['Admin', 'Admin', 'Viewer', 'Editor'];
   const password = randomBytes(24).toString('base64url');
   const emails = staffIds.map(id => id + '@example.invalid');
   const hashes = Object.fromEntries(emails.map(email => {
@@ -119,16 +119,31 @@ async function main() {
       assert.equal(saved.entered_by_staff_id, staffIds[0]);
       assert.equal(saved.entry_type, type); assert.equal(saved.field_review_status, 'pending');
       assert.equal(saved.amount, null, 'Blank optional amount must remain null.');
-      await reviewer.goto(origin + '/staff/admin/field/' + id);
-      await reviewer.getByRole('button', { name: 'Approve submission', exact: true }).click();
-      await reviewer.getByText('This entry has already been reviewed.', { exact: false }).waitFor();
+      // Policy: an Admin may approve their own submission, through the review screen.
+      await page.goto(origin + '/staff/admin/field/' + id);
+      await page.getByRole('button', { name: 'Approve submission', exact: true }).click();
+      await page.getByText('This entry has already been reviewed.', { exact: false }).waitFor();
       const checked = (await pool.query('SELECT field_review_status,field_reviewed_by_staff_id FROM srca_demo.field_entry WHERE field_entry_id=$1', [id])).rows[0];
       assert.equal(checked.field_review_status, 'approved');
-      assert.equal(checked.field_reviewed_by_staff_id, staffIds[1]);
+      assert.equal(checked.field_reviewed_by_staff_id, staffIds[0], 'The Admin who submitted may approve it.');
       const publicFeed = await (await fetch(origin + '/api/public-content')).text();
       assert(!publicFeed.includes('Private browser QA note ' + marker));
-      console.log(`PASS ${target}: admin link, typed reload, mobile form, ${type} browser save and independent review persisted.`);
+      console.log(`PASS ${target}: admin link, typed reload, mobile form, ${type} browser save and Admin self-approval persisted.`);
     }
+    // Everyone other than an Admin needs an Admin's approval: an Editor submits, cannot approve, an Admin can.
+    const editorContext = await browser.newContext();
+    await signIn(editorContext, 3);
+    const editorEntry = { clientId: randomUUID(), type: 'school_fee', title: marker + '-editor', community: 'Fictional browser community',
+      site: 'Fictional browser site', visitDate: '2026-12-02', participantReference: 'Not recorded', notes: 'Private editor QA note',
+      amount: null, involvesChild: false, consent: { participant: true, guardian: false, publicShare: false }, peopleInMedia: [], privateEvidence: [] };
+    const editorSaved = await editorContext.request.post(origin + '/api/staff/field-entries', { headers: { Origin: origin }, data: editorEntry });
+    assert.equal(editorSaved.status(), 201, 'An Editor can submit a field entry.');
+    const editorEntryId = (await editorSaved.json()).item.id;
+    const editorTry = await editorContext.request.patch(origin + '/api/staff/field-entries/' + editorEntryId, { headers: { Origin: origin }, data: { status: 'approved' } });
+    assert.equal(editorTry.status(), 403, 'An Editor cannot approve, even their own entry.');
+    const adminTry = await reviewContext.request.patch(origin + '/api/staff/field-entries/' + editorEntryId, { headers: { Origin: origin }, data: { status: 'approved' } });
+    assert.equal(adminTry.status(), 204, 'An Admin can approve an Editor\u2019s entry.');
+    console.log(`PASS ${target}: Editor submission needs an Admin; Editor denied (403), Admin approves.`);
     // A Viewer has no field.submit capability: no links, and the direct URL is refused.
     const viewerContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
     await signIn(viewerContext, 2);

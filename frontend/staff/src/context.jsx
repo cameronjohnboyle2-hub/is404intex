@@ -36,6 +36,7 @@ export function AppProvider({ children }) {
   const [path, navigate] = usePath();
   const [snapshot, setSnapshot] = useState(emptySnapshot);
   const [loadError, setLoadError] = useState("");
+  const [signedOut, setSignedOut] = useState(false);
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
   const [role, setRole] = useState("Admin");
@@ -52,6 +53,7 @@ export function AppProvider({ children }) {
         setSnapshot(emptySnapshot);
         setSession(null);
         setLoadError(error.message);
+        setSignedOut(true);
       }
       throw error;
     }
@@ -86,6 +88,7 @@ export function AppProvider({ children }) {
         }
       } catch (error) {
         setLoadError(error.message || "Could not open local device storage.");
+        setSignedOut(error.status === 401);
       } finally {
         setLoading(false);
       }
@@ -107,6 +110,7 @@ export function AppProvider({ children }) {
       setSnapshot(emptySnapshot);
       setSession(null);
       setLoadError(event.detail?.message || "Your staff session has expired. Sign in again to continue.");
+      setSignedOut(true);
     };
     window.addEventListener("srnc:staff-session-expired", expireSession);
     return () => window.removeEventListener("srnc:staff-session-expired", expireSession);
@@ -145,11 +149,20 @@ export function AppProvider({ children }) {
   }), [path, navigate, snapshot, refresh, signOut, role, session, search, toast, notify, online]);
 
   if (loading) return <div className="loading-screen"><span className="brand-mark">S</span><p>Opening this device’s field workspace…</p></div>;
-  if (loadError) return <ServiceUnavailable detail={loadError} />;
+  if (loadError) return <ServiceUnavailable detail={loadError} signedOut={signedOut} />;
   return <AppContext.Provider value={value}>{children}{toast && <div className="toast" role="status" aria-live="polite">{toast}</div>}</AppContext.Provider>;
 }
 
-export function ServiceUnavailable({ detail }) {
+export function ServiceUnavailable({ detail, signedOut = false }) {
+  // Always offer a way out: the staff sign-in page, and the public website at the root route.
+  const exits = <div className="unavailable-actions"><a className="button button-primary" href="/staff/sign-in">Go to staff sign-in</a><a className="button button-secondary" href="/">Go to the public website</a></div>;
+  if (signedOut) return <main className="unavailable"><div className="unavailable-card">
+    <div className="brand-lockup"><span className="brand-mark">S</span><div><strong>SR&amp;C staff tools</strong><small>Solomon Rise &amp; Care Association</small></div></div>
+    <p className="eyebrow">Signed out</p>
+    <h1>Please sign in to continue.</h1>
+    <p>{detail || "You are not signed in to the staff tools."}</p>
+    {exits}
+  </div></main>;
   return <main className="unavailable"><div className="unavailable-card">
     <div className="brand-lockup"><span className="brand-mark">S</span><div><strong>SR&amp;C staff tools</strong><small>Solomon Rise &amp; Care Association</small></div></div>
     <p className="eyebrow">Service connection needed</p>
@@ -157,7 +170,7 @@ export function ServiceUnavailable({ detail }) {
     <p>This production build will not create a sign-in session or substitute fictional records. Connect the Express session and staff API contracts to open this workspace.</p>
     <p className="contract-note">Required services include session capabilities, field submissions and review, inquiry follow-up, content publication, and field sync.</p>
     {detail && <p className="error-note">{detail}</p>}
-    {detail && <p><a href="/staff/sign-in">Return to staff sign-in</a></p>}
+    {exits}
     <p className="muted">For the local workflow demonstration, start the explicitly labeled demo mode.</p>
   </div></main>;
 }

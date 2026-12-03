@@ -172,9 +172,11 @@ module.exports = (express, pool, requireStaff, sameOrigin, permissions = {}) => 
         return sendError(res, 404, 'Entry not found.');
       }
       const entry = record.rows[0];
-      if (normalizeRole(req.localStaff.staff_role) !== 'Admin' || entry.entered_by_staff_id === req.localStaff.staff_id) {
+      // Policy (user decision, Dec 2 2026): Admins may approve their own submissions;
+      // submissions from every other role still need an Admin's approval.
+      if (normalizeRole(req.localStaff.staff_role) !== 'Admin') {
         await client.query('ROLLBACK');
-        return sendError(res, 403, 'A different Admin must review this submission.');
+        return sendError(res, 403, 'Only an Admin can review this submission.');
       }
       const incompleteConsent = !entry.participant_consent || (entry.involves_child && !entry.guardian_consent);
       if (entry.field_review_status !== 'pending' || (decision.status === 'approved' && incompleteConsent)) {

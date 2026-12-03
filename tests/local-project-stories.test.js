@@ -252,11 +252,17 @@ test(
         ).rows[0].n,
         1,
       );
-      assert.equal(
-        (await act(fieldStoryId, "publish")).status,
-        409,
-        "a story cannot bypass field review",
-      );
+      const blockedPublish = await act(fieldStoryId, "publish");
+      assert.equal(blockedPublish.status, 409, "a story cannot bypass field review");
+      // The error must name the exact field submission that is still unapproved.
+      assert(blockedPublish.text.includes("Private visit"), blockedPublish.text);
+      assert(blockedPublish.text.includes("#" + fieldId), blockedPublish.text);
+      assert(blockedPublish.text.includes("has not been approved yet"), blockedPublish.text);
+      assert(!blockedPublish.text.includes("PRIVATE-FIELD"), "no private notes in the error");
+      const listed = (await call("/staff/project-stories", "GET", undefined, "admin")).json.items
+        .find((item) => item.id === fieldStoryId);
+      assert.equal(listed.fieldReports[0].id, fieldId);
+      assert.equal(listed.fieldReports[0].reason, "pending");
       assert.equal(
         (
           await call(

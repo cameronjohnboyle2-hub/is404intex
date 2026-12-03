@@ -155,10 +155,11 @@ test('Admin staff lifecycle and Editor inquiry ownership are enforced end to end
     assert.equal(privateOwn.notes, 'PRIVATE-QA-NOTES');
     const adminField = await request('/api/staff/field-entries', { method: 'POST', cookie: admin, body: fieldBody('-field-admin') });
     assert.equal(adminField.status, 201); const ownAdminField = adminField.json.item.id;
-    assert.equal((await review(ownAdminField, admin)).status, 403, 'Admins cannot approve their own field work');
+    // Unapproved Admin work stays hidden from Editors; policy (Dec 2 2026): an Admin may approve their own field work.
     assert.equal((await request('/api/staff/field-entries', { cookie: editorCookie })).json.items.some(item => item.id === ownAdminField), false);
+    assert.equal((await review(ownAdminField, admin)).status, 204, 'Admins may approve their own field work');
     const reviewer = await create('reviewer', 'Admin'); const reviewerCookie = await login(reviewer.email);
-    assert.equal((await review(ownAdminField, reviewerCookie)).status, 204);
+    assert.equal((await review(ownAdminField, reviewerCookie)).status, 409, 'A decided record cannot be decided twice');
     assert.equal((await request('/api/staff/media/story/review', { method: 'POST', cookie: editorCookie, body: { confirmed: true } })).status, 403);
     const viewerMedia = await request('/api/staff/media', { cookie: viewerCookie });
     assert.equal(viewerMedia.status, 200);

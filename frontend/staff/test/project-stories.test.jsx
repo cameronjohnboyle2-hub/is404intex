@@ -1,6 +1,6 @@
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AppContext } from "../src/context.jsx";
 import { ProjectStories } from "../src/ProjectStories.jsx";
@@ -44,7 +44,7 @@ describe("Project story submission and review", () => {
       "Public story wording.",
     );
     await user.type(
-      screen.getByLabelText("Private permission reference *"),
+      screen.getByLabelText("Where is the signed permission kept? (form number or folder name) *"),
       "PRIVATE-PERMISSION",
     );
     await user.click(
@@ -151,6 +151,72 @@ describe("Project story submission and review", () => {
     expect(
       screen.getByRole("button", { name: "Publish story" }),
     ).toBeDisabled();
+  });
+  it("names the exact field submission that still needs approval", async () => {
+    request.mockResolvedValue(
+      response([
+        {
+          id: "story-field",
+          title: "Fictional field story",
+          body: "Public words",
+          projectName: "Fictional project",
+          status: "draft",
+          fingerprint: "current",
+          validConsent: true,
+          fieldReady: false,
+          canPublish: false,
+          fromField: true,
+          fieldEntryIds: ["215"],
+          fieldReports: [
+            {
+              id: "215",
+              title: "Term 2 fee support",
+              community: "Fictional community",
+              site: "Fictional school",
+              status: "pending",
+              reason: "pending",
+            },
+          ],
+        },
+      ]),
+    );
+    mount("Admin");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("This story cannot be published yet.");
+    expect(alert).toHaveTextContent("Term 2 fee support");
+    expect(alert).toHaveTextContent("#215");
+    expect(alert).toHaveTextContent("has not been approved yet");
+    expect(alert).toHaveTextContent("Approve it under Field submissions");
+    expect(
+      within(alert).getByRole("link", { name: /Term 2 fee support/ }),
+    ).toHaveAttribute("href", "/staff/admin/field/215");
+  });
+  it("offers only Withdraw on a published story and only Publish on an unpublished one", async () => {
+    const base = {
+      body: "Public words",
+      projectName: "Fictional project",
+      fingerprint: "current",
+      validConsent: true,
+      fieldReady: true,
+      canPublish: true,
+      reviewed: true,
+    };
+    request.mockResolvedValue(
+      response([
+        { ...base, id: "live", title: "Live story", status: "published" },
+        { ...base, id: "waiting", title: "Waiting story", status: "draft" },
+      ]),
+    );
+    mount("Admin");
+    await screen.findByRole("heading", { name: "Live story" });
+    const live = screen.getByRole("heading", { name: "Live story" }).closest("article");
+    const waiting = screen.getByRole("heading", { name: "Waiting story" }).closest("article");
+    expect(within(live).getByRole("button", { name: "Withdraw story" })).toBeEnabled();
+    expect(within(live).queryByRole("button", { name: "Publish story" })).not.toBeInTheDocument();
+    expect(within(live).queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(within(waiting).getByRole("button", { name: "Publish story" })).toBeDisabled();
+    expect(within(waiting).getByRole("checkbox")).toBeInTheDocument();
+    expect(within(waiting).queryByRole("button", { name: "Withdraw story" })).not.toBeInTheDocument();
   });
   it("gives Viewers no submission, permission details or publication controls", async () => {
     request.mockResolvedValue(

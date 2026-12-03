@@ -141,7 +141,7 @@ Never include `LOCAL_DATABASE_URL`, `SUPABASE_DATABASE_URL`, development passwor
 - Admin sign-in works, refresh retains its session, and sign-out revokes it.
 - Submit one uniquely identified fictional public inquiry; confirm it appears in staff inbox and in PostgreSQL. Assign it, mark responded and export as allowed by the current role policy.
 - Submit school-fee and wash-station entries; confirm the configured project, submitter and pending status persist. Retry the same client ID and confirm only one row exists.
-- Self-approval is denied. A different Admin approves; reviewer and timestamp persist. Pending/private/unconsented entries never appear in public results, and private notes/references never leak.
+- Only an Admin can approve. An Admin may approve their own submission; an Editor cannot approve anything (403). Reviewer and timestamp persist. Pending/private/unconsented entries never appear in public results, and private notes/references never leak.
 - Edit a draft; confirm it stays private until publication. Verify withdrawal removes the public record.
 - Test across instances/restarts if shared sessions are claimed. Confirm all database connections verify TLS and use `srca_app` rather than the master login.
 - Record the exact application commit and database scripts used. Save sanitized results and tell Nolan which checks passed or failed. Do not send a real notification email as a test without recipient authorization.

@@ -45,11 +45,11 @@ async function main(){
    await login(1);const entry={clientId:randomUUID(),type,title:'Fictional handoff '+type,community:'Fictional',site:'Fictional',visitDate:'2026-12-02',participantReference:'',notes:'Private QA only',amount:null,involvesChild:false,consent:{participant:true,guardian:false,publicShare:true},peopleInMedia:[],privateEvidence:[]};
    const saved=await req('/api/staff/field-entries','POST',entry);assert.equal(saved.status,201);const id=saved.json.item.id;
    const retry=await req('/api/staff/field-entries','POST',entry);assert.equal(retry.json.item.id,id);
-   assert.equal((await req(`/api/staff/field-entries/${id}`,'PATCH',{status:'approved'})).status,403);
-   await login(2);assert.equal((await req(`/api/staff/field-entries/${id}`,'PATCH',{status:'approved'})).status,204);
+   assert.equal((await req(`/api/staff/field-entries/${id}`,'PATCH',{status:'approved'})).status,204);
+   await login(2);assert.equal((await req(`/api/staff/field-entries/${id}`,'PATCH',{status:'approved'})).status,409);
    const results=await req('/api/staff/public-results');assert.equal(results.status,200);assert(results.json.items.some(x=>String(x.id)===String(id)));
    assert(!JSON.stringify(results.json).includes('Private QA only'));
-   console.log('PASS actual Express + runtime role:',type,'save/retry/independent approval/private-data filtering');
+   console.log('PASS actual Express + runtime role:',type,'save/retry/Admin self-approval/private-data filtering');
   }
   assert.equal((await req('/auth/logout','POST')).status,200);assert.equal((await req('/auth/me')).status,401);
   console.log('PASS actual Express: login, anonymous denial, pages, inquiries, assignment/response/CSV, draft save, logout');

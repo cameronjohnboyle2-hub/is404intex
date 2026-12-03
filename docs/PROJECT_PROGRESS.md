@@ -121,3 +121,14 @@ Supabase tests wrote only fictional, run-marked rows and deleted only those. No 
 1. Review and commit these changes on the feature branch (user approval needed to push).
 2. Then offline save and sync for the connected forms (priority 3), coordinated with Nolan's review queue.
 3. Then the production database path and sessions with Lex.
+
+### Update: review rule, form cleanup, sidebar (December 2, 2026, evening)
+
+User decisions applied: (1) Admins may approve their own field submissions; every other role needs an Admin's approval. (2) Remove confusing form inputs. (3) Add a "Field officer" sidebar section and a clearer back button. This supersedes the earlier "a different Admin must review" rule.
+
+- Server: `local-field.js` (only role `Admin` may review; submitter check removed) and `project-stories.js` (a field story no longer requires reviewer ≠ submitter). The database schema is unchanged; the rule was never enforced in SQL.
+- Form (`field.jsx`): removed "Private participant reference" (saved as "Not recorded"); story permission boxes now say "Where is the signed permission kept?"; the disabled photo box is replaced by a plain note outside demo mode.
+- Photo upload is NOT working and cannot be until Lex provides persistent private file storage (the `evidence` table only stores a file key). Not built here.
+- Tests changed to the new rule: `tests/staff-management.test.js`, `scripts/test-supabase-local.js`, `database/aws-handoff/test-supabase.js`, `database/aws-handoff/test-local.js`, `scripts/test-field-browser.js` (adds an Editor check), `frontend/staff/test/production-flows.test.jsx`. Docs updated and `database/aws-handoff/CHECKSUMS.sha256` regenerated (SQL files untouched).
+- Results: public 24 passed; staff 35 passed; local PostgreSQL 37 passed plus content test; handoff fresh-database test, both Supabase integration tests and the Supabase browser test passed; local browser test passed; both builds succeeded.
+- Needs a team heads-up: Nolan's and Lex's handoff documents previously said self-approval is denied.

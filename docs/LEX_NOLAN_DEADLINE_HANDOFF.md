@@ -17,7 +17,7 @@ Leave this work alone unless a live test shows it is broken.
 - Public site, staff sign-in, staff admin, and field pages are served by one Express app.
 - With local staff login turned on, `GET /auth/me` returns the person’s email, name, staff id, role, and a capability list. Admin, Editor, and Viewer are enforced on the server for each protected action. Hiding a button is not the permission check.
 - Inquiry save, assignment, response, CSV export, and editor removal requests work locally.
-- A field record can be submitted and then approved only by a different Admin. The public feed includes a field result only when it is approved, the participant consented, public sharing is allowed, and a child record also has guardian consent. Pending, rejected, and unconsented records stay off the public page.
+- A field record can be submitted by staff and is approved only by an Admin. An Admin may approve their own submission (policy decision, December 2, 2026); every other role needs an Admin's approval. The public feed includes a field result only when it is approved, the participant consented, public sharing is allowed, and a child record also has guardian consent. Pending, rejected, and unconsented records stay off the public page.
 - Staff accounts can be created, edited, deactivated, and deleted locally. Passwords are stored as salted hashes in `srca_demo.staff_login_credentials`.
 - The shared Supabase project can be used from a laptop at `127.0.0.1` when `DATABASE_TARGET=supabase`, `ENABLE_SUPABASE_LOCAL_TESTING=true`, and the app is not in production mode. See [local Supabase testing](../database/LOCAL_SUPABASE_TESTING.md).
 - The earlier workflow-support migration (`database/migrations/20261202_add_workflow_support.sql`) was applied to Supabase on December 2. Supabase then had 25 application tables. Do not run that migration runner again on Supabase.
@@ -109,7 +109,7 @@ Do this on the AWS URL after the database lock is lifted and HTTPS is on. Use fi
 3. On the public site, submit one fictional inquiry (made-up name, made-up email, a clear test message).
 4. Sign in as Admin A with the staff password form. The new inquiry should be in the staff queue. Assign it if you want to show ownership.
 5. Sign in as Admin B, or stay as a second admin account, and submit one fictional field record (school-fee support or a wash station). Set the consent answers to match the story you want to show. A child example needs guardian consent before it can be public.
-6. Sign in as the other Admin and approve that field record. The person who entered it cannot approve their own record; the server returns “A different Admin must review this submission.”
+6. Approve that field record as an Admin. An Admin may approve their own record. An Editor who entered a record cannot approve it; the server returns “Only an Admin can review this submission.”
 7. On the public site, confirm the approved, consented item can show up, and confirm a still-pending or unconsented record does not.
 8. Sign in as an Editor or Viewer and try an Admin-only action (staff management, or approving a field record). The server should refuse it even if you call the API directly.
 9. Sign out. Reload `/staff/admin` and confirm the session is gone.
