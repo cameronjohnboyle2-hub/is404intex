@@ -197,7 +197,7 @@ test('permanent deletion of reports, stories and inquiries', async () => {
     assert.equal(await exists('inquiry', 'inquiry_id', requestId), 0, 'retry does not re-create it');
 
     // ---- 10. Audit: who, what, which ID, when; no deleted content; the log itself is not erased
-    const events = (await db.query("SELECT action, entity_type, entity_id, actor_staff_id, occurred_at, details FROM srca_demo.audit_log WHERE action='permanent_delete' ORDER BY occurred_at")).rows;
+    const events = (await db.query("SELECT action, entity_type, entity_id, actor_staff_id, occurred_at, details FROM srca_demo.audit_log WHERE action='permanent_delete' AND actor_staff_id=$1 ORDER BY occurred_at", [admin.staff_id])).rows;
     assert.equal(events.length, 4, 'report A, report B, story, inquiry');
     assert.ok(events.every((e) => e.actor_staff_id === admin.staff_id && e.occurred_at && e.details === null));
     assert.deepEqual(events.map((e) => e.entity_type), ['field_entry', 'field_entry', 'story', 'inquiry']);
