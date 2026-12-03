@@ -4,7 +4,7 @@ import localSampleResults from './sample-results.js';
 const content = {
   organization: 'Solomon Rise & Care Association',
   eyebrow: 'Solomon Islands / community rooted',
-  headline: 'Direct, locally led support for Solomon Islands families.',
+  headline: 'Locally led support for Solomon Islands families.',
   mission:
     'Solomon Rise and Care works alongside families and communities in the Solomon Islands through education, safe homes, clean water, and humanitarian support.',
   vision:

@@ -159,11 +159,13 @@ function HomePage({ publicContent, publicCopy, homeSections }) {
       </div>
       <div className="hero-meta"><span>Solomon Islands / community rooted</span></div>
       <h1 id="hero-title"><LineBreaks text={hero.title} highlight="support" /></h1>
-      <CtaRow links={[offerSupport, contactUs, { href: '/work', label: 'Explore our work', text: true }]} />
+      <CtaRow links={[offerSupport, contactUs]} />
     </section>
     <section className="home-about-summary" aria-labelledby="home-about-line">
-      <p className="eyebrow">About SR&C</p>
-      <p id="home-about-line" className="home-about-line">{hero.body}</p>
+      <div>
+        <p className="eyebrow">About SR&C</p>
+        <p id="home-about-line" className="home-about-line">{hero.body}</p>
+      </div>
       <CtaRow links={[{ href: '/about', label: 'About SR&C' }]} />
     </section>
     <section className="home-programs pillars" id="work" aria-labelledby="programs-title">
