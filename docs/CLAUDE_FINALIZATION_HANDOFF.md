@@ -1,0 +1,48 @@
+# Claude: admin, database photos, and field demonstration
+
+Nolan authorized publishing the verified current checkpoint to main before this work. Confirm that checkpoint is on remote main before implementing. This handoff grants implementation and local testing authority; request Nolan's permission before publishing subsequent work to main. Do not deploy AWS infrastructure.
+
+## Purpose and constraints
+
+Help Solomon Rise & Care staff record school-fee support and wash-station work, review evidence, follow up with supporters, and share accurate, consented results. Use Elizabeth's documented persona when making decisions: simple words, obvious next steps, few choices, clear status, and reliable work on a modest phone with unreliable connectivity. Find and read the actual persona before inventing details about her.
+
+Use only PERN: PostgreSQL, Express, React, Node.js, JavaScript and SQL. Multer for multipart uploads and the existing Sharp image processor are compatible libraries. No new backend platform, Firebase, Supabase Storage, or browser-direct database access. Supabase is a PostgreSQL test target. AWS deployment uses PostgreSQL-compatible RDS/Aurora and Elastic Beanstalk.
+
+Read AGENTS.md, STAFF_ADMIN_FEATURES.md, MOBILE_FIELD_FEATURES.md, TOTAL_FEATURES_LIST.md, current FigJam must-haves, and the latest sections of docs/PROJECT_PROGRESS.md. Older handoff notes contain obsolete claims; inspect code and tests. Check issue #1 for ownership before changing shared APIs/schema. MFA is explicitly deferred by Nolan. His operational deadline is December 3 at noon Mountain, overriding older 11:59 p.m. planning text.
+
+## Start safely
+
+Inspect status and fetch main. Preserve all existing changes and untracked files, especially Lex's aws-handoff-for-teammate/ and docs/AWS_CONNECTION_HANDOFF.md. Never reset, clean, force-push, or overwrite another worker. Start a feature branch from the published checkpoint. Agree on owners for server.js, root manifests, shared schema, and staff files before concurrent edits. Review live diffs when another agent is writing in this checkout.
+
+Existing demo route: /staff/field-app; connected forms: /staff/field/school_fee and /staff/field/wash_station. Admin: /staff/admin. Local preview was verified at http://127.0.0.1:3003/staff/field-app. Verify the actual running process and browser behavior rather than assuming this address remains live. Keep an accessible preview running and provide its exact address and start command. Preserve other user-owned servers.
+
+## Work in this order
+
+1. Audit each admin must-have against actual behavior. Produce a concise done/partial/missing list with requirement IDs and concrete acceptance checks. Finish broken existing workflows before adding screens. Retain the current visual direction. Ask Nolan for a local visual checkpoint after the simplified admin paths work.
+2. Complete review: dashboard pending count and queue link, status filters, full submission/evidence/consent detail, approve/reject with recorded reviewer/time/reason, refreshed counts, and accurate approved public results. Only Admin approves/rejects; Admin self-approval is allowed. Viewer cannot submit/review. Enforce permissions on every API. Keep inquiry CSV Admin-only.
+3. Complete inquiries: save, assignment, owner, responded state, five-business-day overdue status, CSV and understandable errors. Keep any notification preview explicitly labeled. Real external email delivery depends on the configured provider and authorized recipients; do not claim it works from an outbox row alone.
+4. Complete website content: private Save draft, Preview, explicit Publish, Withdraw, appropriate page/result/business/story fields, and consent/guardian gates. Add simple project/business map location editing with explicit public visibility and generalized Solomon Islands coordinates. Preserve existing business-map migration and published-only filtering. Do not add unrelated public redesigns or features Nolan deferred beyond map #9.
+5. Implement the photo workflow below across every supported photo location and both field interfaces.
+6. Demonstrate the complete connected journey, then finish real offline capabilities in priority order without substituting simulated success for persistence.
+
+## Photos must actually persist in PostgreSQL
+
+Nolan requires the image bytes themselves in the database, not only paths or URLs. Use a small additive migration, preferably a binary child table linked to the existing photo record, with BYTEA, normalized MIME type, byte size, checksum and timestamps. Reuse existing photo, content, evidence, review and consent relationships. Avoid duplicate metadata and base64 JSON storage. Stream bounded image responses through Express; do not include blobs in list queries. Explain the database backup/size tradeoff in the technical report.
+
+Use Multer with strictly bounded memory uploads, file counts and request sizes. Authenticate and check permissions before accepting multipart data. Validate decoded image content with Sharp; reject unsupported/corrupt files and excessive pixel dimensions, normalize orientation, resize/compress and strip metadata. Choose documented limits suitable for low-cost phones. Use parameterized SQL and transactions so failure cannot leave partial photo/consent/link records. Never trust a browser MIME label or original filename. Return useful errors without losing form values.
+
+Inventory the actual photo slots on homepage, other editable public pages, projects/results, business map profiles, stories, school-fee/wash-station evidence and the field preview. Provide a consistent upload/replace/preview/remove experience where appropriate, preserving layout. Public visitors view only approved images; staff upload through authenticated workflows. Keep receipts/private evidence private. A successful upload alone must not publish an image.
+
+Require image description, explicit publication permission and complete subject consent, including guardian consent when needed. Verify public access again on the binary endpoint, not just the feed. Withdrawn or ineligible photos must disappear from pages, map/details and direct image URLs. Avoid public static upload directories and cache policies that defeat withdrawal. Existing homepage uploads use private local disk; extend/migrate that workflow safely and document legacy-file handling. Do not silently delete old files or break existing consent checks.
+
+The phone demo currently simulates photo progress and a conflict example. Replace photo simulation with real database persistence and honest statuses. Store pending offline photo blobs in IndexedDB, never large localStorage data URLs. Compress before queueing; use stable client IDs and server idempotency so reconnection/retry creates one entry and one attachment. Show Saved on this device, Waiting for connection, Uploading, Failed/retry, and Saved to server accurately. Delete queued blobs only after server confirmation. Preserve work on refresh and temporary failures. Describe whether interruption restarts a bounded file or truly resumes bytes; do not call restart retry resumable upload. Real conflict resolution must compare actual versions, display both, and preserve the chosen version. Keep simulated teaching tools clearly labeled until replaced.
+
+## Acceptance, AWS handoff, and report
+
+Test against local PostgreSQL first, then run the local Express app against shared Supabase PostgreSQL using fictional run-owned records. Never reset/reseed shared data. Cover photo round-trip checksum and persistence after restart, corrupt/oversized files, unauthorized roles, missing/withdrawn/guardian consent, private direct URLs, replacement/withdrawal, failed transactions, retries, offline refresh/reconnection and duplicate prevention. Exercise the actual browser as Admin/Editor/Viewer. Verify both officer forms through admin review and approved-only public display. Test phone sizes, keyboard/focus/errors and first-load size. Re-run relevant repository suites and both builds; record actual results and any untested gaps.
+
+Keep migrations, fresh schema, seed, least-privilege permissions, verification SQL, AWS handoff instructions and checksums consistent. Verify with the non-owner runtime role on a fresh disposable database. Ensure photo bytes survive database backup/restore and multiple Beanstalk instances; no local-disk dependency. Coordinate production database/proxy/session work with Lex and document unresolved deployment dependencies without inventing production verification.
+
+Deliver a running local admin and phone preview; a requirement-by-requirement acceptance report; a short nontechnical account of what was built and how it supports Elizabeth and SR&C's education/basic-needs/livelihoods mission; a 5–10 minute demo script; and technical setup/migration/test/deployment notes with limitations, owners and next steps. Clearly distinguish working connected behavior, verified offline behavior, demonstrations and remaining dependencies. Keep code readable with descriptive names, small functions, simple React components, explicit SQL and comments explaining decisions. Avoid broad refactors and clever abstractions.
+
+Report progress at meaningful milestones. Request Nolan's direction at a working admin preview and again after the first complete real-photo journey. Continue independent work while feedback is pending; stop dependent design choices when approval is required. Request fresh authorization before any later main push. Never include credentials or real beneficiary data in commits, screenshots, reports or logs.

@@ -144,15 +144,21 @@ export const productionPort = Object.freeze({
         return { value: null, available: false, error: error.message };
       }
     };
-    const [fieldEntries, inquiries, content, publicResults] = await Promise.all([
+    // Server-calculated totals for the whole set (not the visible page). Null means unavailable, never zero.
+    const fieldTotals = readFields && import.meta.env.VITE_LOCAL_FIELD_TEST === "true"
+      ? request("/api/staff/field-summary", options).catch((error) => { if (error.status === 401) throw error; return null; })
+      : Promise.resolve(null);
+    const [fieldEntries, inquiries, content, publicResults, fieldSummary] = await Promise.all([
       loadCollection("fieldEntries", readFields),
       loadCollection("inquiries", readInquiries),
       loadCollection("content", readContent),
       loadCollection("publicResults", readPublicResults),
+      fieldTotals,
     ]);
     return {
       fieldEntries: fieldEntries.value ?? [], inquiries: inquiries.value ?? [], content: content.value ?? [],
       publicResults: publicResults.value ?? [],
+      fieldSummary,
       inquirySummary: inquiries.summary || null,
       available: {
         fieldEntries: fieldEntries.available,

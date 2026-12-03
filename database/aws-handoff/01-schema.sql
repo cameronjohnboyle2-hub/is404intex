@@ -52,7 +52,13 @@ CREATE TABLE srca_demo.audit_log (
 
 CREATE TABLE srca_demo.business (
     map_business_id text NOT NULL,
-    map_business_name text NOT NULL
+    map_business_name text NOT NULL,
+    map_location_name text,
+    map_latitude numeric(5,2),
+    map_longitude numeric(6,2),
+    map_visible boolean DEFAULT false NOT NULL,
+    CONSTRAINT business_map_location_valid_check CHECK (((map_location_name IS NULL AND map_latitude IS NULL AND map_longitude IS NULL) OR (nullif(trim(map_location_name), ''::text) IS NOT NULL AND map_latitude >= -12.30 AND map_latitude <= -6.10 AND map_longitude >= 155.20 AND map_longitude <= 167.80))),
+    CONSTRAINT business_map_visible_requires_location_check CHECK (((NOT map_visible) OR (nullif(trim(map_location_name), ''::text) IS NOT NULL AND map_latitude IS NOT NULL AND map_longitude IS NOT NULL)))
 );
 
 
@@ -72,7 +78,16 @@ CREATE TABLE srca_demo.consent (
     recorded_at timestamp with time zone,
     method text,
     withdrawn_at timestamp with time zone,
-    CONSTRAINT consent_check CHECK (((((photo_id IS NOT NULL))::integer + ((story_id IS NOT NULL))::integer) = 1))
+    field_entry_id bigint,
+    evidence_id bigint,
+    purpose text NOT NULL,
+    origin text DEFAULT 'recorded'::text NOT NULL,
+    withdrawn_by_staff_id text,
+    client_consent_id text,
+    superseded_at timestamp with time zone,
+    CONSTRAINT consent_one_target_check CHECK ((((field_entry_id IS NOT NULL)::integer + (evidence_id IS NOT NULL)::integer + (photo_id IS NOT NULL)::integer + (story_id IS NOT NULL)::integer) = 1)),
+    CONSTRAINT consent_purpose_check CHECK ((((purpose = 'record_activity') AND ((field_entry_id IS NOT NULL) OR (evidence_id IS NOT NULL))) OR ((purpose = 'share_anonymous_result') AND (field_entry_id IS NOT NULL)) OR ((purpose = 'publish_story') AND (story_id IS NOT NULL)) OR ((purpose = 'publish_photo') AND (photo_id IS NOT NULL)))),
+    CONSTRAINT consent_origin_check CHECK ((origin = ANY (ARRAY['recorded'::text, 'legacy_checkbox'::text])))
 );
 
 
@@ -377,10 +392,10 @@ ALTER TABLE srca_demo.inquiry_support_interest ALTER COLUMN inquiry_support_inte
 
 
 --
--- Name: local_field_test_detail; Type: TABLE; Schema: srca_demo; Owner: -
+-- Name: field_entry_detail; Type: TABLE; Schema: srca_demo; Owner: -
 --
 
-CREATE TABLE srca_demo.local_field_test_detail (
+CREATE TABLE srca_demo.field_entry_detail (
     field_entry_id bigint NOT NULL,
     client_id text NOT NULL,
     request_hash text NOT NULL,
@@ -783,19 +798,19 @@ ALTER TABLE ONLY srca_demo.inquiry_support_interest
 
 
 --
--- Name: local_field_test_detail local_field_test_detail_client_id_key; Type: CONSTRAINT; Schema: srca_demo; Owner: -
+-- Name: field_entry_detail field_entry_detail_client_id_key; Type: CONSTRAINT; Schema: srca_demo; Owner: -
 --
 
-ALTER TABLE ONLY srca_demo.local_field_test_detail
-    ADD CONSTRAINT local_field_test_detail_client_id_key UNIQUE (client_id);
+ALTER TABLE ONLY srca_demo.field_entry_detail
+    ADD CONSTRAINT field_entry_detail_client_id_key UNIQUE (client_id);
 
 
 --
--- Name: local_field_test_detail local_field_test_detail_pkey; Type: CONSTRAINT; Schema: srca_demo; Owner: -
+-- Name: field_entry_detail field_entry_detail_pkey; Type: CONSTRAINT; Schema: srca_demo; Owner: -
 --
 
-ALTER TABLE ONLY srca_demo.local_field_test_detail
-    ADD CONSTRAINT local_field_test_detail_pkey PRIMARY KEY (field_entry_id);
+ALTER TABLE ONLY srca_demo.field_entry_detail
+    ADD CONSTRAINT field_entry_detail_pkey PRIMARY KEY (field_entry_id);
 
 
 --
@@ -1197,11 +1212,11 @@ ALTER TABLE ONLY srca_demo.inquiry_support_interest
 
 
 --
--- Name: local_field_test_detail local_field_test_detail_field_entry_id_fkey; Type: FK CONSTRAINT; Schema: srca_demo; Owner: -
+-- Name: field_entry_detail field_entry_detail_field_entry_id_fkey; Type: FK CONSTRAINT; Schema: srca_demo; Owner: -
 --
 
-ALTER TABLE ONLY srca_demo.local_field_test_detail
-    ADD CONSTRAINT local_field_test_detail_field_entry_id_fkey FOREIGN KEY (field_entry_id) REFERENCES srca_demo.field_entry(field_entry_id);
+ALTER TABLE ONLY srca_demo.field_entry_detail
+    ADD CONSTRAINT field_entry_detail_field_entry_id_fkey FOREIGN KEY (field_entry_id) REFERENCES srca_demo.field_entry(field_entry_id);
 
 
 --
@@ -1309,6 +1324,110 @@ ALTER TABLE srca_demo.staff_login_credentials ENABLE ROW LEVEL SECURITY;
 --
 
 
+
+-- Image bytes (see database/migrations/20261203_photo_image_bytes.sql).
+CREATE TABLE srca_demo.photo_image (
+    photo_id   text PRIMARY KEY REFERENCES srca_demo.photo(photo_id) ON DELETE CASCADE,
+    image_bytes bytea NOT NULL,
+    mime_type  text NOT NULL CHECK (mime_type = 'image/webp'),
+    byte_size  integer NOT NULL CHECK (byte_size > 0 AND byte_size <= 2097152),
+    sha256     text NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
+    width_px   integer NOT NULL CHECK (width_px > 0),
+    height_px  integer NOT NULL CHECK (height_px > 0),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CHECK (byte_size = octet_length(image_bytes))
+);
+
+CREATE TABLE srca_demo.evidence_image (
+    evidence_id bigint PRIMARY KEY REFERENCES srca_demo.evidence(evidence_id) ON DELETE CASCADE,
+    -- The phone creates this once per attachment, so a retried upload cannot add a second copy.
+    client_attachment_id text NOT NULL UNIQUE CHECK (length(client_attachment_id) BETWEEN 8 AND 100),
+    image_bytes bytea NOT NULL,
+    mime_type  text NOT NULL CHECK (mime_type = 'image/webp'),
+    byte_size  integer NOT NULL CHECK (byte_size > 0 AND byte_size <= 2097152),
+    sha256     text NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
+    width_px   integer NOT NULL CHECK (width_px > 0),
+    height_px  integer NOT NULL CHECK (height_px > 0),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CHECK (byte_size = octet_length(image_bytes))
+);
+
+
+
+--
+-- Consent links, indexes, default-purpose trigger, and the single rule for report consent / public eligibility.
+-- Same objects as migrations 20261203_consent_model.sql and 20261203_field_consent_views.sql.
+--
+ALTER TABLE ONLY srca_demo.consent
+    ADD CONSTRAINT consent_field_entry_id_fkey FOREIGN KEY (field_entry_id) REFERENCES srca_demo.field_entry(field_entry_id) ON DELETE CASCADE;
+ALTER TABLE ONLY srca_demo.consent
+    ADD CONSTRAINT consent_evidence_id_fkey FOREIGN KEY (evidence_id) REFERENCES srca_demo.evidence(evidence_id) ON DELETE CASCADE;
+ALTER TABLE ONLY srca_demo.consent
+    ADD CONSTRAINT consent_withdrawn_by_staff_id_fkey FOREIGN KEY (withdrawn_by_staff_id) REFERENCES srca_demo.staff(staff_id);
+CREATE UNIQUE INDEX consent_client_consent_id_key ON srca_demo.consent (client_consent_id) WHERE client_consent_id IS NOT NULL;
+CREATE INDEX consent_field_entry_idx ON srca_demo.consent (field_entry_id) WHERE field_entry_id IS NOT NULL;
+CREATE INDEX consent_evidence_idx ON srca_demo.consent (evidence_id) WHERE evidence_id IS NOT NULL;
+CREATE INDEX audit_log_occurred_idx ON srca_demo.audit_log (occurred_at DESC);
+CREATE INDEX audit_log_actor_idx ON srca_demo.audit_log (actor_staff_id, occurred_at DESC);
+
+CREATE FUNCTION srca_demo.consent_default_purpose() RETURNS trigger AS $f$
+BEGIN
+  IF NEW.purpose IS NULL THEN
+    NEW.purpose := CASE WHEN NEW.photo_id IS NOT NULL THEN 'publish_photo'
+                        WHEN NEW.story_id IS NOT NULL THEN 'publish_story' END;
+  END IF;
+  RETURN NEW;
+END $f$ LANGUAGE plpgsql;
+CREATE TRIGGER consent_default_purpose BEFORE INSERT ON srca_demo.consent
+  FOR EACH ROW EXECUTE FUNCTION srca_demo.consent_default_purpose();
+
+COMMENT ON TABLE srca_demo.field_entry_detail IS 'Details of each field report. The yes/no consent columns are legacy historical attestations only; consent is read from srca_demo.consent.';
+
+CREATE FUNCTION srca_demo.report_consent_state(entry_id bigint, wanted text) RETURNS text
+LANGUAGE sql STABLE AS $f$
+  SELECT CASE
+    WHEN count(*) = 0 THEN 'missing'
+    WHEN count(*) FILTER (WHERE withdrawn_at IS NOT NULL) > 0 THEN 'withdrawn'
+    WHEN count(*) FILTER (WHERE decision IS DISTINCT FROM 'granted') > 0 THEN 'declined'
+    WHEN count(*) FILTER (WHERE origin = 'recorded' AND guardian_required IS TRUE
+                                AND nullif(trim(guardian_ref), '') IS NULL) > 0 THEN 'incomplete'
+    WHEN count(*) FILTER (WHERE origin = 'legacy_checkbox') > 0 THEN 'legacy'
+    ELSE 'recorded' END
+  FROM srca_demo.consent WHERE field_entry_id = entry_id AND purpose = wanted AND superseded_at IS NULL
+$f$;
+
+CREATE VIEW srca_demo.field_entry_consent_status WITH (security_invoker = true) AS
+SELECT e.field_entry_id,
+       srca_demo.report_consent_state(e.field_entry_id, 'record_activity')        AS record_state,
+       srca_demo.report_consent_state(e.field_entry_id, 'share_anonymous_result') AS share_state
+  FROM srca_demo.field_entry e;
+
+CREATE VIEW srca_demo.public_field_activity WITH (security_invoker = true) AS
+SELECT e.*
+  FROM srca_demo.field_entry e
+  JOIN srca_demo.field_entry_consent_status s USING (field_entry_id)
+ WHERE e.field_review_status = 'approved'
+   AND e.field_public_release_at IS NOT NULL
+   AND e.field_reviewed_at IS NOT NULL
+   AND s.share_state = 'recorded'
+   AND s.record_state IN ('recorded', 'legacy');
+
+-- Permanent deletion support (see database/migrations/20261203_permanent_deletion.sql).
+CREATE TABLE srca_demo.deleted_field_report (
+    client_id  text PRIMARY KEY CHECK (length(client_id) BETWEEN 1 AND 100),
+    deleted_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE srca_demo.deletion_confirmation (
+    token_hash  text PRIMARY KEY CHECK (token_hash ~ '^[0-9a-f]{64}$'),
+    record_kind text NOT NULL CHECK (record_kind IN ('field', 'story', 'inquiry')),
+    record_id   text NOT NULL,
+    staff_id    text NOT NULL REFERENCES srca_demo.staff(staff_id),
+    session_key text NOT NULL,
+    state_hash  text NOT NULL,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    expires_at  timestamptz NOT NULL,
+    used_at     timestamptz
+);
 
 -- Keep every application table private even before the runtime role is installed.
 DO $$ DECLARE t record; BEGIN

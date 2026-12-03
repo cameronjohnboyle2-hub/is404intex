@@ -4,7 +4,7 @@ const http = require("node:http");
 const https = require("node:https");
 const { existsSync, mkdirSync, readFileSync } = require("node:fs");
 const { execFileSync } = require("node:child_process");
-const { createHmac, randomBytes } = require("node:crypto");
+const { createHash, createHmac, randomBytes } = require("node:crypto");
 const { readFile } = require("node:fs/promises");
 const path = require("node:path");
 const express = require("express");
@@ -132,6 +132,27 @@ function isSameOrigin(request, origin) {
   }
 }
 
+// Sign-in/sign-out events. Policy: these are best-effort security events. If the log cannot be written the
+// failure is reported on the server console only; it never blocks a sign-out (the session is revoked first),
+// and no password, token or email address is stored. A failed sign-in has no verified employee, so its
+// actor is empty and it is never attributed to anyone.
+// Failed sign-ins are capped (30 per minute for the whole server) so a flood of bad attempts cannot fill the log.
+let failedEventWindow = { start: 0, count: 0 };
+async function recordSecurityEvent(action, actorId, correlation, details) {
+  if (!localStaffPool) return;
+  if (action === 'sign_in_failed') {
+    if (Date.now() - failedEventWindow.start > 60_000) failedEventWindow = { start: Date.now(), count: 0 };
+    if (++failedEventWindow.count > 30) return;
+  }
+  try {
+    await require('./audit').writeAudit(localStaffPool, { actorId, action, entityType: 'session', entityId: correlation, details });
+  } catch (error) {
+    console.error('Security audit event not saved:', action, error.code || 'DATABASE_ERROR');
+  }
+}
+// A short value that links events from one session without exposing the session cookie.
+const sessionCorrelation = (sessionId) => createHash('sha256').update(String(sessionId)).digest('hex').slice(0, 12);
+
 async function startStaffSession(response, provider, email, name) {
   let staff = null;
   if (localStaffAuth && provider === 'Email and password') {
@@ -152,6 +173,7 @@ async function startStaffSession(response, provider, email, name) {
     staffId: staff?.staff_id,
     expiresAt: Date.now() + sessionLifetimeMs,
   });
+  if (staff?.staff_id) await recordSecurityEvent('sign_in', staff.staff_id, sessionCorrelation(sessionId), { method: provider });
   sendJson(response, 200, { email, name: staff ? [staff.staff_first_name, staff.staff_last_name].filter(Boolean).join(' ') : name }, {
     "set-cookie": `${sessionCookieName}=${sessionId}; HttpOnly; SameSite=Lax; Path=/; Max-Age=28800${secureCookie}`,
   });
@@ -170,6 +192,7 @@ async function signInWithPassword(request, response) {
     const attemptKey = `${request.socket.remoteAddress || "unknown"}:${email}`;
     const priorFailures = passwordFailures.get(attemptKey);
     if (priorFailures?.lockedUntil > Date.now()) {
+      await recordSecurityEvent('sign_in_failed', null, 'unknown', { reason: 'locked_out' });
       sendJson(response, 429, { error: "Too many sign-in attempts. Try again in 15 minutes." });
       return;
     }
@@ -180,6 +203,7 @@ async function signInWithPassword(request, response) {
       if (storedPassword) passwordRecord = storedPassword;
     }
     if (!email || password.length === 0 || password.length > 1024 || !passwordRecord || (!localStaffAuth && !staffEmails.has(email))) {
+      await recordSecurityEvent('sign_in_failed', null, 'unknown', { reason: 'unknown_account' });
       sendJson(response, 401, { error: "Email or password is incorrect." });
       return;
     }
@@ -190,6 +214,7 @@ async function signInWithPassword(request, response) {
         count: failureCount,
         lockedUntil: failureCount >= 5 ? Date.now() + passwordLockoutMs : 0,
       });
+      await recordSecurityEvent('sign_in_failed', null, 'unknown', { reason: failureCount >= 5 ? 'locked_out' : 'wrong_password' });
       sendJson(response, failureCount >= 5 ? 429 : 401, {
         error: failureCount >= 5
           ? "Too many sign-in attempts. Try again in 15 minutes."
@@ -358,10 +383,12 @@ async function handleRequest(request, response) {
       return;
     }
     const sessionId = cookieValue(request, sessionCookieName);
-    if (sessionId) sessions.delete(sessionId);
+    const ending = sessionId && sessions.get(sessionId);
+    if (sessionId) sessions.delete(sessionId); // revoke first: an audit failure must never keep a session alive
     sendJson(response, 200, { signedOut: true }, {
       "set-cookie": `${sessionCookieName}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secureCookie}`,
     });
+    if (ending?.staffId) await recordSecurityEvent('sign_out', ending.staffId, sessionCorrelation(sessionId), null);
     return;
   }
 
@@ -421,6 +448,8 @@ if (localStaffAuth) {
         return sendError(res, 403, 'Staff access required.');
       }
       req.localStaff = staff;
+      // Hashed session ID: lets a deletion confirmation be tied to this sign-in without storing the cookie.
+      req.sessionKey = createHash('sha256').update(String(sessionId)).digest('hex');
       next();
     } catch {
       sendError(res, 503, 'Staff verification is unavailable.');
@@ -485,6 +514,14 @@ if (localStaffAuth) {
   app.use('/api', contentRouter);
   app.use('/api', mediaRouter);
   app.use('/api', fieldRouter);
+  app.use('/api', require('./local-activity')(express, localStaffPool, requireLocalStaff));
+  app.use('/api', require('./local-deletion')(express, localStaffPool, requireLocalStaff, isSameOrigin));
+  app.use('/api', require('./local-consent')(express, localStaffPool, requireLocalStaff, isSameOrigin, fieldAccess));
+  app.use('/api', require('./local-map-admin')(express, localStaffPool, requireLocalStaff, isSameOrigin, contentAccess));
+  app.use('/api', require('./local-photos')(express, localStaffPool, requireLocalStaff, isSameOrigin, contentAccess));
+  app.use('/api', require('./local-evidence')(
+    express, localStaffPool, requireLocalStaff, isSameOrigin, fieldAccess,
+  ));
   app.use('/api', publicContentRouter);
   app.use('/api', require('./simple-site-content')(express, localStaffPool, requireLocalStaff, isSameOrigin));
   app.use('/api', require('./homepage-photo')(express, localStaffPool, requireLocalStaff, isSameOrigin));
@@ -554,6 +591,12 @@ app.use("/staff/admin", (request, response, next) => {
   sendHtmlFile(response, staffIndexPath, "Staff admin build not found. Run `npm --prefix frontend/staff run build`.");
 });
 
+// Field App preview (phone-shaped demo page inside the staff bundle).
+app.use("/staff/field-app", (request, response, next) => {
+  if (request.method !== "GET") return next();
+  sendHtmlFile(response, staffIndexPath, "Staff field build not found. Run `npm --prefix frontend/staff run build`.");
+});
+
 app.use("/staff/field", (request, response, next) => {
   if (request.method !== "GET") return next();
   sendHtmlFile(response, staffIndexPath, "Staff field build not found. Run `npm --prefix frontend/staff run build`.");
@@ -571,10 +614,10 @@ app.use("/assets", (_request, response) => {
 app.use((request, response, next) => {
   if (request.method !== "GET") return next();
   if (localStaffAuth) {
-    // Public pages share one app document, so navigation to Impact needs tile images allowed from any public entry point.
-    const cartoTiles = ['a', 'b', 'c', 'd'].map((host) => `https://${host}.basemaps.cartocdn.com`).join(' ');
+    // A public entry page can navigate to Impact without loading a new HTML document.
+    const mapTiles = ['a', 'b', 'c'].map((host) => `https://${host}.tile.openstreetmap.org`).join(' ');
     const policy = response.get('Content-Security-Policy');
-    response.set('Content-Security-Policy', policy.replace("img-src 'self' data: blob:;", `img-src 'self' data: blob: ${cartoTiles};`));
+    response.set('Content-Security-Policy', policy.replace("img-src 'self' data: blob:;", `img-src 'self' data: blob: ${mapTiles};`));
   }
   sendHtmlFile(response, publicIndexPath, "Public homepage build not found. Run `npm --prefix frontend/public-site run build`.");
 });

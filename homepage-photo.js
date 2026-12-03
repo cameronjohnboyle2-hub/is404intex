@@ -1,21 +1,34 @@
 // Only the existing homepage lead-photo area uses this upload workflow.
-const fs = require("node:fs/promises");
+// New uploads store their bytes in PostgreSQL (photo_image). Photos saved before that change live as
+// private files under .local-uploads; they are still served (never deleted) until an Admin replaces them.
 const path = require("node:path");
 const { randomUUID, createHash } = require("node:crypto");
-const sharp = require("sharp");
+const { normalizeImage, acceptImageUpload, sendImage } = require("./photo-store");
 const { normalizeRole } = require("./local-permissions");
 const { sendError, databaseError } = require("./api-errors");
 
 const uploadRoot = path.resolve(__dirname, ".local-uploads/simple-site");
 const slotId = "simple-site-home-photo";
 const pageId = "simple-site-home";
-const maximumBytes = 8 * 1024 * 1024;
 function problem(status, message) {
   return Object.assign(new Error(message), { statusCode: status });
 }
 function filePath(key) {
   if (typeof key !== "string" || !/^[a-f0-9-]+\.webp$/.test(key)) return null;
   return path.join(uploadRoot, key);
+}
+// A homepage photo is available if its bytes are in the database, or (legacy) as a valid private file.
+async function storedImage(db, photo) {
+  const row = (await db.query(
+    "SELECT image_bytes, mime_type, byte_size, sha256 FROM srca_demo.photo_image WHERE photo_id=$1", [photo.photo_id])).rows[0];
+  return row ? { database: row } : filePath(photo.photo_stored_file_key) ? { file: filePath(photo.photo_stored_file_key) } : null;
+}
+// Send either kind. Legacy files keep their old fixed response headers.
+function sendStored(res, stored, downloadName) {
+  if (stored.database) return sendImage(res, stored.database, { downloadName });
+  res.set({ "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Content-Type": "image/webp",
+    ...(downloadName ? { "Content-Disposition": `attachment; filename="${downloadName}"` } : {}) });
+  res.sendFile(stored.file, (error) => { if (error && !res.headersSent) sendError(res, 404, "The homepage photo is unavailable."); });
 }
 async function selectedPhoto(db) {
   return (
@@ -77,6 +90,27 @@ async function consentState(db, photo) {
     .digest("hex");
   return { valid, fingerprint };
 }
+// What staff recorded about permission for this photo, shown beside it in the admin portal.
+async function permissionSummary(db, photo) {
+  const people = (await db.query(
+    `SELECT subject_ref, guardian_required, guardian_ref, decision, withdrawn_at
+     FROM srca_demo.consent WHERE photo_id=$1 ORDER BY consent_id`, [photo.photo_id])).rows;
+  const attestation = (await db.query(
+    `SELECT details FROM srca_demo.audit_log WHERE entity_type='photo' AND entity_id=$1
+     AND action='homepage_photo_uploaded' ORDER BY occurred_at DESC LIMIT 1`, [photo.photo_id])).rows[0];
+  let recorded = null;
+  try { recorded = JSON.parse(attestation?.details || 'null'); } catch { /* unreadable note: treat as not recorded */ }
+  // Names and private references are deliberately NOT returned: Admins see whether permission
+  // is complete, and the private references stay in the database.
+  const children = people.filter(row => row.guardian_required === true);
+  return {
+    permissionConfirmed: recorded?.permissionConfirmed === true,
+    peopleShown: people.length,
+    childrenShown: children.length,
+    allPermissionsGranted: people.every(row => row.decision === 'granted' && !row.withdrawn_at),
+    allGuardiansRecorded: children.every(row => Boolean(row.guardian_ref)),
+  };
+}
 async function readHomepagePhoto(db) {
   const photo = await selectedPhoto(db);
   if (
@@ -85,7 +119,7 @@ async function readHomepagePhoto(db) {
     !photo.photo_published_at ||
     photo.photo_withdrawn_at ||
     !photo.photo_alt_text?.trim() ||
-    !filePath(photo.photo_stored_file_key)
+    !(await storedImage(db, photo))
   )
     return null;
   const selectedSlot = (
@@ -136,6 +170,18 @@ async function audit(
     ],
   );
 }
+// The upload arrives as multipart text fields; turn them into the same shape the checks below expect.
+function readUploadFields(fields = {}) {
+  let people;
+  try { people = JSON.parse(fields.people || "[]"); } catch { people = null; }
+  return {
+    alt: fields.alt,
+    permissionConfirmed: fields.permissionConfirmed === "true",
+    // An empty value means "there is no photo yet".
+    expectedPhotoId: fields.expectedPhotoId === "" ? null : fields.expectedPhotoId,
+    people,
+  };
+}
 function metadataErrors(body) {
   if (
     !body ||
@@ -173,14 +219,6 @@ function metadataErrors(body) {
       return "Record the guardian reference for each child shown.";
     references.add(person.reference.trim());
   }
-  if (
-    typeof body.image !== "string" ||
-    !body.image.length ||
-    body.image.length > Math.ceil(maximumBytes / 3) * 4 ||
-    !/^[A-Za-z0-9+/]+={0,2}$/.test(body.image) ||
-    body.image.length % 4 !== 0
-  )
-    return "Choose a JPEG, PNG or WebP image under 8 MB.";
   return null;
 }
 
@@ -221,6 +259,7 @@ module.exports = function homepagePhoto(
                   id: current.photo_id,
                   alt: current.photo_alt_text,
                   url: publicPhoto?.url || null,
+                  permissions: await permissionSummary(pool, current),
                 }
               : null,
           });
@@ -238,50 +277,19 @@ module.exports = function homepagePhoto(
     requireStaff,
     admin,
     origin,
-    express.json({ limit: "12mb" }),
+    acceptImageUpload,
     async (req, res) => {
-      const error = metadataErrors(req.body);
+      const body = readUploadFields(req.body);
+      const error = metadataErrors(body);
       if (error) return sendError(res, 400, error);
-      const body = req.body;
+      if (!req.file) return sendError(res, 400, "Choose a JPEG, PNG or WebP image under 6 MB.");
       let image;
       try {
-        const bytes = Buffer.from(body.image, "base64");
-        if (bytes.length > maximumBytes)
-          return sendError(res, 413, "Choose an image under 8 MB.");
-        const decoder = sharp(bytes, {
-          limitInputPixels: 40000000,
-          failOn: "warning",
-        });
-        const metadata = await decoder.metadata();
-        if (
-          !["jpeg", "png", "webp"].includes(metadata.format) ||
-          (metadata.pages || 1) !== 1
-        )
-          return sendError(
-            res,
-            400,
-            "Choose a single JPEG, PNG or WebP image.",
-          );
-        // Re-encoding strips EXIF/location metadata and limits download size.
-        image = await decoder
-          .rotate()
-          .resize({
-            width: 1600,
-            height: 1600,
-            fit: "inside",
-            withoutEnlargement: true,
-          })
-          .webp({ quality: 80 })
-          .toBuffer();
-      } catch {
-        return sendError(
-          res,
-          400,
-          "This image could not be read. Choose a different JPEG, PNG or WebP file.",
-        );
+        image = await normalizeImage(req.file.buffer);
+      } catch (problem) {
+        return sendError(res, problem.statusCode || 400, problem.message);
       }
       let db;
-      let writtenFile;
       try {
         db = await pool.connect();
         await db.query("BEGIN");
@@ -295,15 +303,17 @@ module.exports = function homepagePhoto(
             "The homepage photo changed. Reload it before replacing it.",
           );
         const id = randomUUID();
-        const key = id + ".webp";
-        await fs.mkdir(uploadRoot, { recursive: true, mode: 0o700 });
-        writtenFile = filePath(key);
-        await fs.writeFile(writtenFile, image, { mode: 0o600, flag: "wx" });
+        // The image bytes go into the database in the same transaction, so a failure leaves nothing behind.
         await db.query(
           `INSERT INTO srca_demo.photo(photo_id,photo_alt_text,photo_file_name,photo_mime_type,
         photo_stored_file_key,photo_publication_status,photo_published_at)
         VALUES ($1,$2,$3,'image/webp',$3,'published',clock_timestamp())`,
-          [id, body.alt.trim(), key],
+          [id, body.alt.trim(), "database:" + id],
+        );
+        await db.query(
+          `INSERT INTO srca_demo.photo_image(photo_id,image_bytes,mime_type,byte_size,sha256,width_px,height_px)
+        VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+          [id, image.bytes, image.mimeType, image.byteSize, image.sha256, image.widthPx, image.heightPx],
         );
         for (const person of body.people) {
           await db.query(
@@ -362,7 +372,6 @@ module.exports = function homepagePhoto(
           { photoId: id, previousPhotoId: current?.photo_id || null },
         );
         await db.query("COMMIT");
-        writtenFile = null;
         res
           .status(201)
           .set("Cache-Control", "no-store")
@@ -372,7 +381,6 @@ module.exports = function homepagePhoto(
           });
       } catch (error) {
         if (db) await db.query("ROLLBACK").catch(() => {});
-        if (writtenFile) await fs.unlink(writtenFile).catch(() => {});
         if (error.statusCode) sendError(res, error.statusCode, error.message);
         else
           databaseError(res, error, "The homepage photo could not be saved.");
@@ -431,6 +439,19 @@ module.exports = function homepagePhoto(
       }
     },
   );
+  // Admins can view and download the stored photo (even if it is not currently public) to reuse it.
+  router.get("/staff/homepage-photo/image", requireStaff, admin, async (req, res) => {
+    try {
+      const photo = await selectedPhoto(pool);
+      const stored = photo && (await storedImage(pool, photo));
+      if (!stored) return sendError(res, 404, "There is no stored homepage photo.");
+      const download = req.query.download === "1";
+      if (download) await audit(pool, req.localStaff.staff_id, "homepage_photo_downloaded", "photo", photo.photo_id);
+      sendStored(res, stored, download ? "srca-homepage-photo.webp" : undefined);
+    } catch (error) {
+      databaseError(res, error, "The homepage photo is unavailable.");
+    }
+  });
   router.get("/public/site-photo", async (_req, res) => {
     try {
       const publicPhoto = await readHomepagePhoto(pool);
@@ -443,16 +464,7 @@ module.exports = function homepagePhoto(
           404,
           "The homepage photo changed. Reload the page.",
         );
-      const file = filePath(photo.photo_stored_file_key);
-      res.set({
-        "Cache-Control": "no-store",
-        "X-Content-Type-Options": "nosniff",
-        "Content-Type": "image/webp",
-      });
-      res.sendFile(file, (error) => {
-        if (error && !res.headersSent)
-          sendError(res, 404, "The homepage photo is unavailable.");
-      });
+      sendStored(res, await storedImage(pool, photo));
     } catch (error) {
       databaseError(res, error, "The homepage photo is unavailable.");
     }

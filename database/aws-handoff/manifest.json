@@ -4,8 +4,12 @@
     "business",
     "consent",
     "content",
+    "deleted_field_report",
+    "deletion_confirmation",
     "evidence",
+    "evidence_image",
     "field_entry",
+    "field_entry_detail",
     "field_photo_link",
     "field_result",
     "field_story_link",
@@ -14,11 +18,11 @@
     "inquiry_pillar",
     "inquiry_removal_request",
     "inquiry_support_interest",
-    "local_field_test_detail",
     "local_media_review",
     "local_notification_outbox",
     "page",
     "photo",
+    "photo_image",
     "pillar",
     "project",
     "project_photo_link",
@@ -43,29 +47,35 @@
     "inquiry": [
       "SELECT",
       "INSERT",
-      "UPDATE"
+      "UPDATE",
+      "DELETE"
     ],
     "inquiry_support_interest": [
       "SELECT",
-      "INSERT"
+      "INSERT",
+      "DELETE"
     ],
     "inquiry_removal_request": [
       "SELECT",
       "INSERT",
-      "UPDATE"
+      "UPDATE",
+      "DELETE"
     ],
     "local_notification_outbox": [
       "SELECT",
-      "INSERT"
+      "INSERT",
+      "DELETE"
     ],
     "field_entry": [
       "SELECT",
       "INSERT",
-      "UPDATE"
+      "UPDATE",
+      "DELETE"
     ],
-    "local_field_test_detail": [
+    "field_entry_detail": [
       "SELECT",
-      "INSERT"
+      "INSERT",
+      "DELETE"
     ],
     "page": [
       "SELECT",
@@ -74,35 +84,42 @@
     "content": [
       "SELECT",
       "INSERT",
-      "UPDATE"
+      "UPDATE",
+      "DELETE"
     ],
     "story": [
       "SELECT",
       "INSERT",
-      "UPDATE"
+      "UPDATE",
+      "DELETE"
     ],
     "photo": [
       "SELECT",
       "INSERT",
-      "UPDATE"
+      "UPDATE",
+      "DELETE"
     ],
     "consent": [
       "SELECT",
       "INSERT",
-      "UPDATE"
+      "UPDATE",
+      "DELETE"
     ],
     "project_story_link": [
       "SELECT",
-      "INSERT"
+      "INSERT",
+      "DELETE"
     ],
     "field_story_link": [
       "SELECT",
-      "INSERT"
+      "INSERT",
+      "DELETE"
     ],
     "local_media_review": [
       "SELECT",
       "INSERT",
-      "UPDATE"
+      "UPDATE",
+      "DELETE"
     ],
     "audit_log": [
       "SELECT",
@@ -112,31 +129,66 @@
       "SELECT"
     ],
     "project": [
-      "SELECT"
+      "SELECT",
+      "UPDATE"
     ],
     "business": [
-      "SELECT"
+      "SELECT",
+      "UPDATE"
     ],
     "project_photo_link": [
       "SELECT"
     ],
     "field_photo_link": [
-      "SELECT"
+      "SELECT",
+      "DELETE"
     ],
     "evidence": [
-      "SELECT"
+      "SELECT",
+      "INSERT",
+      "DELETE"
     ],
     "file_upload": [
-      "SELECT"
+      "SELECT",
+      "DELETE"
     ],
     "sync_conflict": [
-      "SELECT"
+      "SELECT",
+      "DELETE"
     ],
     "field_result": [
-      "SELECT"
+      "SELECT",
+      "DELETE"
     ],
     "inquiry_pillar": [
+      "SELECT",
+      "DELETE"
+    ],
+    "photo_image": [
+      "SELECT",
+      "INSERT",
+      "DELETE"
+    ],
+    "evidence_image": [
+      "SELECT",
+      "INSERT",
+      "DELETE"
+    ],
+    "field_entry_consent_status": [
       "SELECT"
+    ],
+    "public_field_activity": [
+      "SELECT"
+    ],
+    "deleted_field_report": [
+      "SELECT",
+      "INSERT"
+    ],
+    "deletion_confirmation": [
+      "SELECT",
+      "INSERT",
+      "UPDATE",
+      "DELETE"
     ]
   },
   "sequenceUsage": [
@@ -144,8 +196,17 @@
     "field_story_link_field_story_link_id_seq",
     "inquiry_support_interest_inquiry_support_interest_id_seq",
     "project_story_link_project_story_link_id_seq",
-    "staff_id_seq"
+    "staff_id_seq",
+    "evidence_evidence_id_seq"
   ],
   "fieldProjectId": "AWS-FIELD-001",
-  "baseline": "local 27-table schema plus current code; main d4c8933 included"
+  "baseline": "local 27-table schema plus current code; main d4c8933 included",
+  "views": [
+    "field_entry_consent_status",
+    "public_field_activity"
+  ],
+  "functions": [
+    "report_consent_state",
+    "consent_default_purpose"
+  ]
 }

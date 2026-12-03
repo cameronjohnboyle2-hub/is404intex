@@ -139,3 +139,37 @@ User decisions applied: (1) Admins may approve their own field submissions; ever
 - The approval-rule change (Admins may approve their own submissions) is a shared-contract change under issue #1's rules; it is recorded in `AGENTS.md` (Current policy decisions) and `STAFF_ADMIN_FEATURES.md`, and still needs to be posted on issue #1 for Nolan, Lex and Cameron.
 - Open items from Nolan's `github-review-notes` branch that affect release: Editor CSV export vs requirement #32; draft vs publish-on-save in the website text editor; the dropped 10-entries offline acceptance test; local upgrade needs two schema migrations; VPC template assumes two default-subnet zones; Facebook sign-in unverified; placeholder sign-in wordmark.
 - Final retest on this code: all suites passed on local PostgreSQL and the shared Supabase test database (public 24, staff 37, local 37 plus content, fresh-database handoff test, both Supabase tests, browser tests on both databases, both builds).
+
+## Codex scheduled resumption — December 2, 2026, 6:58 p.m. Mountain
+
+- Usage reset verified: 100% five-hour availability at restart. Existing field/admin work from Claude preserved; no officer form, auth, deployment or AWS patch files changed by this resumption.
+- Latest main `00bbf56` (PR #22 merge) fetched and fast-forwarded locally. Current policies confirmed in AGENTS and issue #1: Admin self-approval allowed, inquiry CSV Admin-only, connected uploads unavailable pending Lex storage.
+- Completed a bounded draft/restore milestone before taking more offline-app work. No new GitHub push, commit or deployment performed by this resumption.
+
+### Private website drafts — ready for user checkpoint
+
+- Files: `simple-site-content.js`, `local-content.js`, `frontend/staff/src/WebsiteContent.jsx`, corresponding backend/frontend editor tests, and `scripts/test-website-drafts.js`.
+- Admin can Save draft, Preview draft inline, and Publish to website explicitly. Live title/body and public revision do not change on draft save. Existing explicit publish behavior retained.
+- Private heading/body use a versioned envelope in existing `content_draft_text`; legacy plain-text drafts remain readable. No schema migration or permission changes required.
+- Existing page rows are reused by unique URL without renaming IDs/keys. This fixes first-save conflicts against the shared homepage row.
+- Fixed-section records are excluded from the legacy text editor to prevent legacy publication from exposing the draft envelope.
+- Verified through local Express/router and local PostgreSQL, then local Express/router against Supabase: private persistence, public isolation, role/origin denials, stale-revision protection, explicit publication, and exact transaction rollback. No persistent shared test changes.
+
+### Backup restore proof — complete locally
+
+- New `scripts/test-backup-restore.js` and `docs/database/BACKUP_RESTORE.md`.
+- Two disposable local databases only: install current schema/minimal seeds plus fictional staff/inquiry/field records, archive srca_demo, restore, compare all27 tables' metadata and row fingerprints and all10 sequence states/continuation.
+- Passed; both databases and private archive removed. Existing app database was never dumped/restored. This is not an AWS snapshot/production recovery claim and does not back up files/roles/ACLs.
+
+### Final checks and preview
+
+- Public frontend:24 passed. Staff frontend:39 passed. Local PostgreSQL suite:37 passed plus rollback content scenario. Both production frontend builds passed. Draft verification passed on local PostgreSQL and Supabase. Whitespace checks passed.
+- Preview started by Codex: `http://127.0.0.1:3002` (loopback HTTP, exec session27291). Existing user server on3000 was not stopped. Preview uses existing ignored database configuration and rebuilt assets. Sign in and review Website content -> Save draft / Preview draft / Publish to website before next implementation milestone.
+- Still outstanding: real email/MFA; production offline sync/conflicts/resumable uploads; real-device checks; approved public content; full FigJam reconciliation; Lex's production AWS integration and live acceptance. Stay out of untracked `aws-handoff-for-teammate/` and AWS connection patch owned by teammate.
+
+### Public impact map #9 — December 3, 2026
+
+- Added an additive business-map migration with generalized Solomon Islands coordinates, a public location label, and an explicit `map_visible` approval flag. Existing business rows default hidden. Updated the fresh AWS schema, runtime verifier, migration guide, and checksums. No new table, role, permission, or seed record was added.
+- The local public feed now returns published/map-visible projects with summaries and businesses with explicit map visibility, valid generalized coordinates, and published, non-withdrawn text details. Draft content stays out of the feed. The existing map UI already filters project/business markers and displays detail cards.
+- Tests: public 24 unit tests and 14 browser checks passed; local PostgreSQL 38 integration tests plus content workflow passed; both public builds passed; AWS fresh-install test passed against a disposable DB and real non-owner role; Supabase migration dry run and apply passed; focused Supabase map check and full AWS handoff Supabase workflow passed. Fictional map test rows rolled back; business-map schema metadata matched between local PostgreSQL and Supabase.
+- Current local data has one mappable project with a summary and zero map-ready businesses. No map image was exposed: Lex's persistent storage and a consent-checked public image route are still needed. The staff UI cannot yet edit business map details; that is in the next admin scope. AWS production still needs its own endpoint. Nothing was committed or pushed.

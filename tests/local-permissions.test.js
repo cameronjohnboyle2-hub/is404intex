@@ -101,6 +101,8 @@ test('HTTP permissions enforce Viewer, Editor, inactive and unknown database rol
     });
   } finally {
     if(child&&child.exitCode===null&&child.signalCode===null){const exit=once(child,'exit');child.kill('SIGTERM');await exit;}
+    // Sign-ins are now logged, so this test's fictional staff have audit rows that must go first.
+    for(const fixture of fixtures)await pool.query('DELETE FROM srca_demo.audit_log WHERE actor_staff_id=$1',[fixture.id]);
     for(const fixture of fixtures)await pool.query('DELETE FROM srca_demo.staff WHERE staff_id=$1 AND staff_email=$2',[fixture.id,fixture.email]);
     await pool.end();
   }

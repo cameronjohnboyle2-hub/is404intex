@@ -3,6 +3,10 @@ import { useApp } from "./context.jsx";
 import { request } from "./api.js";
 import { HomepagePhoto } from "./HomepagePhoto.jsx";
 import { ProjectStories } from "./ProjectStories.jsx";
+import { PhotosPanel } from "./PhotoSlot.jsx";
+import { MapAdmin } from "./MapAdmin.jsx";
+
+const editable = (section) => section.draft || { title: section.title, body: section.body };
 
 // The page and section choices are fixed. This form changes words, not the layout.
 export function WebsiteContent() {
@@ -15,13 +19,15 @@ export function WebsiteContent() {
   const [form, setForm] = useState({ title: "", body: "" });
   const [pending, setPending] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState(false);
   const [error, setError] = useState("");
   const [fields, setFields] = useState({});
   const [message, setMessage] = useState("");
   const page = pages.find((item) => item.key === pageKey);
   const section = page?.sections.find((item) => item.key === sectionKey);
   const dirty =
-    section && (form.title !== section.title || form.body !== section.body);
+    section && (form.title !== editable(section).title || form.body !== editable(section).body);
+  const unpublished = section && (form.title !== section.title || form.body !== section.body);
 
   useEffect(() => {
     if (!admin) return;
@@ -35,7 +41,7 @@ export function WebsiteContent() {
         if (firstSection) {
           setPageKey(firstPage.key);
           setSectionKey(firstSection.key);
-          setForm({ title: firstSection.title, body: firstSection.body });
+          setForm(editable(firstSection));
         }
       })
       .catch((error) => {
@@ -52,7 +58,8 @@ export function WebsiteContent() {
     if (!target) return;
     setPageKey(nextPage);
     setSectionKey(nextSection);
-    setForm({ title: target.title, body: target.body });
+    setForm(editable(target));
+    setPreview(false);
     setPending(null);
     setError("");
     setFields({});
@@ -62,8 +69,7 @@ export function WebsiteContent() {
     if (dirty) setPending({ page: nextPage, section: nextSection });
     else select(nextPage, nextSection);
   }
-  async function save(event) {
-    event.preventDefault();
+  async function save(action) {
     if (busy || !section) return;
     setBusy(true);
     setError("");
@@ -76,7 +82,7 @@ export function WebsiteContent() {
         `/api/staff/site-content/${encodeURIComponent(pageKey)}/${encodeURIComponent(sectionKey)}`,
         {
           method: "PATCH",
-          body: { title, body, expectedRevision: section.revision },
+          body: { title, body, action, expectedRevision: section.revision },
         },
       );
       setPages((current) =>
@@ -88,13 +94,17 @@ export function WebsiteContent() {
                 sections: item.sections.map((value) =>
                   value.key !== sectionKey
                     ? value
-                    : { ...value, title, body, revision: result.revision },
+                    : { ...value, ...(action === "publish" ? { title, body } : {}),
+                        draft: { title, body }, hasDraft: action !== "publish",
+                        revision: result.revision },
                 ),
               },
         ),
       );
       setForm({ title, body });
-      setMessage("Published. These changes are now live on the public website.");
+      setMessage(action === "publish"
+        ? "Published. These changes are now live on the public website."
+        : "Draft saved privately. The public website has not changed.");
     } catch (error) {
       setError(error.message);
       setFields(error.details?.fields || {});
@@ -132,9 +142,27 @@ export function WebsiteContent() {
         >
           Our Work stories
         </button>
+        <button
+          role="tab"
+          aria-selected={tab === "photos"}
+          onClick={() => setTab("photos")}
+        >
+          Photos
+        </button>
+        <button
+          role="tab"
+          aria-selected={tab === "map"}
+          onClick={() => setTab("map")}
+        >
+          Map
+        </button>
       </div>
       {tab === "stories" ? (
         <ProjectStories />
+      ) : tab === "photos" ? (
+        <PhotosPanel />
+      ) : tab === "map" ? (
+        <MapAdmin />
       ) : (
         <>
           {error && (
@@ -206,11 +234,11 @@ export function WebsiteContent() {
               </div>
             )}
             {section && (
-              <form onSubmit={save}>
+              <form onSubmit={(event) => { event.preventDefault(); save("publish"); }}>
                 <fieldset disabled={busy} style={{ border: 0, padding: 0 }}>
                   <h2>{section.label}</h2>
                   <p>
-                    Saving changes updates this section on the public website.
+                    Save a private draft, preview it here, then publish when ready.
                     Links, forms and layout stay in place.
                   </p>
                   <label className="form-label" htmlFor="website-title">
@@ -244,9 +272,26 @@ export function WebsiteContent() {
                     }
                   />
                   {fields.body && <p className="error-note">{fields.body}</p>}
+                  {section.hasDraft && <p>Private draft available. Public text is unchanged until you publish.</p>}
+                  {preview && (
+                    <section className="panel detail-card" aria-label="Private draft preview">
+                      <p className="eyebrow">PRIVATE DRAFT PREVIEW · {page.label} / {section.label}</p>
+                      <p>This previews the section text. Links and page layout stay in place.</p>
+                      <h2 style={{ whiteSpace: "pre-wrap" }}>{form.title}</h2>
+                      <p style={{ whiteSpace: "pre-wrap" }}>{form.body}</p>
+                    </section>
+                  )}
                   <div className="stacked-actions">
-                    <button className="button button-primary" disabled={!dirty}>
-                      {busy ? "Publishing…" : "Publish to website"}
+                    <button type="button" className="button button-secondary" disabled={!dirty}
+                      onClick={() => save("save_draft")}>
+                      Save draft
+                    </button>
+                    <button type="button" className="button button-secondary"
+                      onClick={() => setPreview(!preview)} aria-expanded={preview}>
+                      Preview draft
+                    </button>
+                    <button className="button button-primary" disabled={!unpublished}>
+                      {busy ? "Saving…" : "Publish to website"}
                     </button>
                     <a
                       className="button button-secondary"

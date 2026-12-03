@@ -167,9 +167,9 @@ async function inspectStory(db, id) {
     );
   const fieldLinks = (
     await db.query(
-      `SELECT e.field_entry_id,e.field_review_status,e.field_reviewed_by_staff_id,e.entered_by_staff_id,e.field_public_release_at,d.public_share
+      `SELECT e.field_entry_id,e.field_review_status,e.field_reviewed_by_staff_id,e.entered_by_staff_id,e.field_public_release_at,(c.share_state='recorded') AS public_share
     FROM srca_demo.field_story_link link JOIN srca_demo.field_entry e USING(field_entry_id)
-    LEFT JOIN srca_demo.local_field_test_detail d USING(field_entry_id) WHERE link.story_id=$1 ORDER BY e.field_entry_id`,
+    LEFT JOIN srca_demo.field_entry_consent_status c USING(field_entry_id) WHERE link.story_id=$1 ORDER BY e.field_entry_id`,
       [id],
     )
   ).rows;
@@ -184,9 +184,10 @@ async function inspectStory(db, id) {
   // Deliberately NOT part of the fingerprint below: it must not invalidate earlier reviews.
   const fieldReports = (
     await db.query(
-      `SELECT e.field_entry_id,e.field_review_status,e.field_public_release_at,d.title,d.community,d.site,d.public_share
+      `SELECT e.field_entry_id,e.field_review_status,e.field_public_release_at,d.title,d.community,d.site,(c.share_state='recorded') AS public_share
     FROM srca_demo.field_story_link link JOIN srca_demo.field_entry e USING(field_entry_id)
-    LEFT JOIN srca_demo.local_field_test_detail d USING(field_entry_id) WHERE link.story_id=$1 ORDER BY e.field_entry_id`,
+    LEFT JOIN srca_demo.field_entry_detail d USING(field_entry_id)
+    LEFT JOIN srca_demo.field_entry_consent_status c USING(field_entry_id) WHERE link.story_id=$1 ORDER BY e.field_entry_id`,
       [id],
     )
   ).rows.map((report) => ({

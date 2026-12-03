@@ -65,6 +65,11 @@ export async function createMockStaffServer() {
       }
       return json(response, 200, state.fieldEntries);
     }
+    // Mirrors the server's calculated totals: counted from the saved records, one per report.
+    if (url.pathname === "/api/staff/field-summary" && request.method === "GET") {
+      const count = (status) => state.fieldEntries.filter((entry) => entry.status === status).length;
+      return json(response, 200, { pending: count("pending"), approved: count("approved"), publicActivity: state.publicResults.length });
+    }
     if (url.pathname === "/api/mock/inquiries" && request.method === "GET") return json(response, 200, state.inquiries);
     if (url.pathname === "/api/mock/content" && request.method === "GET") return json(response, 200, state.content);
     if (url.pathname === "/api/mock/results" && request.method === "GET") return json(response, 200, state.publicResults);

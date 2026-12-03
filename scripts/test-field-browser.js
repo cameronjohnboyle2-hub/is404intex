@@ -61,6 +61,23 @@ async function main() {
     const page = await submitContext.newPage();
     const reviewer = await reviewContext.newPage();
     async function signIn(context, index) {
+      if (index === 0) {
+        // Exercise the real sign-in form: success must open admin immediately,
+        // without the former account screen and its extra "Open staff admin" link.
+        const login = await context.newPage();
+        await login.goto(origin + '/staff/sign-in');
+        await login.locator('#email').fill(emails[index]);
+        await login.locator('#password').fill(password);
+        await login.locator('#password-form button[type="submit"]').click();
+        await login.waitForURL(origin + '/staff/admin');
+        await login.getByRole('heading', { name: 'Daily overview' }).waitFor();
+        // A user who is already signed in should also skip the sign-in screen.
+        await login.goto(origin + '/staff/sign-in');
+        await login.waitForURL(origin + '/staff/admin');
+        await login.close();
+        console.log(`PASS ${target}: sign-in opens admin directly; existing session skips sign-in.`);
+        return;
+      }
       const response = await context.request.post(origin + '/auth/password', {
         headers: { Origin: origin }, data: { email: emails[index], password },
       });
@@ -114,7 +131,7 @@ async function main() {
       assert.equal(response.status(), 201);
       const id = (await response.json()).item.id;
       const saved = (await pool.query(`SELECT e.entered_by_staff_id,e.entry_type,e.field_review_status,d.amount
-        FROM srca_demo.field_entry e JOIN srca_demo.local_field_test_detail d USING(field_entry_id)
+        FROM srca_demo.field_entry e JOIN srca_demo.field_entry_detail d USING(field_entry_id)
         WHERE e.field_entry_id=$1`, [id])).rows[0];
       assert.equal(saved.entered_by_staff_id, staffIds[0]);
       assert.equal(saved.entry_type, type); assert.equal(saved.field_review_status, 'pending');
@@ -135,7 +152,7 @@ async function main() {
     await signIn(editorContext, 3);
     const editorEntry = { clientId: randomUUID(), type: 'school_fee', title: marker + '-editor', community: 'Fictional browser community',
       site: 'Fictional browser site', visitDate: '2026-12-02', participantReference: 'Not recorded', notes: 'Private editor QA note',
-      amount: null, involvesChild: false, consent: { participant: true, guardian: false, publicShare: false }, peopleInMedia: [], privateEvidence: [] };
+      amount: null, involvesChild: false, consent: { participant: true, guardian: false, publicShare: false, method: 'verbal', subjectRef: 'QA-REF' }, peopleInMedia: [], privateEvidence: [] };
     const editorSaved = await editorContext.request.post(origin + '/api/staff/field-entries', { headers: { Origin: origin }, data: editorEntry });
     assert.equal(editorSaved.status(), 201, 'An Editor can submit a field entry.');
     const editorEntryId = (await editorSaved.json()).item.id;
@@ -169,7 +186,7 @@ async function main() {
       await client.query('BEGIN');
       const ids = (await client.query('SELECT field_entry_id FROM srca_demo.field_entry WHERE entered_by_staff_id=ANY($1::text[])', [staffIds])).rows.map(row => row.field_entry_id);
       await client.query("DELETE FROM srca_demo.audit_log WHERE entity_type='field_entry' AND entity_id=ANY($1::text[])", [ids.map(String)]);
-      await client.query('DELETE FROM srca_demo.local_field_test_detail WHERE field_entry_id=ANY($1::bigint[])', [ids]);
+      await client.query('DELETE FROM srca_demo.field_entry_detail WHERE field_entry_id=ANY($1::bigint[])', [ids]);
       await client.query('DELETE FROM srca_demo.field_entry WHERE field_entry_id=ANY($1::bigint[]) AND entered_by_staff_id=ANY($2::text[])', [ids, staffIds]);
       await client.query('DELETE FROM srca_demo.audit_log WHERE actor_staff_id=ANY($1::text[])', [staffIds]);
       await client.query('DELETE FROM srca_demo.staff WHERE staff_id=ANY($1::text[])', [staffIds]);

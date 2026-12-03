@@ -25,6 +25,8 @@ const adminPermissions = {
   'inquiry.assign': true,
   'field.review': true,
   'media.review': true,
+  'field.evidence.read': true,
+  'records.delete': true, // permanent deletion (Admin only; the server checks again)
 };
 
 function normalizeRole(databaseRole) {
