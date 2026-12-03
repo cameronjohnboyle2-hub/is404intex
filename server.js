@@ -613,6 +613,7 @@ async function handleRequest(request, response) {
     const safePrefill = JSON.stringify(prefill).replace(/</g, "\\u003c");
     let renderedPage = page.replace("__LOCAL_TEST_LOGIN_PREFILL__", () => safePrefill);
     renderedPage = renderedPage.replace("__FACEBOOK_APP_ID__", facebookAppId);
+    renderedPage = renderedPage.replace("__GOOGLE_CLIENT_ID__", () => JSON.stringify(googleClientId || ""));
     renderedPage = renderedPage.replace("__LOCAL_STAFF_AUTH__", String(localDatabaseTesting));
     if (localDatabaseTesting) {
       renderedPage = renderedPage.replace('<script src="https://accounts.google.com/gsi/client" async defer></script>', '');

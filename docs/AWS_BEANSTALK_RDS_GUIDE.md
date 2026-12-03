@@ -61,34 +61,47 @@ Written for Nolan (December 2, 2026). Do the steps in order. Nothing here has be
 3. Edit the **port 80** listener: action **Redirect to HTTPS 443** (EC2 → Load Balancers → Listeners). The app also redirects as a backup (`FORCE_HTTPS`).
 4. DNS: add a CNAME (or Route 53 alias) from your custom domain to the environment URL.
 
-## 7. Create the tables and the app login (run once, in order)
+## 7. Create the tables, account-request workflow and app login (run once, in order)
 
-Run from a place that can reach the private database (CloudShell attached to the VPC, or a small EC2 with SSM). From the repo root of this branch, following `database/aws-handoff/README.md` Stages 2 to 4:
+Run from a place that can reach the private database (CloudShell attached to the VPC, or a small EC2 with SSM). From the repo root of this branch, follow `database/aws-handoff/README.md` Stages 2 to 4. The account-request review queue is an additive migration with a separate restricted grant script:
 
 1. Download the RDS CA bundle: `curl -o rds-ca.pem https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem`
 2. As `srca_admin` (prompts for password): run `01-schema.sql`, `02-seed.sql`, `03-aws-permissions.sql` using `psql` with `PGSSLMODE=verify-full` and `PGSSLROOTCERT=rds-ca.pem`.
 3. Set the app password: in `psql` as admin: `\password srca_app`.
 4. Verify as `srca_app`: run `04-verify.sql`. It must end with PASS.
 5. Create the first Admin: `node database/aws-handoff/bootstrap-admin.js` with `DATABASE_TARGET=aws`, `AWS_DATABASE_URL`, `DATABASE_CA_FILE`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_PASSWORD` (16+ characters) set in your shell only. Then unset them.
-6. Redeploy or restart the environment so the app reconnects.
+6. As the schema owner, apply `database/migrations/20261203_staff_access_requests.sql`, then `database/aws-handoff/05-staff-access-requests.sql`. This creates the pending-review queue and grants the app role the required RLS policies. Confirm requests appear for Admins and only Admins can approve or reject them.
+7. Redeploy or restart the environment so the app reconnects.
 
 The scripts refuse to run twice (fresh install only). Never run the old reset scripts.
 
-## 8. Checks on the real URL
+## 8. Production sign-in configuration
+
+After the custom HTTPS domain is live, set these Elastic Beanstalk environment properties. Use provider applications configured for the deployed domain:
+
+- `GOOGLE_CLIENT_ID` (the sign-in page receives this from the server setting)
+- `FACEBOOK_APP_ID` and `STAFF_EMAILS` (comma-separated email allowlist for provider verification)
+- `DUO_REQUIRED=true`, `DUO_CLIENT_ID`, `DUO_API_HOST`, and `DUO_REDIRECT_URI=https://YOUR-DOMAIN/auth/duo/callback`
+- `FACEBOOK_APP_SECRET` and `DUO_CLIENT_SECRET` sourced from AWS Secrets Manager, not plaintext config or this repository
+
+Use a separate Duo Web SDK application for production, register the exact callback URL, and grant the approved staff group access. Every staff member must be enrolled and allowed by that app. The existing “SR&C Staff Portal – Local” access grant is only for local testing. Duo pending challenges and app sessions are currently held in process memory; sticky sessions support the current multi-instance demo path, but restarts invalidate active sign-ins and do not provide durable shared sessions.
+
+## 9. Checks on the real URL
 
 - `https://YOUR-DOMAIN/health` shows `{"status":"ok"}`; `/health/db` shows ok (means RDS works).
 - `http://YOUR-DOMAIN` jumps to HTTPS.
-- Public page loads; staff sign-in works with the bootstrapped Admin; submit a test inquiry; submit and approve a fictional field entry.
+- Public page loads; provider/password sign-in completes Duo for the bootstrapped Admin; submit a fictional account request and review it as an Admin; submit and approve a fictional field entry.
 - Anonymous `https://YOUR-DOMAIN/api/staff/inquiries` returns 401.
 - Environment health is **Ok**, 2 instances in 2 Availability Zones.
 
-## 9. Evidence for the IS 404 PDF
+## 10. Evidence for the IS 404 PDF
 
 Custom URL, Beanstalk **saved configuration** (Configuration → Save), CloudShell VPC/subnet output, RDS console screenshot, merged PR URL, health checks, monthly cost range, region justification.
 
 ## Known limits (be candid in the presentation)
 
 - Sessions, lockouts and rate limits live in each server's memory. Sticky sessions are on, but a restart signs people out and limits are per server.
-- No MFA, no real email sending, no photo or receipt upload (needs persistent private storage).
+- Duo is implemented, but production provider/Duo configuration and enrollment are deployment tasks. Sessions and Duo pending challenges are process-local; sticky sessions do not survive restarts or instance replacement.
+- No real email sending or offline sync. Homepage uploads saved on local disk do not transfer to AWS; database image flows need their schema and app-role grants installed before use.
 - Real RDS connection is not proven until the deployment works; only fake-AWS production-mode tests passed.
 - This branch is based on main. If the feature branch with the field-form and Admin self-approval changes is merged, rebuild the zip from main afterwards. `database/aws-handoff/test-local.js` expects that newer behavior, so it will not fully pass on main-only code.
