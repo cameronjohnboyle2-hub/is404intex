@@ -2,43 +2,39 @@
 
 ## System and files
 
-The **Rise & Care** system pairs a sun with an open cradle: growth supported by care. This original geometric drawing does not trace the former client logo or claim to depict a specific Solomon Islands cultural symbol. The full name uses outlined DM Sans. SVGs contain paths, with no live text, embedded fonts or external images.
+The Solomon Rise & Care Association logo places a golden rising sun and a sweeping green leaf inside a teal water-drop outline. The full lockup centers the mark above three lines of outlined lettering, reading “Solomon,” “Rise & Care,” and “ASSOCIATION.” The color and one-color artwork were traced from the supplied Gemini references.
 
 | Use | Color | Black | White |
 |---|---|---|---|
-| Horizontal full-name lockup | `public/brand/srnc-wordmark-color.svg` | `public/brand/srnc-wordmark-black.svg` | `public/brand/srnc-wordmark-white.svg` |
+| Stacked full-name lockup | `public/brand/srnc-wordmark-color.svg` | `public/brand/srnc-wordmark-black.svg` | `public/brand/srnc-wordmark-white.svg` |
 | Compact mark | `public/brand/srnc-mark-color.svg` | `public/brand/srnc-mark-black.svg` | `public/brand/srnc-mark-white.svg` |
 
-Each SVG has a matching transparent PNG and vector PDF beside it. Mark PNGs are 512 × 512 px; wordmark PNGs are 1200 × 288 px. PDF artboards are 96 × 96 pt and 400 × 96 pt, scalable for print. Use color on light backgrounds, black for single-ink printing, and white on dark backgrounds. White artwork is intentionally invisible on white.
+Each SVG has a matching transparent PNG and a vector PDF. Mark PNGs are 512 × 512 px. Lockup PNGs are 1200 px wide and retain the aspect ratio of each source. Use color on light backgrounds, black for single-ink printing, and white on dark backgrounds.
 
-## Geometry and placement
+## Placement and icons
 
-The mark uses a 96-unit square, centered on x=48, with visible bounds x=16–80 and y=16–80. Paired 32/20-unit radii form the 12-unit cradle band. The sun has a 13-unit radius with a 9-unit yellow inset in color; its green surround preserves the silhouette on light paper. Monochrome variants use a solid sun.
+Keep the built-in margins and scale artwork proportionally. The public navigation uses the stacked SVG at 48 px high on desktop and 44 px high on mobile. The footer uses 44 px. At these sizes the full name is available as accessible image text. Use the compact mark in favicon-sized placements.
 
-Preserve the built-in margins and at least 12 units of clear space from the visible drawing to unrelated content. Never stretch, rotate or add shadows. Use the compact SVG at 24 px or larger. The wordmark is intended for 44–48 px tall navigation, with a minimum height of 40 px; below that use the compact mark with a separate accessible organization name. Existing header/footer image paths are preserved.
-
-`public/favicon.svg` uses the color mark. Repository file `frontend/staff/public/field/icon.svg` uses the same drawing in white/yellow on a full-bleed green square. All artwork fits within the maskable central safe circle (radius 38.4 on its 96-unit canvas). Do not round the source square's corners.
+`public/favicon.svg` uses the full-color compact mark. The staff icon at `frontend/staff/public/field/icon.svg` uses that same trace with gold and green artwork on the teal app tile sampled from the reference. The background runs to the edge, with the artwork inside the central maskable safe circle.
 
 ## Palette and type
 
-- Forest green `#235E4A`: brand shapes and accents.
-- Charcoal `#20211E`: primary interface text.
-- Warm paper `#F7F6F0`: light backgrounds.
-- Signal yellow `#F4E846`: sun inset and high-visibility actions. Use charcoal text on yellow; never yellow text on a light background.
+| Use | Colors |
+|---|---|
+| Full-color mark | Teal `#08546E`, sun gold `#E19E07`, leaf green `#1E6F4D` |
+| Outlined wordmark | Ink `#0D1015` |
+| Staff app icon | Teal `#0F5169`, gold `#BD9A2D`, green `#4C8B51` |
+| Website interface | Forest green `#235E4A`, charcoal `#20211E`, warm paper `#F7F6F0`, signal yellow `#F4E846` |
 
-Keep DM Sans for interface/body copy, Playfair Display for editorial headings, and DM Mono for metadata. The wordmark uses DM Sans weight 650 for the name and 550 for the tracked association line. See `public/brand/OFL-DM-Sans.txt` for its SIL Open Font License. The outlined artwork requires no installed font to display.
+Use charcoal text on signal yellow. The site uses DM Sans for interface and body copy, Playfair Display for editorial headings, and DM Mono for metadata. The traced wordmark requires no installed fonts. See [the DM Sans license](public/brand/OFL-DM-Sans.txt) for the interface typeface.
 
-## Editable sources and regeneration
+## Editable sources and exports
 
-SVGs are the editable vector masters. Repository scripts `scripts/generate-brand.py` and `scripts/export-brand.mjs` record the geometry, font-to-path construction, vector PDF generation and PNG exports. No application dependencies were added. Install Python `fonttools`, `reportlab` and `svglib` in an isolated environment, obtain the [DM Sans variable TTF](https://github.com/google/fonts/blob/main/ofl/dmsans/DMSans%5Bopsz,wght%5D.ttf), then run from repository root:
+The checked-in SVGs are the editable masters. To regenerate the vector PDFs and PNGs from those masters, install Python packages `reportlab` and `svglib` in an isolated environment and install the repository's Node dependencies. Run from the repository root.
 
 ```sh
-python scripts/generate-brand.py /path/to/DMSans.ttf
+python scripts/generate-brand.py
 node scripts/export-brand.mjs
 ```
 
-Use the same font version to reproduce identical outlines; new font versions can change geometry. The supplied masters and exports require no network for ordinary use. All six SVG/PNG/PDF variants are included in the repository and submission code zip; no separate brand archive is needed.
-
-## Review and rights handoff
-
-This refresh replaces the earlier project-generated artwork. AI assisted the geometry, layout, outlining and exports. The original drawing was made for SR&C; DM Sans remains under its own font license. Client/team approval and formal ownership transfer still need to be recorded by the team. This package does not assert legal assignment or client approval.
+All 18 assets are included under `frontend/public-site/public/brand/` in the submission code zip. The [review sheet](../../docs/brand/logo-review.png) shows the source crops, same-size renders, and pixel differences. AI assisted the tracing and export. Record formal ownership transfer with the project handoff.

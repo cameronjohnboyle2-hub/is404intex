@@ -2,7 +2,7 @@
 
 ## Brand assets
 
-Logo masters and exports live in [`frontend/public-site/public/brand/`](frontend/public-site/public/brand/) and are included in the submission code zip. Use `srnc-wordmark-color.svg` for the header/footer and full organization name, or `srnc-mark-color.svg` for compact placements. Matching `-black` and `-white` SVGs support single-ink printing and dark backgrounds; matching PNGs (512 px mark / 1200 px wordmark) and vector PDFs are provided. The favicon and staff field icon use the same mark. See [BRAND.md](frontend/public-site/BRAND.md) for sizing, palette, editable sources, font license and handoff status.
+The SR&C logo combines a teal water drop, golden rising sun, and green leaf above the stacked Solomon / Rise & Care / ASSOCIATION wordmark. The [SVG masters, transparent PNGs, and vector PDFs](frontend/public-site/public/brand/) are included in the submission code zip at `frontend/public-site/public/brand/`. Use `srnc-wordmark-color.svg` for the full lockup and `srnc-mark-color.svg` for compact placements. Both have black and white versions and come with 512 px mark and 1200 px wide lockup PNGs. The favicon and maskable staff icon use the same mark. See [BRAND.md](frontend/public-site/BRAND.md) for palette, usage, and export instructions.
 
 Thursday’s remaining work for Lex and Nolan is in [What Lex and Nolan still need to do](docs/LEX_NOLAN_DEADLINE_HANDOFF.md).
 
