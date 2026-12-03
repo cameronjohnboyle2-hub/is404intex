@@ -10,30 +10,8 @@ function isFieldShellAsset(pathname) {
   return pathname.startsWith(FIELD_SCOPE) || pathname.startsWith(STAFF_ASSETS_PREFIX);
 }
 
-// IS 403: Cache only same-origin shell documents and static assets, never auth redirects or error HTML.
-function isCacheableShellResponse(response, requestUrl, navigation = false) {
-  if (!response?.ok || response.redirected) return false;
-  const requested = new URL(requestUrl, self.location.origin);
-  const finalUrl = new URL(response.url || requested.href, self.location.origin);
-  if (finalUrl.origin !== self.location.origin || finalUrl.pathname === "/staff/sign-in") return false;
-  const contentType = response.headers.get("Content-Type") || "";
-  if (/\bno-store\b/i.test(response.headers.get("Cache-Control") || "")) return false;
-  if (navigation || requested.pathname === FIELD_SCOPE || requested.pathname === `${FIELD_SCOPE}capture/`) {
-    return requested.pathname.startsWith(FIELD_SCOPE) && finalUrl.pathname.startsWith(FIELD_SCOPE) && /text\/html/i.test(contentType);
-  }
-  return /\.(?:js|css|woff2?|ttf|svg|webmanifest|png|jpe?g|webp|ico)$/i.test(requested.pathname)
-    && !/text\/html/i.test(contentType);
-}
-
 self.addEventListener("install", (event) => {
-  event.waitUntil((async () => {
-    const cache = await caches.open(CACHE_NAME);
-    try {
-      const request = new Request(FIELD_SCOPE, { credentials: "same-origin", redirect: "error" });
-      const response = await fetch(request);
-      if (isCacheableShellResponse(response, request.url, true)) await cache.put(FIELD_SCOPE, response.clone());
-    } catch { /* Keep install safe when sign-in or an error page replaces the field shell. */ }
-  })());
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.add(FIELD_SCOPE)));
   self.skipWaiting();
 });
 
@@ -54,9 +32,9 @@ self.addEventListener("message", (event) => {
     });
     await Promise.all(urls.map(async (url) => {
       try {
-        const request = new Request(url, { credentials: "same-origin", redirect: "error" });
+        const request = new Request(url, { credentials: "same-origin" });
         const response = await fetch(request);
-        if (isCacheableShellResponse(response, request.url, false)) await cache.put(request, response.clone());
+        if (response.ok) await cache.put(request, response.clone());
       } catch { /* Keep the cached field shell usable when an asset is unavailable. */ }
     }));
   })());
@@ -74,7 +52,7 @@ self.addEventListener("fetch", (event) => {
       const cache = await caches.open(CACHE_NAME);
       try {
         const response = await fetch(request);
-        if (isCacheableShellResponse(response, request.url, true)) await cache.put(FIELD_SCOPE, response.clone());
+        if (response.ok) await cache.put(FIELD_SCOPE, response.clone());
         return response;
       } catch {
         return (await cache.match(FIELD_SCOPE)) || Response.error();
@@ -90,7 +68,7 @@ self.addEventListener("fetch", (event) => {
     if (cached) return cached;
     try {
       const response = await fetch(request);
-      if (isCacheableShellResponse(response, request.url, false)) await cache.put(request, response.clone());
+      if (response.ok) await cache.put(request, response.clone());
       return response;
     } catch {
       return Response.error();
