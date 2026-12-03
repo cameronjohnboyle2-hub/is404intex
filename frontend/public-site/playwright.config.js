@@ -1,3 +1,4 @@
+/* Playwright configuration for the isolated public-site browser checks and local fixture endpoints. */
 import { defineConfig } from '@playwright/test';
 
 export default defineConfig({

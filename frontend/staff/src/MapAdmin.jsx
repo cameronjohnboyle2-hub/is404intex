@@ -1,3 +1,4 @@
+// Staff editor for public-map project and business summaries with coarse location controls.
 import React, { useEffect, useState } from "react";
 import { request } from "./api.js";
 import { useApp } from "./context.jsx";
@@ -8,6 +9,7 @@ import { useApp } from "./context.jsx";
 const fieldErrors = (error) => error.details?.fields || {};
 
 function MapEntryForm({ entry, canEdit, onSaved }) {
+  // Sends public visibility and location changes to the server, which validates and rounds coordinates.
   const { notify } = useApp();
   const [form, setForm] = useState({ name: entry.name, summary: entry.summary, locationName: entry.locationName || "", latitude: entry.latitude ?? "", longitude: entry.longitude ?? "", visible: entry.visible });
   const [errors, setErrors] = useState({});
@@ -45,6 +47,7 @@ function MapEntryForm({ entry, canEdit, onSaved }) {
 }
 
 export function MapAdmin() {
+  // Loads the map inventory; only callers with publish capability can edit visibility.
   const { can } = useApp();
   const [items, setItems] = useState(null);
   const [problem, setProblem] = useState("");

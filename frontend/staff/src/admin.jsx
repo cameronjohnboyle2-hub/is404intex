@@ -1,3 +1,4 @@
+// Admin portal routes, dashboards, field review, inquiry follow-up, and content workflows.
 import React, { useState, useEffect } from "react";
 import { appPort, request as staffRequest, refreshAfterSave } from "./api.js";
 import { Link, useApp } from "./context.jsx";
@@ -20,6 +21,7 @@ const adminNav = [
 ];
 
 export function AdminApp() {
+  // Chooses a page from the pathname and applies capability-aware UI gates before rendering it.
   const { path, search, setSearch, role, setRole, snapshot, isDemo, session, can, signOut } = useApp();
   const simpleWebsite = !isDemo && import.meta.env.VITE_STAFF_CONTENT_ENDPOINT === "/api/staff/content";
   let content;
@@ -125,6 +127,7 @@ function FieldQueue() {
 }
 
 function FieldReview({ id: entryId }) {
+  // Presents a field record and sends approve/reject decisions through the configured staff port.
   const { snapshot, role, notify, refresh, navigate, can, isDemo, session } = useApp();
   const entry = snapshot.fieldEntries.find((item) => item.id === entryId);
   const [rejectOpen, setRejectOpen] = useState(false);
@@ -136,6 +139,7 @@ function FieldReview({ id: entryId }) {
   const conflictPending = entry.syncStatus === "needs_review";
   const consentMissing = conflictPending || entry.consent?.participant !== true || (entry.involvesChild && !entry.consent?.guardian) || (entry.peopleInMedia || []).some((person) => !person.consent || (person.isChild && !person.guardianConsent));
   const approve = async () => {
+    // Approval requires review capability and complete applicable consent; publication eligibility is separate.
     if (!canReview || entry.status !== "pending" || consentMissing) return;
     setBusy(true);
     try {

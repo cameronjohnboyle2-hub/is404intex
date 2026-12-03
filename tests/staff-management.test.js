@@ -1,4 +1,5 @@
 // Full local HTTP integration test. Creates only uniquely named fictional staff/inquiries.
+// Exercises staff lifecycle and inquiry ownership through the authenticated server routes.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');

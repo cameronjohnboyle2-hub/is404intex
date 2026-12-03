@@ -1,3 +1,4 @@
+// Local database and HTTP check that staff results and public counts expose only approved aggregate data.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');

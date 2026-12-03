@@ -1,3 +1,4 @@
+// Unit-style HTTP checks for safe JSON errors, ID validation, and database error sanitization.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');

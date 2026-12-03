@@ -1,3 +1,4 @@
+// Separate public-story submission and Admin review workflow linked to field reports.
 import React, { useEffect, useRef, useState } from "react";
 import { request } from "./api.js";
 import { useApp } from "./context.jsx";
@@ -17,6 +18,7 @@ const blank = () => ({
 
 // Story submission is separate from editing the fixed wording of website pages.
 export function ProjectStories() {
+  // Editors submit story drafts; Admin review and consent checks govern publication actions.
   const { role } = useApp();
   const admin = role === "Admin";
   const editable = admin || role === "Editor";
@@ -41,6 +43,7 @@ export function ProjectStories() {
     setForm((current) => ({ ...current, [key]: value }));
   }
   async function submit(event) {
+    // Send story text and private permission references as a review request, not direct public copy.
     event.preventDefault();
     if (inFlight.current) return;
     inFlight.current = true;
@@ -84,6 +87,7 @@ export function ProjectStories() {
     }
   }
   async function review(item, action) {
+    // Apply revision-checked review decisions; linked field approval and consent affect eligibility.
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true);

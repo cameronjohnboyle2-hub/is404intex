@@ -1,3 +1,4 @@
+// Story workflow tests for submission, permission references, linked field review, and publication gates.
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";

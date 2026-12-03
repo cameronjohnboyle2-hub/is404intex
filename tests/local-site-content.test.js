@@ -1,3 +1,4 @@
+// Local HTTP integration checks for fixed-section editing, atomic saves, and Admin-only writes.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const express = require("express");

@@ -1,3 +1,4 @@
+/* Builds a production-mode Vite bundle pointed at the local impact-feed fixture for isolated browser review. */
 import { build } from 'vite';
 
 process.env.VITE_PUBLIC_IMPACT_FEED_URL = '/__fixture/impact';

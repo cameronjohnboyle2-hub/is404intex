@@ -1,3 +1,4 @@
+/* Node unit checks for editable-copy allowlists, protected photo routes and presentation-only published stories. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';

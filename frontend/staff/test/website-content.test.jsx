@@ -1,3 +1,4 @@
+// Website editor tests for fixed sections, private drafts, explicit publication, and role boundaries.
 import React from "react";
 import { beforeEach, describe, it, expect, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";

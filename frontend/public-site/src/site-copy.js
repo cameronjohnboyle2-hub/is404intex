@@ -1,4 +1,6 @@
+/* Normalizers for editable public copy and story responses; allowlisted text slots and presentation-only fields exclude private or structural data. */
 // Only known text slots may change. The feed cannot add markup, routes or controls.
+// Restricts editable content to catalog-defined text slots and the protected public photo route.
 export function normalizeSiteContent(payload, catalog) {
   const allowedPages = new Map(catalog.pages.map(page => [page.key, page]));
   const sections = {};
@@ -24,6 +26,7 @@ export function normalizeSiteContent(payload, catalog) {
   return {sections, heroPhoto};
 }
 
+// Validates public story fields, drops duplicates, and returns presentation data only.
 export function normalizeStories(payload) {
   if (!Array.isArray(payload?.items)) throw new Error('The story list could not be read.');
   const seen = new Set();
@@ -42,6 +45,7 @@ export function normalizeStories(payload) {
   });
 }
 
+// Maps recognized program labels to the site?s canonical pillar slugs.
 export function storyPillar(value) {
   const code = String(value || '').trim().toLowerCase();
   if (['edu','education'].includes(code)) return 'education';

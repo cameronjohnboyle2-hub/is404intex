@@ -1,3 +1,4 @@
+/* React inquiry form; validates fields and contact consent before sending a same-origin request, preserving entered values when delivery cannot be confirmed. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './inquiry.css';
 import {useSiteCopy, LineBreaks} from './SiteCopy.jsx';
@@ -12,6 +13,7 @@ const interestOptions = [
   ['other', 'Another kind of support'],
 ];
 
+// Builds an empty form state and applies only allowlisted query-string prefill values.
 function initialValues() {
   const prefill = inquiryPrefill();
   return {
@@ -21,6 +23,7 @@ function initialValues() {
   };
 }
 
+// Owns form state, accessible validation focus, consent gating, and submission status for one inquiry route.
 export default function InquiryPage() {
   const copy = useSiteCopy();
   const [values, setValues] = useState(initialValues);

@@ -1,4 +1,5 @@
 ﻿import React from 'react';
+/* Shared responsive photo component for reviewed public-site images, including descriptive alt text and high-priority loading for the hero image. */
 
 const photos = {
   'community-water-tank': [681, 908, 'Children and adults gathered around a beige water tank.'],
@@ -28,6 +29,7 @@ export const programGalleries = {
   livelihoods: ['small-business-classes'],
 };
 
+// Selects the reviewed responsive image sizes and supplies intrinsic dimensions and descriptive alternative text.
 export default function PublicPhoto({ name, className, wide = false, hero = false }) {
   const [width, height, alt] = photos[name];
   const source = '/photos/' + name;

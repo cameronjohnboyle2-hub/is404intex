@@ -1,3 +1,4 @@
+// Production-adapter UI tests for sessions, capabilities, review, consent, staff changes, and recovery.
 import React from "react";
 import { beforeAll, afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";

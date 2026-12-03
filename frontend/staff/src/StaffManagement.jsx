@@ -1,9 +1,11 @@
+// Admin staff account editor; server validation and role checks remain the authority.
 import React, { useEffect, useRef, useState } from 'react';
 import { request as staffRequest } from './api.js';
 
 const emptyForm = () => ({ firstName: '', lastName: '', email: '', role: '', password: '', active: true });
 
 export function StaffManagement() {
+  // Loads staff records and submits create, update, or deletion requests without exposing password values.
   const [staff, setStaff] = useState([]);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyForm);
@@ -34,6 +36,7 @@ export function StaffManagement() {
     catch (error) { setError(error.message); }
   }
   async function save(event) {
+    // Prevent duplicate submissions and keep server field errors next to the matching controls.
     event.preventDefault();
     if (inFlight.current) return;
     inFlight.current = true; setBusy(true); setError(''); setMessage(''); setFields({});
@@ -50,6 +53,7 @@ export function StaffManagement() {
     } finally { inFlight.current = false; setBusy(false); }
   }
   async function remove(person) {
+    // Request deletion only after the user confirms; server-side references may reject it.
     if (inFlight.current) return;
     inFlight.current = true; setBusy(true); setError(''); setMessage('');
     try {

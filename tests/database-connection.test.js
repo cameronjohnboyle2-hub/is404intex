@@ -1,3 +1,4 @@
+// Configuration and catalog-query tests for the guarded PostgreSQL connection targets.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Client } = require('pg');

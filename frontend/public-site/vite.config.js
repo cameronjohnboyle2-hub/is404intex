@@ -1,3 +1,4 @@
+/* Vite and React build configuration; environment aliases keep sample artwork and result data disabled unless local sample mode is explicitly enabled. */
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';

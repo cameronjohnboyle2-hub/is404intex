@@ -1,3 +1,4 @@
+// Responsive field-entry surface; production submission is online, while offline queueing is demo-only.
 import React, { useEffect, useRef, useState } from "react";
 import { appPort, request } from "./api.js";
 import { Link, useApp, makeId, today } from "./context.jsx";
@@ -6,6 +7,7 @@ import { Status } from "./admin.jsx";
 const initialForm = () => ({ projectId: "", includeStory: false, storyTitle: "", storyBody: "", storySubjectRef: "", storyGuardianRef: "", type: "school_fee", title: "", community: "", site: "", visitDate: today(), participantReference: "", project: "School access", amount: "", notes: "", participantConsent: false, guardianConsent: false, publicShare: false, involvesChild: false, peopleShown: false });
 
 export function FieldApp() {
+  // Collects school-fee or wash-station reports, consent, and optional separate story text.
   const { path, navigate, snapshot, refresh, isOnline, notify, isDemo, can, session, signOut } = useApp();
   const [projects, setProjects] = useState([]);
   const [localTab, setLocalTab] = useState("home");
@@ -51,6 +53,7 @@ export function FieldApp() {
     navigate("/staff/field/" + type);
   }
   async function submitFieldEntry(entry, onSaved, message) {
+    // Retain form data on failure and clear the draft only after the selected port confirms a save.
     submissionInFlight.current = true;
     setSaving(true); setFieldErrors({});
     try {
@@ -74,6 +77,7 @@ export function FieldApp() {
   }
   const update = (key, value) => setForm((current) => ({ ...current, [key]: value }));
   const saveRecord = async (event) => {
+    // Require consent and core visit details before handing a report to the demo or connected adapter.
     event.preventDefault();
     if (submissionInFlight.current || !canSubmit) return;
     if (!isDemo && !isOnline) return notify("Connect to the internet before submitting. Keep this form open to retain your entries.");
