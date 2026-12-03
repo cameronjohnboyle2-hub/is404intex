@@ -67,10 +67,10 @@ function Header({ pathname }) {
   </>;
 }
 
-function PageIntro({ eyebrow, title, children }) {
+function PageIntro({ eyebrow, title, highlight, children }) {
   return <header className="page-intro">
     <p className="eyebrow">{eyebrow}</p>
-    <h1>{title}</h1>
+    <h1><LineBreaks text={title} highlight={highlight} /></h1>
     {children && <div className="page-intro-copy">{children}</div>}
   </header>;
 }
@@ -94,7 +94,7 @@ function Results({ results = content.results }) {
   return <section className="results" id="results" aria-labelledby="results-heading">
     <div className="results-heading">
       <p className="eyebrow">Accountability</p>
-      <h2 id="results-heading">{text.title}</h2>
+      <h2 id="results-heading"><LineBreaks text={text.title} highlight="results" /></h2>
     </div>
     {results.length ? <div className="result-list">{results.map((result) => <article className="result" key={result.id}><strong>{result.value}</strong><div><h3>{result.label}</h3>{result.summary && <p>{result.summary}</p>}{result.period && <p>{result.period}</p>}</div></article>)}<p className="result-note">{text.body}</p></div> :
       <div className="empty-results"><p>Results will appear here after review and approval.</p></div>}
@@ -118,24 +118,39 @@ function HomePage({ publicContent, publicCopy, homeSections }) {
             </picture>}
       </div>
       <div className="hero-meta"><span>Solomon Islands / community rooted</span></div>
-      <h1 id="hero-title"><LineBreaks text={hero.title}/></h1>
-      {hero.body && <p className="mission">{hero.body}</p>}
+      <h1 id="hero-title"><LineBreaks text={hero.title} highlight="water" /></h1>
     </section>
-    <div className="editorial-grid">
-      <section className="dispatch" aria-labelledby="story-title">
-        <p className="eyebrow">Our vision</p>{vision.title && <h2 id="story-title">{vision.title}</h2>}
-        <p>{vision.body}</p>
-        <AppLink className="text-link" href="/about">About SR&amp;C <span aria-hidden="true">↗</span></AppLink>
-        <div className="pillars" id="work">
-          <p className="eyebrow">Our areas of work</p>
-          {content.pillars.map((pillar) => <article key={pillar.slug}>
-            <div><h3><AppLink href={`/work/${pillar.slug}`}>{copy("home", "pillar-" + pillar.slug).title}</AppLink></h3><p>{copy("home", "pillar-" + pillar.slug).body}</p></div>
-          </article>)}
-          <AppLink className="text-link" href="/work">Explore our work <span aria-hidden="true">↗</span></AppLink>
+    <section className="home-mission" aria-labelledby="story-title">
+      <div className="home-mission-copy">
+        <div className="home-purpose">
+          <p className="eyebrow">Our purpose</p>
+          {hero.body && <p className="mission">{hero.body}</p>}
         </div>
-      </section>
-      <Results results={publicContent.results} />
-    </div>
+        <div className="home-vision">
+          <p className="eyebrow">Our vision</p>
+          {vision.title && <h2 id="story-title"><LineBreaks text={vision.title} highlight="opportunity" /></h2>}
+          {vision.body && <p>{vision.body}</p>}
+          <AppLink className="text-link" href="/about">About SR&amp;C <span aria-hidden="true">?</span></AppLink>
+        </div>
+      </div>
+    </section>
+    <section className="home-programs pillars" id="work" aria-labelledby="programs-title">
+      <h2 id="programs-title" className="eyebrow">Our areas of work</h2>
+      <div className="home-program-grid">
+        {content.pillars.map((pillar, index) => {
+          const program = copy("home", "pillar-" + pillar.slug);
+          return <article className="home-program-card" key={pillar.slug}>
+            <span className="home-program-number" aria-hidden="true">0{index + 1}</span>
+            <div className="home-program-copy">
+              <h3><AppLink href={`/work/${pillar.slug}`}>{program.title}</AppLink></h3>
+              <p>{program.body}</p>
+            </div>
+          </article>;
+        })}
+      </div>
+      <AppLink className="text-link" href="/work">Explore our work <span aria-hidden="true">?</span></AppLink>
+    </section>
+    <Results results={publicContent.results} />
     {homeSections.map(section => (
       <section className="content-section" key={section.id}>
         <p className="eyebrow">Community update</p>
@@ -161,12 +176,12 @@ function HomePage({ publicContent, publicCopy, homeSections }) {
       </section>
     }
     <section className="home-map-promo" aria-labelledby="map-title">
-      <div><p className="eyebrow">Project locations</p><h2 id="map-title">{copy("home", "map").title}</h2>
+      <div><p className="eyebrow">Project locations</p><h2 id="map-title"><LineBreaks text={copy("home", "map").title} highlight="work" /></h2>
       <p>{copy("home", "map").body}</p></div>
       <AppLink className="nav-cta" href="/impact">View project locations <span aria-hidden="true">↗</span></AppLink>
     </section>
     <section className="support" id="support" aria-labelledby="support-title">
-      <div><p className="eyebrow">Come alongside the work</p><h2 id="support-title"><LineBreaks text={copy("home", "support").title}/></h2></div>
+      <div><p className="eyebrow">Come alongside the work</p><h2 id="support-title"><LineBreaks text={copy("home", "support").title} highlight="help" /></h2></div>
       <div className="support-paths">
         {[
           ['Donate or fund a project', 'donor'],
@@ -185,10 +200,10 @@ function AboutPage({ publicCopy }) {
   const vision = copy("about", "vision", {title:publicCopy.vision || ""});
   const mission = copy("about", "mission", {body:publicCopy.mission || ""});
   return <div className="content-page">
-    <PageIntro eyebrow="About SR&C" title={intro.title}>
+    <PageIntro eyebrow="About SR&C" title={intro.title} highlight="together">
       <p>{intro.body}</p>
     </PageIntro>
-    <section className="content-section split-section">
+    <section className="content-section split-section about-vision">
       <div><p className="eyebrow">Our vision</p>{vision.title && <h2>{vision.title}</h2>}{vision.body && <p>{vision.body}</p>}</div>
       <div><p className="eyebrow">{mission.title}</p>{mission.body && <p className="large-copy">{mission.body}</p>}</div>
     </section>
@@ -221,7 +236,7 @@ function WorkPage({ pathname, publicContent, publicCopy }) {
   </div>;
 
   return <div className="content-page">
-    <PageIntro eyebrow="Our work" title={copy("work", "intro").title}>
+    <PageIntro eyebrow="Our work" title={copy("work", "intro").title} highlight="opportunity">
       <p>{copy("work", "intro").body}</p>
     </PageIntro>
     <section className="work-card-grid">{content.pillars.map((pillar) => <article className="work-card" key={pillar.slug}>
@@ -260,7 +275,7 @@ function ContactEmail({text}) {
 function ContactPage() {
   const copy = useSiteCopy();
   return <div className="content-page">
-    <PageIntro eyebrow="Get in touch" title={copy("contact", "intro").title}>
+    <PageIntro eyebrow="Get in touch" title={copy("contact", "intro").title} highlight="conversation">
       <p>{copy("contact", "intro").body}</p>
     </PageIntro>
     <section className="content-section contact-grid">

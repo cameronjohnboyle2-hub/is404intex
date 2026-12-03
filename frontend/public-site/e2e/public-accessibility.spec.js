@@ -64,12 +64,19 @@ test('wide desktop: homepage work, support, and footer labels retain readable wi
   const dimensions = await page.evaluate(() => {
     const width = (selector) => document.querySelector(selector)?.getBoundingClientRect().width ?? 0;
     return {
-      pillar: width('.pillars article div'),
+      pillars: [...document.querySelectorAll('.home-program-card')].map((card) => {
+        const { top, width } = card.getBoundingClientRect();
+        return { top, width };
+      }),
       support: width('.support-path strong'),
       staff: width('.site-footer nav a[href="/staff/sign-in"]'),
     };
   });
-  expect(dimensions.pillar).toBeGreaterThan(500);
+  expect(dimensions.pillars).toHaveLength(3);
+  for (const pillar of dimensions.pillars) {
+    expect(pillar.top).toBe(dimensions.pillars[0].top);
+    expect(pillar.width).toBeGreaterThan(300);
+  }
   expect(dimensions.support).toBeGreaterThan(500);
   expect(dimensions.staff).toBeGreaterThan(50);
   await expect(page.locator('.site-footer nav a[href="/staff/sign-in"]')).toHaveCSS('white-space', 'nowrap');

@@ -56,22 +56,29 @@ try {
         }
         for (const element of document.querySelectorAll('p,h1,h2,h3,li')) {
           const lines = [];
-          const words = [];
+          const fragments = [];
+          let text = '';
           const nodes = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
           for (let node = nodes.nextNode(); node; node = nodes.nextNode()) {
-            for (const token of node.data.matchAll(/\S+/g)) {
-              range.setStart(node, token.index);
-              range.setEnd(node, token.index + token[0].length);
-              const rect = Array.from(range.getClientRects()).at(-1);
-              if (!rect || rect.width === 0) continue;
-              // The word stays on the same line if its text rectangle overlaps the
-              // previous word vertically, even when inline fonts differ.
-              const last = lines.at(-1);
-              if (!last || rect.top >= last.bottom - 1 || rect.bottom <= last.top + 1) lines.push(rect);
-              words.push({ text: token[0], line: lines.length });
-            }
+            fragments.push({ node, start: text.length });
+            text += node.data;
           }
-          if (lines.length >= 3 && words.at(-1)?.line !== words.at(-2)?.line) {
+          const words = [];
+          for (const token of text.matchAll(/\S+/g)) {
+            const end = token.index + token[0].length;
+            const first = fragments.findLast(({ start }) => start <= token.index);
+            const last = fragments.findLast(({ start }) => start < end);
+            range.setStart(first.node, token.index - first.start);
+            range.setEnd(last.node, end - last.start);
+            for (const rect of range.getClientRects()) {
+              if (!rect.width) continue;
+              // Overlap keeps mixed inline fonts on the same visual line.
+              const line = lines.at(-1);
+              if (!line || rect.top >= line.bottom - 1 || rect.bottom <= line.top + 1) lines.push(rect);
+            }
+            if (lines.length) words.push(lines.length);
+          }
+          if (lines.length >= 3 && words.at(-1) !== words.at(-2)) {
             orphans.push(element.tagName + ' ' + element.textContent.replace(/\s+/g, ' ').trim());
           }
         }

@@ -50,8 +50,18 @@ export function useHeroPhoto() {
   return useContext(SiteCopyContext).heroPhoto;
 }
 
-export function LineBreaks({text}) {
-  return String(text || '').split('\n').map((line, index) => (
-    <React.Fragment key={index}>{index > 0 && <br/>}{line}</React.Fragment>
-  ));
+export function LineBreaks({ text, highlight }) {
+  const title = String(text || '');
+  // Callers supply a fixed keyword. Live editorial copy may omit it.
+  const match = highlight && new RegExp('\\b' + highlight + '\\b', 'i').exec(title);
+  const parts = match
+    ? [title.slice(0, match.index), <mark className="hl" key="highlight">{match[0]}</mark>, title.slice(match.index + match[0].length)]
+    : [title];
+  return parts.map((part, partIndex) => typeof part === 'string'
+    ? part.split('\n').map((line, lineIndex) => (
+      <React.Fragment key={partIndex + '-' + lineIndex}>
+        {lineIndex > 0 && <> <br className="heading-break" /></>}{line}
+      </React.Fragment>
+    ))
+    : part);
 }

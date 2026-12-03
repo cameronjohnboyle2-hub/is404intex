@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import outline from './map-data/solomon-islands-outline.json';
 import { normalizePublicImpactItems, sameOriginFeedPath } from './impact-map-data.js';
 import './impact-map.css';
-import {useSiteCopy} from './SiteCopy.jsx';
+import {useSiteCopy, LineBreaks } from './SiteCopy.jsx';
 
 const SOLOMON_ISLANDS_BOUNDS = Object.freeze({
   west: 155.2,
@@ -171,7 +171,7 @@ export default function ImpactMap() {
     <section className="impact-map" aria-labelledby="impact-map-title">
       <header className="impact-map__intro">
         <p className="eyebrow">Our work across the islands</p>
-        <h1 id="impact-map-title">{copy("impact", "intro").title}</h1>
+        <h1 id="impact-map-title"><LineBreaks text={copy("impact", "intro").title} highlight="work" /></h1>
         <p>{copy("impact", "intro").body}</p>
       </header>
 
