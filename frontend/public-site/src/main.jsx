@@ -158,7 +158,7 @@ function HomePage({ publicContent, publicCopy, homeSections }) {
             <PublicPhoto name="education-2" hero wide />}
       </div>
       <div className="hero-meta"><span>Solomon Islands / community rooted</span></div>
-      <h1 id="hero-title"><LineBreaks text={hero.title} highlight="water" /></h1>
+      <h1 id="hero-title"><LineBreaks text={hero.title} highlight="support" /></h1>
       <CtaRow links={[offerSupport, contactUs, { href: '/work', label: 'Explore our work', text: true }]} />
     </section>
     <section className="home-about-summary" aria-labelledby="home-about-line">
