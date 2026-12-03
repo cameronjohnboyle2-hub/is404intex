@@ -18,3 +18,4 @@
 .back-button{display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border:1.5px solid #477b5b;border-radius:999px;background:#fff;color:#1f4d36;font-size:13px;font-weight:700;text-decoration:none}.back-button:hover,.back-button:focus-visible{background:#477b5b;color:#fff}
 .field-note{margin:0;padding:10px 12px;border-radius:8px;background:#eef3ee;color:#41624f;font-size:13px}
 .unavailable-actions{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 6px}.unavailable-actions .button{display:inline-block;padding:12px 18px;font-size:13px;text-decoration:none}
+.topbar-link{text-decoration:none;display:inline-flex;align-items:center}

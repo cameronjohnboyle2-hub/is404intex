@@ -554,6 +554,12 @@ app.use("/staff/admin", (request, response, next) => {
   sendHtmlFile(response, staffIndexPath, "Staff admin build not found. Run `npm --prefix frontend/staff run build`.");
 });
 
+// Field App preview (phone-shaped demo page inside the staff bundle).
+app.use("/staff/field-app", (request, response, next) => {
+  if (request.method !== "GET") return next();
+  sendHtmlFile(response, staffIndexPath, "Staff field build not found. Run `npm --prefix frontend/staff run build`.");
+});
+
 app.use("/staff/field", (request, response, next) => {
   if (request.method !== "GET") return next();
   sendHtmlFile(response, staffIndexPath, "Staff field build not found. Run `npm --prefix frontend/staff run build`.");
