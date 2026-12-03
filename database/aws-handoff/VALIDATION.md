@@ -51,3 +51,11 @@ This shared check uses the configured backend database connection, not a new AWS
 Independent read-only agent review found no material schema/grant/instruction blocker. JavaScript syntax and whitespace checks passed. No AWS environment was accessed, database deployed, secrets created or GitHub push performed.
 
 **Still required on AWS:** run 01–04 against the chosen engine/version, bootstrap authorized accounts, complete README Stage 5 production backend/proxy/session/build/storage integration, then execute acceptance checks on the AWS URL. No claim of AWS readiness, MFA, real notification delivery, production offline sync, durable shared sessions or arbitrary persistent private uploads is made by these database tests. Existing local media-fixture workflows are intentionally not seeded with fake consent.
+
+## Update — December 3, 2026 — public map business fields
+
+- Added four business map fields and location/visibility constraints to `01-schema.sql`. `04-verify.sql` now requires all four. Existing database upgrades use `../migrations/20261203_business_map_visibility.sql`; existing business rows remain hidden by default.
+- Fresh-install test: `node database/aws-handoff/test-local.js` passed using a disposable local database and actual non-owner `srca_app` role; database and role were removed.
+- Supabase migration: rollback-only preflight passed, then the additive migration applied to the shared test schema. The focused map integration test passed and rolled back all fictional project/business/content fixtures. The full handoff Supabase workflow also passed and cleaned up its run-owned fixtures.
+- Local map route test confirms published projects and businesses with published text appear, while unpublished project/business text remains hidden. Public frontend unit, browser, and build checks also passed.
+- Limitation: this does not add business profile editing in the staff UI, persistent media storage, map-photo delivery, or a production AWS endpoint. Do not claim those are complete.

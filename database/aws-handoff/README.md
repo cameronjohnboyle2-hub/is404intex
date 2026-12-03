@@ -13,6 +13,7 @@ Keep a record of engine/version, region, database name, endpoint, migration file
 | File | Purpose |
 |---|---|
 | `01-schema.sql` | Complete 27-table application schema, keys, constraints, indexes and sequences; RLS enabled on every table |
+| `../migrations/20261203_business_map_visibility.sql` | Additive upgrade for existing databases: generalized business map location and explicit public visibility; new installs already receive these fields from `01-schema.sql` |
 | `02-seed.sql` | Three pillars, one unpublished intake project, one legacy text page and six unpublished text slots |
 | `03-aws-permissions.sql` | Dedicated `srca_app` login, explicit table/sequence grants, backend-only RLS policies |
 | `04-verify.sql` | Checks actual runtime privileges/RLS and exercises rollback-only staff, credential, audit and field writes |
@@ -23,6 +24,8 @@ Keep a record of engine/version, region, database name, endpoint, migration file
 | `VALIDATION.md` | Actual test evidence and limitations |
 
 All commands below run from the Git repository root. Set `HANDOFF=database/aws-handoff` in your shell. Files 01–03 are ordered **new-installation** scripts, not repeatable repair scripts. They deliberately stop when the schema/role already exists. Do not run the old base/reset scripts or reapply the older migrations after installing this consolidated schema. Future changes need individual additive migrations.
+
+For an existing database created from an earlier handoff, first take the agreed backup and compare its schema. Then apply `database/migrations/20261203_business_map_visibility.sql` once as the schema owner. The change adds four columns and two validation checks to `srca_demo.business`; existing businesses default to `map_visible=false` and remain unpublished on the public map. `04-verify.sql` checks the fields. Do not set visibility until SR&C approves a generalized label and location and published public details exist.
 
 No existing Supabase data is copied. Existing private evidence/files and Supabase Auth/Storage are not migrated. The current app uses Express password sessions and PostgreSQL; copying the database does not create Supabase services in AWS. All 27 tables are retained for current compatibility; unused historical features are not populated. Do not drop tables without checking the code and course deliverables.
 

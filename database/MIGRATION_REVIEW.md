@@ -1,5 +1,7 @@
 # Database migration review and applied update
 
+**Update, December 3, 2026:** For public impact-map feature #9, `database/migrations/20261203_business_map_visibility.sql` adds four generalized business-location/public-visibility columns and two checks. The schema was tested on local PostgreSQL, dry-run and applied on the shared Supabase test database, and verified against the fresh-install AWS handoff schema. Existing businesses default to hidden. Test fixtures used transactions and were rolled back. This does not add photo storage or AWS application integration.
+
 **Update, December 2, 2026:** The user subsequently authorized the additive migration. The live comparison confirmed the three missing support tables, and `migrations/20261202_add_workflow_support.sql` was applied after a successful rollback dry run. All 25 hosted tables retain RLS. The original tables and privileges were preserved; no data was copied. The proposal below remains the historical design review; its statements about missing live access and pending approval describe the earlier review. See `SUPABASE_READINESS.md` for current status.
 
 Reviewed December 2, 2026. This is a proposal and evidence record, not an executable migration. No schema, permissions or data were changed by this review. No remote database was accessed.
