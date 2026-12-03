@@ -485,6 +485,7 @@ if (localStaffAuth) {
   app.use('/api', contentRouter);
   app.use('/api', mediaRouter);
   app.use('/api', fieldRouter);
+  app.use('/api', require('./local-map-admin')(express, localStaffPool, requireLocalStaff, isSameOrigin, contentAccess));
   app.use('/api', require('./local-photos')(express, localStaffPool, requireLocalStaff, isSameOrigin, contentAccess));
   app.use('/api', require('./local-evidence')(
     express, localStaffPool, requireLocalStaff, isSameOrigin, fieldAccess,

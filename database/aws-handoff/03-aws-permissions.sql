@@ -78,10 +78,12 @@ CREATE POLICY aws_backend_select ON srca_demo.audit_log FOR SELECT TO srca_app U
 CREATE POLICY aws_backend_insert ON srca_demo.audit_log FOR INSERT TO srca_app WITH CHECK (true);
 GRANT SELECT ON srca_demo.pillar TO srca_app;
 CREATE POLICY aws_backend_select ON srca_demo.pillar FOR SELECT TO srca_app USING (true);
-GRANT SELECT ON srca_demo.project TO srca_app;
+GRANT SELECT, UPDATE ON srca_demo.project TO srca_app;
 CREATE POLICY aws_backend_select ON srca_demo.project FOR SELECT TO srca_app USING (true);
-GRANT SELECT ON srca_demo.business TO srca_app;
+CREATE POLICY aws_backend_update ON srca_demo.project FOR UPDATE TO srca_app USING (true) WITH CHECK (true);
+GRANT SELECT, UPDATE ON srca_demo.business TO srca_app;
 CREATE POLICY aws_backend_select ON srca_demo.business FOR SELECT TO srca_app USING (true);
+CREATE POLICY aws_backend_update ON srca_demo.business FOR UPDATE TO srca_app USING (true) WITH CHECK (true);
 GRANT SELECT ON srca_demo.project_photo_link TO srca_app;
 CREATE POLICY aws_backend_select ON srca_demo.project_photo_link FOR SELECT TO srca_app USING (true);
 GRANT SELECT ON srca_demo.field_photo_link TO srca_app;

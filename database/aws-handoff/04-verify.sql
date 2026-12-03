@@ -170,7 +170,7 @@ DO $$ DECLARE r record; BEGIN
  IF NOT EXISTS(SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='srca_demo' AND c.relname='project' AND c.relrowsecurity AND c.relowner<>(SELECT oid FROM pg_roles WHERE rolname=current_user)) THEN RAISE EXCEPTION 'Missing/RLS-disabled/runtime-owned table: project'; END IF;
  IF has_table_privilege(current_user,'srca_demo.project','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege project.SELECT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.project','INSERT') <> false THEN RAISE EXCEPTION 'Unexpected privilege project.INSERT'; END IF;
- IF has_table_privilege(current_user,'srca_demo.project','UPDATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege project.UPDATE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.project','UPDATE') <> true THEN RAISE EXCEPTION 'Unexpected privilege project.UPDATE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.project','DELETE') <> false THEN RAISE EXCEPTION 'Unexpected privilege project.DELETE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.project','TRUNCATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege project.TRUNCATE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.project','REFERENCES') <> false THEN RAISE EXCEPTION 'Unexpected privilege project.REFERENCES'; END IF;
@@ -178,7 +178,7 @@ DO $$ DECLARE r record; BEGIN
  IF NOT EXISTS(SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='srca_demo' AND c.relname='business' AND c.relrowsecurity AND c.relowner<>(SELECT oid FROM pg_roles WHERE rolname=current_user)) THEN RAISE EXCEPTION 'Missing/RLS-disabled/runtime-owned table: business'; END IF;
  IF has_table_privilege(current_user,'srca_demo.business','SELECT') <> true THEN RAISE EXCEPTION 'Unexpected privilege business.SELECT'; END IF;
  IF has_table_privilege(current_user,'srca_demo.business','INSERT') <> false THEN RAISE EXCEPTION 'Unexpected privilege business.INSERT'; END IF;
- IF has_table_privilege(current_user,'srca_demo.business','UPDATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege business.UPDATE'; END IF;
+ IF has_table_privilege(current_user,'srca_demo.business','UPDATE') <> true THEN RAISE EXCEPTION 'Unexpected privilege business.UPDATE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.business','DELETE') <> false THEN RAISE EXCEPTION 'Unexpected privilege business.DELETE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.business','TRUNCATE') <> false THEN RAISE EXCEPTION 'Unexpected privilege business.TRUNCATE'; END IF;
  IF has_table_privilege(current_user,'srca_demo.business','REFERENCES') <> false THEN RAISE EXCEPTION 'Unexpected privilege business.REFERENCES'; END IF;

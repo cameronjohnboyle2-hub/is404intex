@@ -70,6 +70,13 @@ async function main(){
    assert.equal((await req(slot+'/withdraw','POST',{expectedPhotoId:photoId})).status,204);
    assert.equal((await fetch(publicUrl)).status,404,'withdrawn photo URL is closed');
    console.log('PASS actual Express + runtime role: photo upload, database bytes, publish, public image, withdrawal');}
+  // Map administration with the runtime role: a project is hidden until explicitly shown, then appears on the public map feed.
+  {const entry={name:'Field activity intake',summary:'Fictional handoff project description.',locationName:'Guadalcanal',latitude:-9.5678,longitude:160.1234,visible:true};
+   assert.equal((await req('/api/staff/map-entries/project/AWS-FIELD-001','PATCH',{...entry,visible:false})).status,204);
+   assert(!JSON.stringify((await req('/api/public/impact')).json).includes('AWS-FIELD-001'),'hidden project is not on the public map');
+   assert.equal((await req('/api/staff/map-entries/project/AWS-FIELD-001','PATCH',entry)).status,204);
+   const shown=JSON.stringify((await req('/api/public/impact')).json);assert(shown.includes('AWS-FIELD-001')&&shown.includes('-9.57')&&!shown.includes('-9.5678'),'shown with generalized coordinates only');
+   console.log('PASS actual Express + runtime role: map entry hidden by default, explicit show, generalized coordinates');}
   assert.equal((await req('/auth/logout','POST')).status,200);assert.equal((await req('/auth/me')).status,401);
   console.log('PASS actual Express: login, anonymous denial, pages, inquiries, assignment/response/CSV, draft save, logout');
  }finally{

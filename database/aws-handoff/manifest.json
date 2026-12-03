@@ -114,10 +114,12 @@
       "SELECT"
     ],
     "project": [
-      "SELECT"
+      "SELECT",
+      "UPDATE"
     ],
     "business": [
-      "SELECT"
+      "SELECT",
+      "UPDATE"
     ],
     "project_photo_link": [
       "SELECT"
