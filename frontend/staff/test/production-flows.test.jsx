@@ -425,7 +425,7 @@ describe('Admin staff management and assigned inquiry controls', () => {
     expect(await screen.findByRole('heading', { name: 'Inquiry triage suggestions' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Analyze with Jev' })).toBeDisabled();
     await user.type(screen.getByLabelText(/De-identified excerpt/), 'Fictional school support request.');
-    expect(screen.getByText('Fictional school support request.')).toBeInTheDocument();
+    expect(screen.getByText('Text that will be analyzed:').parentElement).toHaveTextContent('Fictional school support request.');
     await user.click(screen.getByRole('button', { name: 'Analyze with Jev' }));
     expect(await screen.findByText(/donation \(90% confidence\)/)).toBeInTheDocument();
     expect(mock.state.triageText).toBe('Fictional school support request.');

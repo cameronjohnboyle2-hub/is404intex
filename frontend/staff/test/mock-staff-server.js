@@ -75,8 +75,15 @@ export async function createMockStaffServer() {
     }
     if (url.pathname === "/api/mock/inquiries" && request.method === "GET") return json(response, 200, state.inquiries);
     const triageMatch = url.pathname.match(/^\/api\/staff\/inquiries\/([^/]+)\/triage$/);
+    // IS 403: return empty fictional ownership metadata so unrelated detail controls do not mask triage feedback.
+    const inquiryMatch = url.pathname.match(/^\/api\/staff\/inquiries\/([^/]+)\/(notifications|removal-requests)$/);
+    if (inquiryMatch && request.method === "GET") return json(response, 200, { items: [] });
+    if (url.pathname === "/api/staff/assignable-staff" && request.method === "GET") return json(response, 200, { items: [] });
     // IS 403: this fixture stores only a canned suggestion and observed reviewed excerpt, never contacts a provider.
-    if (triageMatch && request.method === "GET") return json(response, 200, { triage: state.triage[decodeURIComponent(triageMatch[1])] || null });
+    if (triageMatch && request.method === "GET") {
+      if (state.triageStatus) { const status = state.triageStatus; state.triageStatus = 0; return json(response, status, { error: "Triage unavailable" }); }
+      return json(response, 200, { triage: state.triage[decodeURIComponent(triageMatch[1])] || null });
+    }
     if (triageMatch && request.method === "POST") {
       const body = await readBody();
       if (state.triageStatus) { const status = state.triageStatus; state.triageStatus = 0; return json(response, status, { error: "Triage unavailable" }); }
