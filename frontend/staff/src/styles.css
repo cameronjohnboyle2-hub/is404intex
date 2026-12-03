@@ -22,3 +22,6 @@
 .evidence-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:12px}.evidence-photo{margin:0}.evidence-photo img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:#eef2ee}.evidence-photo figcaption{margin-top:6px;font-size:12px;color:#5b6f65}
 .photo-permissions{margin:12px 0;padding:12px;border-radius:10px;background:#f1f6f1;font-size:13px;color:#41584f}.photo-permissions p{margin:4px 0}.photo-permissions ul{margin:6px 0;padding-left:18px}
 a.button{display:inline-block;text-decoration:none}
+.photo-slot{margin-top:14px}.photo-slot h3{font-size:14px;margin:0 0 8px}.photo-slot-preview{max-width:100%;max-height:240px;object-fit:contain;border-radius:10px;background:#eef2ee}
+.photo-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.photo-form{margin-top:14px;padding-top:12px;border-top:1px solid #e3ebe5}.photo-form h4{margin:0 0 6px;font-size:13px}
+.photo-person{margin:10px 0;padding:10px;border:1px solid #dde7df;border-radius:10px}.photo-confirm{display:flex;gap:8px;margin:12px 0;font-size:13px}.photo-picker{display:grid;grid-template-columns:1fr 1fr;gap:12px}

@@ -235,7 +235,7 @@ function PillarUpdates({ pillar, items }) {
     <p className="eyebrow">{pillar.shortTitle} / public updates</p>
     <h2 id="pillar-updates-title">{copy(pillar.slug, "updates").title}</h2>
     {hasPublicUpdates ? <div className="pillar-updates">
-      {updates.projects.map((item) => <article key={item.id}><p className="eyebrow">Project</p><h3>{item.title}</h3>{item.summary && <p>{item.summary}</p>}</article>)}
+      {updates.projects.map((item) => <article key={item.id}><p className="eyebrow">Project</p>{item.imageUrl && <img className="project-photo" src={item.imageUrl} alt={item.imageAlt} loading="lazy" />}<h3>{item.title}</h3>{item.summary && <p>{item.summary}</p>}</article>)}
       {updates.stories.map((item) => <article key={item.id}><p className="eyebrow">Story</p><h3>{item.title}</h3>{item.summary && <p>{item.summary}</p>}</article>)}
       {updates.photos.map((item) => <figure key={item.id}><img src={item.url} alt={item.alt} /><figcaption>{item.title}</figcaption></figure>)}
       {updates.results.map((item) => <article key={item.id}><p className="eyebrow">Result {item.period && `· ${item.period}`}</p><h3>{item.value} — {item.label}</h3>{item.summary && <p>{item.summary}</p>}</article>)}

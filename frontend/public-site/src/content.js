@@ -121,7 +121,10 @@ function approvedPublicItems(items, kind) {
     const value = kind === 'results' ? cleanText(item.value, 80) : '';
     const label = kind === 'results' ? cleanText(item.label, 160) : '';
     if (kind === 'results' && (!value || !label)) return [];
-    return [{ id, title, summary, url, alt, value, label, period: cleanText(item.period, 100) }];
+    // Projects may carry an approved photo (already checked by the server on every request).
+    const imageUrl = kind === 'projects' ? cleanPublicLink(item.imageUrl) : '';
+    const imageAlt = imageUrl ? cleanText(item.imageAlt, 300) : '';
+    return [{ id, title, summary, url, alt, value, label, period: cleanText(item.period, 100), ...(imageUrl && imageAlt ? { imageUrl, imageAlt } : {}) }];
   });
 }
 
