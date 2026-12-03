@@ -16,13 +16,41 @@ function definition(pageKey, sectionKey) {
   return section ? { page, section } : null;
 }
 
+// Fixed-section drafts use a versioned JSON envelope so a private heading never
+// overwrites content_title (the live heading). Legacy plain text remains readable.
+function parseDraft(row) {
+  if (row?.content_draft_text == null) return null;
+  try {
+    const value = JSON.parse(row.content_draft_text);
+    if (value?.format === "simple-site-draft-v1" &&
+        typeof value.title === "string" && typeof value.body === "string")
+      return { title: value.title, body: value.body };
+  } catch (_) { /* Legacy drafts store only the paragraph. */ }
+  return { title: row.content_title, body: row.content_draft_text };
+}
+async function readStaffPages(db) {
+  const pages = await readPages(db);
+  const ids = pages.flatMap(page => page.sections.map(section => contentId(page.key, section.key)));
+  const saved = await db.query(`SELECT content_id,content_title,content_draft_text,content_draft_saved_at
+    FROM srca_demo.content WHERE content_id=ANY($1::text[])`, [ids]);
+  const byId = new Map(saved.rows.map(row => [row.content_id, row]));
+  for (const page of pages) for (const section of page.sections) {
+    const row = byId.get(contentId(page.key, section.key));
+    section.draft = parseDraft(row);
+    section.hasDraft = Boolean(section.draft &&
+      (section.draft.title !== section.title || section.draft.body !== section.body));
+    section.revision = revision(row?.content_draft_saved_at);
+  }
+  return pages;
+}
+
 async function readPages(db) {
   const pages = structuredClone(catalog.pages);
   const ids = pages.flatMap((page) =>
     page.sections.map((section) => contentId(page.key, section.key)),
   );
   const saved = await db.query(
-    `SELECT content_id,content_title,content_live_text,content_draft_saved_at
+    `SELECT content_id,content_title,content_live_text,content_published_at
     FROM srca_demo.content WHERE content_id=ANY($1::text[])
       AND content_publication_state='published' AND content_withdrawn_at IS NULL`,
     [ids],
@@ -51,7 +79,7 @@ async function readPages(db) {
         section.title = row.content_title;
         section.body = row.content_live_text;
       }
-      section.revision = revision(row?.content_draft_saved_at);
+      section.revision = revision(row?.content_published_at);
     }
   }
   return pages;
@@ -80,7 +108,7 @@ module.exports = function simpleSiteContent(
     try {
       res
         .set("Cache-Control", "no-store")
-        .json({ pages: await readPages(pool) });
+        .json({ pages: await readStaffPages(pool) });
     } catch (error) {
       databaseError(res, error, "Website text is temporarily unavailable.");
     }
@@ -99,6 +127,9 @@ module.exports = function simpleSiteContent(
         return sendError(res, 404, "Choose an existing page and section.");
       const body = req.body;
       const fields = {};
+      const action = body?.action ?? "publish";
+      if (!["save_draft", "publish"].includes(action))
+        fields.action = "Choose Save draft or Publish to website.";
       if (
         typeof body?.title !== "string" ||
         !body.title.trim() ||
@@ -147,35 +178,52 @@ module.exports = function simpleSiteContent(
             "This section changed. Reload it before saving; your text is still here.",
           );
         }
-        const pageId = `simple-site-${target.page.key}`;
+        // Existing installations may already own this public URL under a legacy
+        // page ID/key. Reuse that row without renaming it. Untargeted conflict
+        // handling also lets simultaneous first saves of different sections wait
+        // for and reuse the same newly created page.
+        const proposedPageId = `simple-site-${target.page.key}`;
         await db.query(
           `INSERT INTO srca_demo.page(page_id,page_key,page_name,url_slug)
-        VALUES ($1,$1,$2,$3) ON CONFLICT(page_id) DO NOTHING`,
-          [pageId, target.page.label, target.page.path],
+        VALUES ($1,$1,$2,$3) ON CONFLICT DO NOTHING`,
+          [proposedPageId, target.page.label, target.page.path],
         );
+        const pageRow = (await db.query(
+          "SELECT page_id FROM srca_demo.page WHERE url_slug=$1 FOR KEY SHARE",
+          [target.page.path],
+        )).rows[0];
+        if (!pageRow) throw new Error("Website page URL is not available.");
+        const pageId = pageRow.page_id;
+        const draftText = JSON.stringify({ format: "simple-site-draft-v1",
+          title: body.title.trim(), body: body.body.trim() });
+        const publish = action === "publish";
         const result = await db.query(
           `INSERT INTO srca_demo.content
         (content_id,page_id,section_key,content_type,content_title,content_live_text,content_draft_text,
          content_draft_saved_at,content_draft_saved_by_staff_id,content_published_at,content_published_by_staff_id,content_publication_state)
-        VALUES ($1,$2,$3,'text',$4,$5,$5,clock_timestamp(),$6,clock_timestamp(),$6,'published')
-        ON CONFLICT(content_id) DO UPDATE SET content_title=EXCLUDED.content_title,
-          content_live_text=EXCLUDED.content_live_text,content_draft_text=EXCLUDED.content_draft_text,
+        VALUES ($1,$2,$3,'text',$4,$5,$7,clock_timestamp(),$6,
+          CASE WHEN $8 THEN clock_timestamp() END,CASE WHEN $8 THEN $6 END,
+          CASE WHEN $8 THEN 'published' ELSE 'draft' END)
+        ON CONFLICT(content_id) DO UPDATE SET
+          page_id=EXCLUDED.page_id,
+          content_title=CASE WHEN $8 THEN EXCLUDED.content_title ELSE content.content_title END,
+          content_live_text=CASE WHEN $8 THEN EXCLUDED.content_live_text ELSE content.content_live_text END,
+          content_draft_text=EXCLUDED.content_draft_text,
           content_draft_saved_at=clock_timestamp(),content_draft_saved_by_staff_id=$6,
-          content_published_at=clock_timestamp(),content_published_by_staff_id=$6,
-          content_publication_state='published',content_withdrawn_at=NULL,content_withdrawn_by_staff_id=NULL
+          content_published_at=CASE WHEN $8 THEN clock_timestamp() ELSE content.content_published_at END,
+          content_published_by_staff_id=CASE WHEN $8 THEN $6 ELSE content.content_published_by_staff_id END,
+          content_publication_state=CASE WHEN $8 THEN 'published' ELSE content.content_publication_state END,
+          content_withdrawn_at=CASE WHEN $8 THEN NULL ELSE content.content_withdrawn_at END,
+          content_withdrawn_by_staff_id=CASE WHEN $8 THEN NULL ELSE content.content_withdrawn_by_staff_id END
         RETURNING content_draft_saved_at`,
-          [
-            id,
-            pageId,
-            target.section.key,
-            body.title.trim(),
-            body.body.trim(),
-            req.localStaff.staff_id,
-          ],
+          [id, pageId, target.section.key,
+            publish ? body.title.trim() : target.section.title,
+            publish ? body.body.trim() : null,
+            req.localStaff.staff_id, draftText, publish],
         );
         await db.query(
           `INSERT INTO srca_demo.audit_log(audit_id,actor_staff_id,action,entity_type,entity_id,occurred_at,details)
-        VALUES ($1,$2,'website_section_saved','content',$3,now(),$4)`,
+        VALUES ($1,$2,$5,'content',$3,now(),$4)`,
           [
             randomUUID(),
             req.localStaff.staff_id,
@@ -190,11 +238,13 @@ module.exports = function simpleSiteContent(
                   }
                 : null,
             }),
+            publish ? "website_section_saved" : "website_section_draft_saved",
           ],
         );
         await db.query("COMMIT");
         res.json({
           saved: true,
+          published: publish,
           revision: revision(result.rows[0].content_draft_saved_at),
         });
       } catch (error) {

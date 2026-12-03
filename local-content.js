@@ -6,6 +6,7 @@ const { normalizeRole } = require('./local-permissions');
 const slotKeys = ['mission', 'vision', 'education', 'basic-needs', 'livelihoods'];
 const eligibleContent = `
   c.content_type = 'text' AND p.page_key = 'local-home'
+  AND c.content_id NOT LIKE 'simple-site-%'
   AND (c.content_story_id IS NULL OR c.content_story_id = 'LOCAL-STORY-001')
   AND (c.content_photo_id IS NULL OR c.content_photo_id = 'LOCAL-PHOTO-001')
   AND c.content_business_id IS NULL AND c.content_project_id IS NULL

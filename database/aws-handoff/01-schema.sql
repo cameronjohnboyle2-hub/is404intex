@@ -52,7 +52,13 @@ CREATE TABLE srca_demo.audit_log (
 
 CREATE TABLE srca_demo.business (
     map_business_id text NOT NULL,
-    map_business_name text NOT NULL
+    map_business_name text NOT NULL,
+    map_location_name text,
+    map_latitude numeric(5,2),
+    map_longitude numeric(6,2),
+    map_visible boolean DEFAULT false NOT NULL,
+    CONSTRAINT business_map_location_valid_check CHECK (((map_location_name IS NULL AND map_latitude IS NULL AND map_longitude IS NULL) OR (nullif(trim(map_location_name), ''::text) IS NOT NULL AND map_latitude >= -12.30 AND map_latitude <= -6.10 AND map_longitude >= 155.20 AND map_longitude <= 167.80))),
+    CONSTRAINT business_map_visible_requires_location_check CHECK (((NOT map_visible) OR (nullif(trim(map_location_name), ''::text) IS NOT NULL AND map_latitude IS NOT NULL AND map_longitude IS NOT NULL)))
 );
 
 

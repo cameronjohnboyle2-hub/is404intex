@@ -35,6 +35,14 @@ The island outlines are Natural Earth 1:50m country geometry, a generalized publ
 
 The accessible QA selectors are `.impact-map__filter`, `.impact-map__marker`, `.impact-map__location`, and `.impact-map__detail`. The pure feed normalizer and same-origin path checks are covered in `test/impact-map-data.test.js`.
 
+## Current PostgreSQL feed
+
+The local PostgreSQL route returns projects marked published and map-visible with a non-empty public summary and generalized in-range coordinates. It also returns a business only when `business.map_visible` is true, the business has a generalized location within the Solomon Islands bounds, and at least one associated text row in `content` is published and not withdrawn. Draft business text and private/unmapped records are excluded. The business coordinate fields and validation checks are added by `database/migrations/20261203_business_map_visibility.sql`; existing businesses default to hidden. The same fields are included in the fresh AWS schema and checked by `04-verify.sql`.
+
+The site already renders approved `imageUrl`/`imageAlt` values when a public media route supplies them. The current database route does not return photos because the site has no general approved-photo delivery path for project/business media; the existing local photo route is limited to the homepage slot. Do not expose private storage keys or reuse the fictional homepage illustration. Lex's persistent media storage and a consent-checked public delivery route are still needed for map photos.
+
+The Express/PostgreSQL route currently lives in the explicitly enabled local prototype path. Do not turn on `ENABLE_LOCAL_INQUIRIES` in AWS to reuse that local-only backend. Configure the production site's feed URL only after Lex provides the deployed, authorized equivalent.
+
 Sources:
 
 - Natural Earth data source and public-domain status: https://www.naturalearthdata.com/

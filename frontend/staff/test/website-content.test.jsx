@@ -89,6 +89,7 @@ describe("Simple fixed-section website editor", () => {
           body: {
             title: "Changed heading",
             body: "Changed paragraph",
+            action: "publish",
             expectedRevision: null,
           },
         },
@@ -125,6 +126,52 @@ describe("Simple fixed-section website editor", () => {
     expect(screen.getByLabelText("Heading")).toHaveValue(
       "Current heading unsaved",
     );
+  });
+  it("saves privately, previews text without a request, reloads a draft and publishes it explicitly", async () => {
+    const user = userEvent.setup();
+    const persisted = response();
+    const hero = persisted.pages[0].sections[0];
+    hero.draft = { title: "Private heading", body: "<script>private words</script>" };
+    hero.hasDraft = true;
+    hero.revision = "2026-12-02T21:00:00.000Z";
+    request.mockResolvedValueOnce(persisted);
+    mount();
+    await screen.findByDisplayValue("Private heading");
+    expect(screen.getByRole("button", { name: "Publish to website" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Preview draft" }));
+    const preview = screen.getByRole("region", { name: "Private draft preview" });
+    expect(preview).toHaveTextContent("Private heading");
+    expect(preview).toHaveTextContent("<script>private words</script>");
+    expect(preview.querySelector("script")).toBeNull();
+    expect(request).toHaveBeenCalledTimes(1);
+    await user.type(screen.getByLabelText("Heading"), " revised");
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("public website has not changed");
+    expect(request).toHaveBeenLastCalledWith("/api/staff/site-content/home/hero", {
+      method: "PATCH", body: { title: "Private heading revised", body: hero.draft.body,
+        action: "save_draft", expectedRevision: hero.revision },
+    });
+    expect(screen.getByRole("button", { name: "Publish to website" })).toBeEnabled();
+    await user.selectOptions(screen.getByLabelText("Section"), "vision");
+    expect(screen.queryByText(/You have unsaved text/)).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Section"), "hero");
+    expect(screen.getByLabelText("Heading")).toHaveValue("Private heading revised");
+    await user.click(screen.getByRole("button", { name: "Publish to website" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("now live on the public website");
+    expect(request.mock.calls.at(-1)[1].body).toMatchObject({ action: "publish",
+      expectedRevision: "2026-12-02T22:00:00.000Z" });
+  });
+  it("keeps draft input on a failed private save", async () => {
+    const user = userEvent.setup();
+    mount();
+    await screen.findByDisplayValue("Current heading");
+    await user.type(screen.getByLabelText("Heading"), " private");
+    request.mockRejectedValueOnce(new Error("Save failed; retry."));
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Save failed");
+    expect(screen.getByLabelText("Heading")).toHaveValue("Current heading private");
+    expect(screen.getByRole("button", { name: "Save draft" })).toBeEnabled();
   });
   it("shows Editors the story workflow without reading or editing public page text", async () => {
     mount("Editor");
