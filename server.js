@@ -126,7 +126,10 @@ function isSameOrigin(request, origin) {
   if (!origin || !request.headers.host) return false;
   try {
     const parsedOrigin = new URL(origin);
-    return parsedOrigin.origin === `${request.socket.encrypted ? "https" : "http"}://${request.headers.host}`;
+    // Behind the Beanstalk load balancer the app sees plain HTTP. request.protocol reads the
+    // load balancer's X-Forwarded-Proto only when TRUST_PROXY_HOPS is set (see app.set below).
+    const protocol = request.protocol || (request.socket.encrypted ? "https" : "http");
+    return parsedOrigin.origin === `${protocol}://${request.headers.host}`;
   } catch {
     return false;
   }
@@ -167,7 +170,7 @@ async function signInWithPassword(request, response) {
     const body = await readJson(request);
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const password = typeof body.password === "string" ? body.password : "";
-    const attemptKey = `${request.socket.remoteAddress || "unknown"}:${email}`;
+    const attemptKey = `${request.ip || request.socket.remoteAddress || "unknown"}:${email}`;
     const priorFailures = passwordFailures.get(attemptKey);
     if (priorFailures?.lockedUntil > Date.now()) {
       sendJson(response, 429, { error: "Too many sign-in attempts. Try again in 15 minutes." });
@@ -398,6 +401,37 @@ async function handleRequest(request, response) {
 }
 
 const app = express();
+// Elastic Beanstalk puts one load balancer in front of the app. Set TRUST_PROXY_HOPS=1 there so
+// request.protocol / request.ip come from the load balancer's headers. Leave it unset everywhere
+// else: trusting forwarded headers from the open internet would let clients spoof them.
+const trustProxyHops = Number.parseInt(process.env.TRUST_PROXY_HOPS || "0", 10);
+if (Number.isInteger(trustProxyHops) && trustProxyHops > 0) app.set("trust proxy", trustProxyHops);
+
+// Health checks for the load balancer. /health never touches the database, so a database blip
+// does not make Beanstalk replace healthy servers; /health/db reports database reachability.
+app.get("/health", (_request, response) => {
+  response.set("Cache-Control", "no-store").status(200).json({ status: "ok" });
+});
+app.get("/health/db", async (_request, response) => {
+  response.set("Cache-Control", "no-store");
+  if (!localStaffPool) return response.status(200).json({ database: "not configured" });
+  try {
+    await localStaffPool.query("SELECT 1");
+    response.status(200).json({ database: "ok" });
+  } catch {
+    // Never echo driver errors: they can contain host names or connection details.
+    response.status(503).json({ database: "unavailable" });
+  }
+});
+
+// Optional second layer behind the load balancer's own HTTP->HTTPS redirect: send any request that
+// arrived over plain HTTP to HTTPS. /health is exempt because load balancer probes are plain HTTP.
+if (process.env.FORCE_HTTPS === "true") {
+  app.use((request, response, next) => {
+    if (request.protocol === "https" || request.path === "/health") return next();
+    response.redirect(301, `https://${request.headers.host}${request.originalUrl}`);
+  });
+}
 // Local database mode must not contact identity providers, remote fonts, or other services.
 if (localStaffAuth) app.use((_req, res, next) => {
   res.set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'");

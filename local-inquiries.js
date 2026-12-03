@@ -27,7 +27,7 @@ function localInquiryRouter(express, { pool: injectedPool } = {}) {
     for (const [address, window] of submissionWindows) {
       if (window.expiresAt <= now) submissionWindows.delete(address);
     }
-    const address = req.socket.remoteAddress;
+    const address = req.ip || req.socket.remoteAddress;
     let window = submissionWindows.get(address);
     if (!window) {
       // Bound memory even if this local prototype receives many distinct clients.
