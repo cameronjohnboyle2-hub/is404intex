@@ -210,7 +210,8 @@ describe("capture integration boundaries", () => {
     render(<AppContext.Provider value={field}><App /></AppContext.Provider>);
     expect(screen.getByRole("heading", { name: /Good morning/i })).toBeInTheDocument();
     expect(screen.queryByText(/Configurable offline visit form/i)).not.toBeInTheDocument();
-    expect(fetchMock).not.toHaveBeenCalled();
+    // IS 403: Website loads project stories on this route; only capture API requests are forbidden here.
+    expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith("/api/staff/capture"))).toBe(false);
   });
 
   test("Website FieldPhone and legacy field routes keep their original App dispatch", () => {
