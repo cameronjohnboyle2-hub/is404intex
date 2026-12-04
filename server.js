@@ -663,6 +663,13 @@ if (localDatabaseTesting) app.use((_req, res, next) => {
   res.set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'");
   next();
 });
+// MCP is opt-in and read-only. Keep its router lazy so disabled deployments do no MCP work.
+if (process.env.ENABLE_MCP_SERVER === 'true') {
+  app.use('/mcp', require('./server/mcp').createMcpRouter(express, localStaffPool,
+    process.env.MCP_API_KEYS, isSameOrigin, true));
+} else {
+  app.post(['/mcp', '/mcp/'], (_req, res) => res.set('Cache-Control', 'no-store').sendStatus(404));
+}
 // These routes are local-only and recheck the staff record for every request.
 if (localStaffAuth) {
   async function requireLocalStaff(req, res, next) {
