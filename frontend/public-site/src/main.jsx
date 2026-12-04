@@ -161,12 +161,12 @@ function HomePage({ publicContent, publicCopy, homeSections }) {
   const hero = copy("home", "hero", {body:publicCopy.mission || ""});
   const homepageMedia = publicContent.homepage || { stories: [], photos: [] };
   return <>
-    {/* IS 403: use the tank pair as the fallback so the hero does not repeat the Education card photo. */}
+    {/* IS 403: use the published hero photo when available and keep a bundled fallback. */}
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero-photo">
-        {photo ? <img className="hero-content-photo" src={photo.url} alt={photo.alt} fetchPriority="high" /> :
-          sampleMode && leadIllustration ? <img className="hero-content-photo" src={leadIllustration} alt="Illustration of a person at a shared wash station." fetchPriority="high" /> :
-            <PublicPhoto name="water-tank-3" hero wide />}
+        {photo ? <img src={photo.url} alt={photo.alt} fetchPriority="high" /> :
+          sampleMode && leadIllustration ? <img src={leadIllustration} alt="Illustration of a person at a shared wash station." fetchPriority="high" /> :
+            <PublicPhoto name="education-2" hero wide />}
       </div>
       <div className="hero-meta"><span>Solomon Islands / community rooted</span></div>
       <h1 id="hero-title"><LineBreaks text={hero.title} highlight="support" /></h1>
@@ -267,12 +267,15 @@ function AboutPage({ publicCopy }) {
       <PublicPhoto name="home-construction" className="about-photo" wide />
     </div>
     <section className="content-section split-section about-vision">
-      <div><p className="eyebrow">Our vision</p>{vision.title && <h2>{vision.title}</h2>}{vision.body && <p>{vision.body}</p>}</div>
+      {/* IS 403: matching headings and body styles keep Vision and Mission aligned. */}
       <div>
-        <p className="eyebrow">{mission.title}</p>
-        {mission.body && <p className="large-copy">{mission.body}</p>}
-        {/* The classroom photo illustrates the mission alongside the full vision on About. */}
-        <PublicPhoto name="education-1" className="about-photo" />
+        <h2>Our vision</h2>
+        {vision.title && <p>{vision.title}</p>}
+        {vision.body && <p>{vision.body}</p>}
+      </div>
+      <div>
+        <h2>{mission.title}</h2>
+        {mission.body && <p>{mission.body}</p>}
       </div>
     </section>
     <section className="content-section">
@@ -316,11 +319,13 @@ function WorkPage({ pathname, publicContent, publicCopy }) {
   </div>;
 
   return <div className="content-page">
-    <PageIntro eyebrow="Our work" title={copy("work", "intro").title} highlight="opportunity">
-      <p>{copy("work", "intro").body}</p>
-    </PageIntro>
-    {/* IS 403: the Work banner shows the house before repair with its own crop position. */}
-    <PublicPhoto name="home-repair-before" className="page-banner work-banner" wide />
+    <div className="about-lead">
+      <PageIntro eyebrow="Our work" title={copy("work", "intro").title} highlight="opportunity">
+        <p>{copy("work", "intro").body}</p>
+      </PageIntro>
+      {/* IS 403: the 4:3 lead shows the full house before repair next to the introduction. */}
+      <PublicPhoto name="home-repair-before" className="about-photo" wide />
+    </div>
     <section className="work-card-grid">{content.pillars.map((pillar) => {
       const href = '/work/' + pillar.slug;
       const program = copy("work", "pillar-" + pillar.slug);
@@ -430,9 +435,9 @@ function PageContent({ pathname, search, publicContent, publicCopy, homeSections
   if (pathname === '/about') return <AboutPage publicCopy={publicCopy} />;
   if (pathname === '/work' || pathname.startsWith('/work/')) return <WorkPage pathname={pathname} publicContent={publicContent} publicCopy={publicCopy} />;
   if (pathname === '/contact') return <ContactPage />;
-  if (pathname === '/impact') return <div className="content-page">
-    {/* IS 403: the Impact banner shows the completed house with independent 3:1 and mobile crops. */}
-    <ImpactMap banner={<PublicPhoto name="home-repair-after" className="page-banner impact-banner" wide />} />
+  if (pathname === '/impact') return <div className="content-page impact-page">
+    {/* IS 403: the map's photo slot pairs the completed house with the existing introduction. */}
+    <ImpactMap banner={<PublicPhoto name="home-repair-after" className="about-photo impact-lead-photo" wide />} />
     <div className="page-actions"><CtaRow links={[offerSupport, contactUs]} /></div>
   </div>;
   if (pathname === '/privacy') return <PrivacyPage />;
