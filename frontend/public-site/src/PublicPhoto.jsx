@@ -33,7 +33,8 @@ export const programGalleries = {
 export default function PublicPhoto({ name, className, wide = false, hero = false }) {
   const [width, height, alt] = photos[name];
   const source = '/photos/' + name;
-  return <picture className={className}>
+  // IS 403: photo-specific classes let CSS tune each slot without changing shared program mappings.
+  return <picture className={[className, `photo-${name}`].filter(Boolean).join(' ')}>
     {wide && <source media={hero ? '(min-width: 621px)' : '(min-width: 901px)'} srcSet={source + '-1600.jpg'} />}
     <img
       src={source + '-800.jpg'}

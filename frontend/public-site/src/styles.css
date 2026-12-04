@@ -22,7 +22,10 @@
 }
 .hero-photo { position: absolute; z-index: -1; inset: 0; }
 .hero-photo picture, .hero-photo img { display: block; width: 100%; height: 100%; }
-.hero-photo img { object-fit: cover; object-position: center 40%; }
+/* IS 403: the fallback keeps both people centered in tall hero crops and the tank visible in wide crops. */
+.hero-photo img { object-fit: cover; object-position: 78% 40%; }
+/* IS 403: content overrides and the sample illustration retain full framing against the hero background. */
+.hero-photo img.hero-content-photo { object-fit: contain; }
 .hero-photo::after {
   content: "";
   position: absolute;
@@ -125,9 +128,13 @@ main:focus{outline:none}
 @media (max-width: 620px) {
   .site-header .wordmark img { height: 56px; }
 }
-.pillar-updates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:20px}.pillar-updates article{padding:20px;border:1px solid var(--line)}.pillar-updates article h3{margin:10px 0;font:400 22px/1.2 var(--serif)}.pillar-updates figure{margin:0}.pillar-updates figure img{display:block;width:100%;height:220px;object-fit:cover}.pillar-updates figcaption{padding:8px 0;font-size:14px}.footer-note{width:100%;margin:0;color:#5a5d55;font-size:14px;line-height:1.5}
+/* IS 403: approved update photos keep their natural framing within a bounded display height. */
+.pillar-updates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:20px}.pillar-updates article{padding:20px;border:1px solid var(--line)}.pillar-updates article h3{margin:10px 0;font:400 22px/1.2 var(--serif)}.pillar-updates figure{margin:0}.pillar-updates figure img{display:block;width:100%;height:auto;max-height:340px;object-fit:contain}.pillar-updates figcaption{padding:8px 0;font-size:14px}.footer-note{width:100%;margin:0;color:#5a5d55;font-size:14px;line-height:1.5}
 @media(max-width:620px){.pillar-updates{grid-template-columns:1fr}}
-.project-photo{display:block;width:100%;max-height:220px;object-fit:cover;border-radius:10px;margin-bottom:10px}
+/* IS 403: arbitrary approved project photos stay fully framed inside their capped media box. */
+.project-photo{display:block;width:100%;max-height:220px;object-fit:contain;border-radius:10px;margin-bottom:10px}
+/* IS 403: approved Impact map detail photos keep their full natural frame inside the capped detail box. */
+.impact-map__detail img { object-fit: contain; }
 
 /* Public typography and homepage sections: readable type, orphan control, and yellow accents. */
 :root { --body-size: 17px; }
@@ -196,12 +203,14 @@ p, li, .support-note, .empty-results p, .result-note { text-wrap: pretty; }
   display: block;
   min-height: clamp(360px, 36vw, 560px);
 }
+/* IS 403: field officers need a tall home-band frame so both faces retain headroom. */
 .home-about-photo img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 24%;
 }
 .home-program-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .home-program-card { border: 1px solid var(--line); }
@@ -230,7 +239,8 @@ p, li, .support-note, .empty-results p, .result-note { text-wrap: pretty; }
   .home-about-summary { grid-template-columns: 1fr; }
   .home-about-panel { padding: 48px clamp(24px, 7vw, 48px); }
   .home-about-photo { min-height: clamp(240px, 64vw, 400px); }
-  .home-about-photo img { object-position: center 35%; }
+  /* IS 403: the stacked home photo keeps both officer faces clear at narrow widths. */
+  .home-about-photo img { object-position: center 24%; }
   .hero-photo::after {
     background:
       linear-gradient(90deg, rgb(13 42 32 / 80%) 0%, rgb(13 42 32 / 64%) 58%, rgb(13 42 32 / 18%) 100%),
@@ -317,15 +327,29 @@ p, li, .support-note, .empty-results p, .result-note { text-wrap: pretty; }
 }
 .program-photo img { aspect-ratio: 16 / 10; }
 .field-photos img, .program-gallery img { aspect-ratio: 4 / 3; }
-.field-photos > :first-child img { object-position: center 38%; }
+/* IS 403: CSS-only field galleries retain their native 4:3 fixture crop. */
+.field-photos > :first-child img { object-position: center 55%; }
 .about-lead { margin: 0 0 clamp(26px, 5vw, 64px); }
 .about-lead .page-intro { padding-bottom: 0; }
 .about-photo img { aspect-ratio: 4 / 3; object-position: center 37%; }
+/* IS 403: timber framing stays 4:3 while keeping the worker at the far edge visible. */
+.about-lead .photo-home-construction img { object-position: center 55%; }
+/* IS 403: the Work before-repair scene uses a wide desktop frame and a taller mobile frame. */
 .page-banner img { aspect-ratio: 4 / 1; }
+.work-banner img { object-position: center 35%; }
 .impact-banner { max-width: 1150px; margin: 0 auto 24px; }
-.impact-banner img { aspect-ratio: 3 / 1; object-position: center 23%; }
+/* IS 403: Impact frames the completed blue house independently from the Work banner. */
+.impact-banner img { aspect-ratio: 3 / 1; object-position: center 45%; }
 .support-photo { margin-top: 20px; }
-.support-photo img { aspect-ratio: 16 / 10; object-position: center 63%; }
+/* IS 403: the Home support group and tank use a taller 4:3 window. */
+.support-photo img { aspect-ratio: 4 / 3; object-position: center 70%; }
+/* IS 403: faces and the basin need extra vertical space in the Home and Work wash-station cards. */
+.program-photo.photo-wash-station img { aspect-ratio: 4 / 3; object-position: center 65%; }
+/* IS 403: portrait tank galleries bias the crop toward the group without clipping faces. */
+.program-gallery .photo-water-tank-1 img,
+.program-gallery .photo-water-tank-2 img { object-position: center 70%; }
+/* IS 403: construction galleries retain the worker near the right edge of the frame. */
+.program-gallery .photo-home-construction img { object-position: center 55%; }
 .feed-photo { display: block; max-width: 100%; height: auto; }
 @media (max-width: 850px) {
   .primary-nav .btn { margin-top: 12px; }
@@ -334,8 +358,23 @@ p, li, .support-note, .empty-results p, .result-note { text-wrap: pretty; }
 }
 @media (max-width: 700px) {
   .about-lead { grid-template-columns: 1fr; }
+  /* IS 403: both page banners give their building subjects more room on compact screens. */
   .page-banner img { aspect-ratio: 2 / 1; }
+  .impact-banner img { aspect-ratio: 2 / 1; }
   .program-gallery { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  /* IS 403: extra height lets the contained tank group clear the stacked hero copy and buttons. */
+  .hero { min-height: 540px; }
+  /* IS 403: center the complete lower-set pair below narrow hero copy for clear faces and contrast. */
+  .hero-photo picture.photo-water-tank-3 img {
+    object-fit: contain;
+    object-position: center bottom;
+  }
+}
+@media (max-width: 350px) {
+  /* IS 403: keep the pair below the two-line button stack at the narrowest supported viewport. */
+  .hero { min-height: 560px; }
 }
 @media (max-width: 620px) {
   .contact-band { margin-inline: -18px; }
