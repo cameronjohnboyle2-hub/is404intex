@@ -334,12 +334,12 @@ p, li, .support-note, .empty-results p, .result-note { text-wrap: pretty; }
 .about-photo img { aspect-ratio: 4 / 3; object-position: center 37%; }
 /* IS 403: timber framing stays 4:3 while keeping the worker at the far edge visible. */
 .about-lead .photo-home-construction img { object-position: center 55%; }
-/* IS 403: the Work before-repair scene uses a wide desktop frame and a taller mobile frame. */
+/* IS 403: both repair banners give the houses more vertical room at desktop and mobile sizes. */
 .page-banner img { aspect-ratio: 4 / 1; }
-.work-banner img { object-position: center 35%; }
+.work-banner img { aspect-ratio: 2.4 / 1; object-position: center 50%; }
 .impact-banner { max-width: 1150px; margin: 0 auto 24px; }
 /* IS 403: Impact frames the completed blue house independently from the Work banner. */
-.impact-banner img { aspect-ratio: 3 / 1; object-position: center 45%; }
+.impact-banner img { aspect-ratio: 2 / 1; object-position: center 50%; }
 .support-photo { margin-top: 20px; }
 /* IS 403: the Home support group and tank use a taller 4:3 window. */
 .support-photo img { aspect-ratio: 4 / 3; object-position: center 70%; }
@@ -360,7 +360,8 @@ p, li, .support-note, .empty-results p, .result-note { text-wrap: pretty; }
   .about-lead { grid-template-columns: 1fr; }
   /* IS 403: both page banners give their building subjects more room on compact screens. */
   .page-banner img { aspect-ratio: 2 / 1; }
-  .impact-banner img { aspect-ratio: 2 / 1; }
+  .work-banner img { aspect-ratio: 2 / 1; object-position: center 50%; }
+  .impact-banner img { aspect-ratio: 2 / 1; object-position: center 50%; }
   .program-gallery { grid-template-columns: 1fr; }
 }
 @media (max-width: 480px) {
