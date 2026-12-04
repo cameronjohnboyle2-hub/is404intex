@@ -161,11 +161,12 @@ function HomePage({ publicContent, publicCopy, homeSections }) {
   const hero = copy("home", "hero", {body:publicCopy.mission || ""});
   const homepageMedia = publicContent.homepage || { stories: [], photos: [] };
   return <>
+    {/* IS 403: use the tank pair as the fallback so the hero does not repeat the Education card photo. */}
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero-photo">
-        {photo ? <img src={photo.url} alt={photo.alt} fetchPriority="high" /> :
-          sampleMode && leadIllustration ? <img src={leadIllustration} alt="Illustration of a person at a shared wash station." fetchPriority="high" /> :
-            <PublicPhoto name="education-2" hero wide />}
+        {photo ? <img className="hero-content-photo" src={photo.url} alt={photo.alt} fetchPriority="high" /> :
+          sampleMode && leadIllustration ? <img className="hero-content-photo" src={leadIllustration} alt="Illustration of a person at a shared wash station." fetchPriority="high" /> :
+            <PublicPhoto name="water-tank-3" hero wide />}
       </div>
       <div className="hero-meta"><span>Solomon Islands / community rooted</span></div>
       <h1 id="hero-title"><LineBreaks text={hero.title} highlight="support" /></h1>
@@ -262,7 +263,8 @@ function AboutPage({ publicCopy }) {
       <PageIntro eyebrow="About SR&C" title={intro.title} highlight="together">
         <p>{intro.body}</p>
       </PageIntro>
-      <PublicPhoto name="field-officers" className="about-photo" wide />
+      {/* IS 403: the timber-frame lead composition includes the worker at the right edge. */}
+      <PublicPhoto name="home-construction" className="about-photo" wide />
     </div>
     <section className="content-section split-section about-vision">
       <div><p className="eyebrow">Our vision</p>{vision.title && <h2>{vision.title}</h2>}{vision.body && <p>{vision.body}</p>}</div>
@@ -317,7 +319,8 @@ function WorkPage({ pathname, publicContent, publicCopy }) {
     <PageIntro eyebrow="Our work" title={copy("work", "intro").title} highlight="opportunity">
       <p>{copy("work", "intro").body}</p>
     </PageIntro>
-    <PublicPhoto name="field-officers" className="page-banner" wide />
+    {/* IS 403: the Work banner shows the house before repair with its own crop position. */}
+    <PublicPhoto name="home-repair-before" className="page-banner work-banner" wide />
     <section className="work-card-grid">{content.pillars.map((pillar) => {
       const href = '/work/' + pillar.slug;
       const program = copy("work", "pillar-" + pillar.slug);
@@ -428,7 +431,8 @@ function PageContent({ pathname, search, publicContent, publicCopy, homeSections
   if (pathname === '/work' || pathname.startsWith('/work/')) return <WorkPage pathname={pathname} publicContent={publicContent} publicCopy={publicCopy} />;
   if (pathname === '/contact') return <ContactPage />;
   if (pathname === '/impact') return <div className="content-page">
-    <ImpactMap banner={<PublicPhoto name="field-officers" className="page-banner impact-banner" wide />} />
+    {/* IS 403: the Impact banner shows the completed house with independent 3:1 and mobile crops. */}
+    <ImpactMap banner={<PublicPhoto name="home-repair-after" className="page-banner impact-banner" wide />} />
     <div className="page-actions"><CtaRow links={[offerSupport, contactUs]} /></div>
   </div>;
   if (pathname === '/privacy') return <PrivacyPage />;
