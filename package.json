@@ -18,12 +18,14 @@
   },
   "dependencies": {
     "@duosecurity/duo_universal": "^3.1.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "google-auth-library": "^10.0.0",
     "multer": "^2.5.0",
     "pg": "^8.23.1",
-    "sharp": "^0.35.6"
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
   },
   "overrides": {
     "axios": "1.20.0"
