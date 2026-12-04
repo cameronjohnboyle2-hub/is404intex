@@ -67,6 +67,15 @@ function createMcpRouter(express, pool, apiKeys, sameOrigin = () => true, enable
       const r = await db("SELECT project_id::text,project_name,project_summary,pillar_code FROM srca_demo.project WHERE project_publication_status='published' AND map_visible=true AND nullif(trim(project_name),'') IS NOT NULL ORDER BY project_name,project_id LIMIT $1",[Math.min(limit,25)]);
       return r.rows;
     });
+    tool('get_summary_stats', 'Get aggregate inquiry counts by response status, Jev type, and numeric priority. Untriaged inquiries are included in separate buckets.', {}, async () => {
+      const [total, status, types, priorities] = await Promise.all([
+        db('SELECT count(*)::int AS total FROM srca_demo.inquiry'),
+        db("SELECT CASE WHEN inquiry_responded_at IS NULL THEN 'awaiting_response' ELSE 'responded' END AS status,count(*)::int AS count FROM srca_demo.inquiry GROUP BY 1 ORDER BY 1"),
+        db("SELECT coalesce(t.result #>> '{inquiryType,suggestion}','untriaged') AS type,count(*)::int AS count FROM srca_demo.inquiry i LEFT JOIN srca_demo.inquiry_triage t USING(inquiry_id) GROUP BY 1 ORDER BY 1"),
+        db("SELECT coalesce((t.result #>> '{priority,suggestion}')::numeric::text,'untriaged') AS priority,count(*)::int AS count FROM srca_demo.inquiry i LEFT JOIN srca_demo.inquiry_triage t USING(inquiry_id) GROUP BY 1 ORDER BY 1"),
+      ]);
+      return { total: total.rows[0].total, by_status: status.rows, by_type: types.rows, by_priority: priorities.rows };
+    });
     let transport;
     try {
       transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
