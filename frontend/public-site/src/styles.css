@@ -226,7 +226,8 @@ p, li, .support-note, .empty-results p, .result-note { text-wrap: pretty; }
 .home-program-copy h3 { margin: 0; font: 400 clamp(23px, 2.5vw, 34px)/1.16 var(--serif); letter-spacing: -.025em; }
 .home-program-copy p { margin: 10px 0 0; font-size: 16px; line-height: 1.55; }
 .results { margin-bottom: 24px; }
-.about-vision { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.about-vision { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+.about-vision > div { display: flex; flex-direction: column; justify-content: space-between; gap: 16px; }
 .about-vision h2 { max-width: 610px; font-size: clamp(29px, 3.3vw, 40px); }
 @media (max-width: 850px) {
   .about-vision { grid-template-columns: 1fr; }

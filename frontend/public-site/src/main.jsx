@@ -267,15 +267,21 @@ function AboutPage({ publicCopy }) {
       <PublicPhoto name="home-construction" className="about-photo" wide />
     </div>
     <section className="content-section split-section about-vision">
-      {/* IS 403: matching headings and body styles keep Vision and Mission aligned. */}
+      {/* IS 403: both columns reuse the same heading styles and 4:3 photo frame. */}
       <div>
-        <h2>Our vision</h2>
-        {vision.title && <p>{vision.title}</p>}
-        {vision.body && <p>{vision.body}</p>}
+        <div>
+          <h2>Our vision</h2>
+          {vision.title && <p>{vision.title}</p>}
+          {vision.body && <p>{vision.body}</p>}
+        </div>
+        <PublicPhoto name="education-1" className="about-photo" wide />
       </div>
       <div>
-        <h2>{mission.title}</h2>
-        {mission.body && <p>{mission.body}</p>}
+        <div>
+          <h2>{mission.title}</h2>
+          {mission.body && <p>{mission.body}</p>}
+        </div>
+        <PublicPhoto name="completed-sink" className="about-photo" wide />
       </div>
     </section>
     <section className="content-section">
